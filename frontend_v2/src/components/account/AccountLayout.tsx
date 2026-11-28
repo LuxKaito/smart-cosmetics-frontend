@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
+    CalendarCheck2,
     KeyRound,
     LogOut,
     MapPin,
@@ -21,6 +22,7 @@ import { useCartStore } from "../../stores/cartStore";
 const accountLinks = [
     { href: "/account", label: "Thông tin cá nhân", icon: UserRound },
     { href: "/account/orders", label: "Đơn hàng của tôi", icon: PackageCheck },
+    { href: "/account/appointments", label: "Lịch hẹn tư vấn", icon: CalendarCheck2 },
     { href: "/account/vouchers", label: "Voucher của tôi", icon: TicketPercent },
     { href: "/account/address", label: "Địa chỉ giao hàng", icon: MapPin },
     { href: "/account/change-password", label: "Đổi mật khẩu", icon: KeyRound },
