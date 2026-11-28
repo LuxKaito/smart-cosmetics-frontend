@@ -82,6 +82,8 @@ export interface ProductQuery {
     category?: string;
     subcategory?: string;
     brand?: string;
+    /** Nhiều thương hiệu (sản phẩm thuộc một trong các thương hiệu): gửi `?brands=A&brands=B`. */
+    brands?: string[];
     skin_type?: string;
     minPrice?: number;
     maxPrice?: number;
@@ -96,7 +98,15 @@ export interface ProductFilterOption {
     count: number;
 }
 
+/** Giá bán thấp nhất, cao nhất của sản phẩm đang bán (đồng). */
+export interface ProductPriceRange {
+    min: number;
+    max: number;
+}
+
 export interface ProductFilters {
     brands: ProductFilterOption[];
     skinTypes: ProductFilterOption[];
+    /** null khi API chưa trả khoảng giá (BFF cũ) hoặc chưa có sản phẩm nào. */
+    priceRange: ProductPriceRange | null;
 }

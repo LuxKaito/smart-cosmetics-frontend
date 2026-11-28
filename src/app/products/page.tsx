@@ -1,20 +1,25 @@
 "use client";
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
-import { Suspense } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Suspense, useCallback, useMemo } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Header from "../../components/layout/Header";
 import Footer from "../../components/layout/Footer";
-import ProductSection from "../../components/ui/ProductSection";
+import ProductSection, { ProductGridSkeleton } from "../../components/ui/ProductSection";
+import {
+    buildCatalogSearch,
+    parseCatalogParams,
+    type CatalogFilters,
+} from "../../components/catalog/catalogQuery";
 import {
     fetchProductCategories,
     fetchProductFilters,
     fetchProducts,
 } from "../../services/productService";
-import type { Product } from "../../types/product";
+
+const FILTERS_STALE_TIME_MS = 5 * 60_000;
 
 export default function ProductsPage() {
     return (
@@ -25,215 +30,124 @@ export default function ProductsPage() {
 }
 
 function ProductsPageContent() {
-    const router = useRouter();
+    const pathname = usePathname();
     const searchParams = useSearchParams();
+    // URL là nguồn duy nhất của bộ lọc: chia sẻ link, nút Back / Forward đều khôi phục đúng danh sách.
+    const filters = useMemo(() => parseCatalogParams(searchParams), [searchParams]);
 
-    // --- 1. KHAI BÁO STATE ---
-    const [products, setProducts] = useState<Product[]>([]);
-    const [categories, setCategories] = useState<string[]>([]);
-    const [subcategoriesByCategory, setSubcategoriesByCategory] = useState<
-        Record<string, string[]>
-    >({});
-    const [isLoading, setIsLoading] = useState(true);
-    const [status, setStatus] = useState({ type: "", message: "" });
-    const [pagination, setPagination] = useState({
-        page: 1,
-        pages: 1,
-        total: 0,
-        limit: 20,
+    const productsQuery = useQuery({
+        queryKey: ["products", "catalog", filters],
+        queryFn: () =>
+            fetchProducts({
+                page: filters.page,
+                limit: filters.limit,
+                search: filters.search,
+                category: filters.category,
+                subcategory: filters.subcategory,
+                brands: filters.brands,
+                skin_type: filters.skinType,
+                minPrice: filters.minPrice,
+                maxPrice: filters.maxPrice,
+                sort: filters.sort,
+            }),
+        // Giữ danh sách cũ trong lúc tải trang / bộ lọc mới, không nháy về khung xương.
+        placeholderData: keepPreviousData,
     });
 
-    // Lấy giá trị search từ URL để khởi tạo ô input
-    // --- 2. LẤY GIÁ TRỊ TỪ URL QUERIES ---
-    const selectedCategory = searchParams.get("category") || "";
-    const selectedSubcategory = searchParams.get("subcategory") || "";
-    const selectedBrand = searchParams.get("brand") || "";
-    const selectedSkinType = searchParams.get("skin_type") || "";
-    const searchQuery =
-        searchParams.get("search") || searchParams.get("q") || "";
-    const sort = searchParams.get("sort") || "-soldCount";
-    const currentPage = Number(searchParams.get("page") || 1);
-    const requestedPageSize = Number(searchParams.get("limit"));
-    const pageSize = [20, 30, 40].includes(requestedPageSize)
-        ? requestedPageSize
-        : 20;
-    const minPriceParam = searchParams.get("minPrice");
-    const maxPriceParam = searchParams.get("maxPrice");
-    const minPrice = minPriceParam ? Number(minPriceParam) : undefined;
-    const maxPrice = maxPriceParam ? Number(maxPriceParam) : undefined;
+    const { data: categoryData } = useQuery({
+        queryKey: ["product-categories"],
+        queryFn: fetchProductCategories,
+        staleTime: FILTERS_STALE_TIME_MS,
+    });
 
-    // Đồng bộ ô Input khi URL thay đổi (Ví dụ bấm nút Xóa lọc)
-    // Lấy danh sách danh mục khi mount
-    useEffect(() => {
-        fetchProductCategories().then((data) => {
-            setCategories(data?.categories || []);
-            setSubcategoriesByCategory(data?.subcategoriesByCategory || {});
-        });
-    }, []);
-
-    // --- 3. LOGIC CALL API ---
-    useEffect(() => {
-        let isMounted = true;
-        const loadProducts = async () => {
-            setIsLoading(true);
-            setStatus({ type: "", message: "" });
-            try {
-                const data = await fetchProducts({
-                    page: currentPage,
-                    limit: pageSize,
-                    search: searchQuery,
-                    category: selectedCategory,
-                    subcategory: selectedSubcategory,
-                    brand: selectedBrand,
-                    skin_type: selectedSkinType,
-                    minPrice: minPrice || undefined,
-                    maxPrice: maxPrice || undefined,
-                    sort,
-                });
-                if (isMounted) {
-                    setProducts(data.items || []);
-                    setPagination(
-                        data.pagination || {
-                            page: 1,
-                            pages: 1,
-                            total: 0,
-                            limit: pageSize,
-                        },
-                    );
-                }
-            } catch (error: any) {
-                if (isMounted) {
-                    setStatus({
-                        type: "error",
-                        message: error.message || "Không tải được sản phẩm.",
-                    });
-                }
-            } finally {
-                if (isMounted) setIsLoading(false);
-            }
-        };
-
-        loadProducts();
-        return () => {
-            isMounted = false;
-        };
-    }, [
-        currentPage,
-        pageSize,
-        searchQuery,
-        selectedCategory,
-        selectedSubcategory,
-        selectedBrand,
-        selectedSkinType,
-        minPrice,
-        maxPrice,
-        sort,
-    ]);
-
-    // --- 4. BỘ LỌC THƯƠNG HIỆU, LOẠI DA: lấy từ API (chỉ sản phẩm đang bán); lỗi hoặc đang tải thì ẩn khối lọc ---
+    // Thương hiệu (kèm số lượng), loại da, khoảng giá thật: lấy từ API; lỗi hoặc đang tải thì ẩn khối lọc.
     const { data: productFilters } = useQuery({
         queryKey: ["product-filters"],
         queryFn: fetchProductFilters,
-        staleTime: 5 * 60 * 1000,
+        staleTime: FILTERS_STALE_TIME_MS,
     });
 
-    // --- 5. CÁC HÀM ĐIỀU HƯỚNG (FILTERS) ---
-    const updateFilters = (updates: Record<string, any>) => {
-        const nextParams = new URLSearchParams(searchParams.toString());
+    const navigate = useCallback(
+        (next: CatalogFilters) => {
+            const query = buildCatalogSearch(next);
+            // history.pushState: Next đồng bộ useSearchParams ngay, không phải chờ server dựng lại trang; mỗi lần lọc
+            // là một mục lịch sử nên Back quay lại bộ lọc trước; không cuộn lên đầu trang.
+            window.history.pushState(null, "", query ? `${pathname}?${query}` : pathname);
+        },
+        [pathname],
+    );
 
-        Object.entries(updates).forEach(([key, value]) => {
-            if (value === undefined || value === null || value === "") {
-                nextParams.delete(key);
-            } else {
-                nextParams.set(key, String(value));
-            }
-        });
+    const handleFiltersChange = useCallback(
+        (patch: Partial<CatalogFilters>) => navigate({ ...filters, ...patch, page: 1 }),
+        [filters, navigate],
+    );
 
-        const queryString = nextParams.toString();
-        router.replace(queryString ? `/products?${queryString}` : "/products");
-    };
+    const handleReset = useCallback(
+        () =>
+            navigate({
+                ...filters,
+                search: "",
+                category: "",
+                subcategory: "",
+                brands: [],
+                skinType: "",
+                minPrice: undefined,
+                maxPrice: undefined,
+                page: 1,
+            }),
+        [filters, navigate],
+    );
 
-    const handleResetFilters = () => {
-        updateFilters({
-            search: "",
-            category: "",
-            subcategory: "",
-            brand: "",
-            skin_type: "",
-            minPrice: "",
-            maxPrice: "",
-            sort: "",
-            page: "",
-        });
-    };
+    const title =
+        filters.subcategory ||
+        filters.category ||
+        (filters.search ? "Kết quả tìm kiếm" : "Tất cả sản phẩm");
 
     return (
         <div className="page-shell">
             <Header />
-            <main className="main-content container catalog-page">
-                <div className="catalog-page-toolbar">
-                    <nav className="catalog-breadcrumbs" aria-label="Đường dẫn">
-                        <Link href="/">Trang chủ</Link>
-                        <span aria-hidden="true">›</span>
-                        <Link href="/products">Sản phẩm</Link>
-                        {selectedCategory ? (
-                            <>
-                                <span aria-hidden="true">›</span>
-                                <strong>{selectedCategory}</strong>
-                            </>
-                        ) : null}
-                    </nav>
-                </div>
-
-                {status.message && (
-                    <div
-                        className={`auth-message ${status.type === "error" ? "is-error" : "is-success"}`}>
-                        {status.message}
-                    </div>
-                )}
+            <main className="main-content mx-auto w-[min(1280px,calc(100%-30px))] pb-14 pt-4">
+                <nav
+                    className="mb-4 flex min-w-0 items-center gap-2 text-[13px] text-[#85727B]"
+                    aria-label="Đường dẫn">
+                    <Link href="/" className="shrink-0 hover:text-[#D84478]">
+                        Trang chủ
+                    </Link>
+                    <span aria-hidden="true">›</span>
+                    {filters.category ? (
+                        <Link href="/products" className="shrink-0 hover:text-[#D84478]">
+                            Sản phẩm
+                        </Link>
+                    ) : (
+                        <span className="font-semibold text-[#2B1B24]">Sản phẩm</span>
+                    )}
+                    {filters.category ? (
+                        <>
+                            <span aria-hidden="true">›</span>
+                            <span className="truncate font-semibold text-[#2B1B24]">
+                                {filters.subcategory ? `${filters.category} › ${filters.subcategory}` : filters.category}
+                            </span>
+                        </>
+                    ) : null}
+                </nav>
 
                 <ProductSection
-                    title={selectedCategory || "Tất cả sản phẩm"}
-                    products={products}
-                    categories={categories}
-                    subcategoriesByCategory={subcategoriesByCategory}
+                    title={title}
+                    filters={filters}
+                    products={productsQuery.data?.items ?? []}
+                    pagination={productsQuery.data?.pagination}
+                    isPending={productsQuery.isPending}
+                    isFetching={productsQuery.isFetching && productsQuery.isPlaceholderData}
+                    isError={productsQuery.isError}
+                    onRetry={() => void productsQuery.refetch()}
+                    categories={categoryData?.categories ?? []}
+                    subcategoriesByCategory={categoryData?.subcategoriesByCategory ?? {}}
                     brands={productFilters?.brands ?? []}
                     skinTypes={productFilters?.skinTypes ?? []}
-                    selectedCategory={selectedCategory}
-                    onCategoryChange={(value) =>
-                        updateFilters({ category: value, subcategory: "", page: 1 })
-                    }
-                    onCategorySelectionChange={(category, subcategory) =>
-                        updateFilters({ category, subcategory, page: 1 })
-                    }
-                    selectedSubcategory={selectedSubcategory}
-                    selectedBrand={selectedBrand}
-                    onBrandChange={(value) =>
-                        updateFilters({ brand: value, page: 1 })
-                    }
-                    selectedSkinType={selectedSkinType}
-                    onSkinTypeChange={(value) =>
-                        updateFilters({ skin_type: value, page: 1 })
-                    }
-                    sort={sort}
-                    onSortChange={(value) =>
-                        updateFilters({ sort: value, page: 1 })
-                    }
-                    pageSize={pageSize}
-                    onPageSizeChange={(value) =>
-                        updateFilters({ limit: value, page: 1 })
-                    }
-                    priceRange={{
-                        min: minPrice,
-                        max: maxPrice,
-                    }}
-                    onPriceApply={(min, max) =>
-                        updateFilters({ minPrice: min, maxPrice: max, page: 1 })
-                    }
-                    pagination={pagination}
-                    isLoading={isLoading}
-                    onPageChange={(page) => updateFilters({ page })}
-                    onResetFilters={handleResetFilters}
+                    priceRange={productFilters?.priceRange ?? null}
+                    onFiltersChange={handleFiltersChange}
+                    onPageChange={(page) => navigate({ ...filters, page })}
+                    onResetFilters={handleReset}
                 />
             </main>
             <Footer />
@@ -245,11 +159,12 @@ function ProductsPageFallback() {
     return (
         <div className="page-shell">
             <Header />
-            <main className="main-content container catalog-page">
-                <section className="catalog-hero">
-                    <p className="section-kicker">Cửa hàng</p>
-                    <h1>Đang tải danh sách sản phẩm...</h1>
-                </section>
+            <main className="main-content mx-auto w-[min(1280px,calc(100%-30px))] pb-14 pt-4" aria-busy="true">
+                <div className="mb-4 h-4 w-48 animate-pulse rounded bg-[#F8EEF2]" />
+                <div className="grid items-start gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
+                    <div className="hidden h-96 animate-pulse rounded-xl bg-[#FBF3F6] lg:block" />
+                    <ProductGridSkeleton count={8} />
+                </div>
             </main>
             <Footer />
         </div>

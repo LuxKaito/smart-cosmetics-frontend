@@ -767,7 +767,7 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
     }
 
     return (
-        <div className="pointer-events-none fixed bottom-3 right-3 z-[1400] sm:bottom-6 sm:right-6">
+        <div data-chat-launcher className="pointer-events-none fixed bottom-3 right-3 z-[1400] transition-[bottom] sm:bottom-6 sm:right-6">
             <div className="pointer-events-auto">
                 {mode === "compact" ? (
                     panel

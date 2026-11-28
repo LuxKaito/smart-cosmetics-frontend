@@ -25,9 +25,9 @@ src/app/layout.tsx
 | File | Vai trò/quan hệ |
 | --- | --- |
 | `src/components/layout/HomePage.tsx` | Ghép các section trang chủ; tải sản phẩm và voucher công khai. |
-| `src/components/layout/Header.tsx` | Header storefront, tìm kiếm, tài khoản/giỏ hàng và điều hướng; render `CategorySidebar`. Hotline và ngưỡng miễn phí giao trên thanh chạy lấy từ `useShopInfo` (lỗi thì ẩn hotline, câu miễn phí giao không có số). |
+| `src/components/layout/Header.tsx` | Header storefront, tìm kiếm, tài khoản/giỏ hàng và điều hướng; render `CategorySidebar`. Hotline và dòng chữ chạy (`shop.announcements`, `{ngưỡng}` thay bằng ngưỡng miễn phí giao qua `fillThreshold`) lấy từ `useShopInfo`; API lỗi hoặc không có câu nào thì ẩn dòng chạy. |
 | `src/components/ui/CategorySidebar.tsx` | Danh mục cha và Mega Menu; `MegaMenu` được định nghĩa nội bộ tại file này. |
-| `src/components/layout/Footer.tsx` | Footer storefront (client component); địa chỉ, hotline, email từ `useShopInfo`, lỗi thì ẩn. |
+| `src/components/layout/Footer.tsx` | Footer storefront (client component, `useShopInfo`): dải cam kết `shop.highlights` (cuộn ngang trên mobile), logo, tên, địa chỉ, hotline, email, giờ mở cửa, mạng xã hội `shop.socials` (null thì ẩn), 3 cột link (accordion trên mobile), năm bản quyền theo ngày hiện tại. Icon trong `layout/shopIcons.tsx`. |
 | `src/components/layout/SiteMotion.tsx` | Animation GSAP cho nội dung khi cuộn/chuyển route. |
 | `src/components/ui/HeroBanners.tsx` | Banner HERO/PROMO từ API; vị trí không có banner thì ẩn. |
 | `src/components/ui/CategoryIcons.tsx` | Nhóm lối tắt danh mục dạng icon. |
@@ -35,8 +35,17 @@ src/app/layout.tsx
 | `src/components/ui/FlashDeals.tsx` | Carousel sản phẩm; có thể bật/tắt tiêu đề, đồng hồ và biến thể trình bày; dùng `ProductCard`. |
 | `src/components/ui/HotProductsSection.tsx` | Section “LUXBERRY CÓ GÌ HOT?”; nhóm sản phẩm theo danh mục từ `HomePage`, phân trang động và dùng `ProductCard` ở chế độ dữ liệu thật. |
 | `src/components/ui/BestSellerSection.tsx` | Section “TOP SẢN PHẨM BÁN CHẠY”; lọc sản phẩm theo danh mục, dùng banner chiến dịch và tái sử dụng `ProductCard` với dữ liệu từ `HomePage`. |
-| `src/components/ui/ProductCard.tsx` | Thẻ sản phẩm; chỉ hiện số liệu thật từ API (`rating`, `review_count`, `soldCount`, ẩn khi 0 hoặc thiếu); `enrichProducts` chỉ thêm dòng mô tả/dung tích suy từ tên; `realDataOnly` điều khiển badge, ảnh, chữ hero. |
-| `src/components/ui/ProductSection.tsx` | Khu vực danh sách/lọc sản phẩm; bộ lọc thương hiệu, loại da nhận qua props (`ProductFilterOption[]` từ `/products/filters`); dùng `ProductCard`. |
+| `src/components/ui/ProductCard.tsx` | Thẻ sản phẩm; chỉ hiện số liệu thật từ API (`rating`, `review_count`, `soldCount`, ẩn khi 0 hoặc thiếu); biểu tượng miễn phí giao chỉ hiện khi giá ≥ `shipping.freeShippingThreshold` (`useShopInfo`); `enrichProducts` chỉ thêm dòng mô tả/dung tích suy từ tên; `realDataOnly` điều khiển badge, ảnh, chữ hero. |
+| `src/components/ui/ProductSection.tsx` | Danh sách/lọc sản phẩm của `/products`: sidebar lọc (desktop, chảy cùng trang, không cuộn riêng), ngăn kéo lọc từ dưới lên + nút "Lọc (n)" (dưới 1024px), thanh sắp xếp + "Hiển thị 20/40/60", chip lọc đang chọn, khung xương, phân trang; dùng `catalog/CatalogFilterPanel` và `ProductCard`. |
+| `src/components/catalog/CatalogFilterPanel.tsx` | Các khối lọc dùng chung cho sidebar và ngăn kéo: danh mục dạng cây, khoảng giá (3 nút chọn nhanh + ô từ–đến, ẩn mốc ngoài `priceRange`), thương hiệu (tìm bỏ dấu, 8 mục + "Xem thêm", chọn nhiều, số lượng), loại da. |
+| `src/components/catalog/catalogQuery.ts` | Đọc/ghi bộ lọc trên URL, `SORT_OPTIONS`, `PRICE_PRESETS`, `foldVietnamese`; không phải React component. |
+| `src/components/product-detail/ProductOverview.tsx` | Phần đầu trang chi tiết (client): `ProductGallery`, `ProductVoucherStrip`, chip thương hiệu/danh mục/đã bán, khung giá (gốc, bán, tiết kiệm, %, VAT), lưới biến thể (đổi ảnh chính), số lượng ≤ tồn kho, Thêm vào giỏ / Mua ngay / yêu thích, 3 thẻ cam kết (`useShopInfo`), thanh mua dính đáy trên mobile. |
+| `src/components/product-detail/ProductGallery.tsx`, `ProductLightbox.tsx` | Ảnh chính vuốt bằng scroll-snap, thumbnail dọc (desktop) / ngang (mobile), ẩn khi chỉ 1 ảnh; lightbox tải bằng `next/dynamic`. |
+| `src/components/product-detail/ProductVoucherStrip.tsx` | Voucher công khai (`GET /vouchers`), nút "Lưu mã" (`saveVoucher`); không có thì ẩn. |
+| `src/components/product-detail/ProductDetailTabs.tsx` | Tab Thông tin sản phẩm (thu gọn + "Xem thêm") / Đánh giá (React Query, viết đánh giá, `#reviews`). |
+| `src/components/product-detail/RelatedProducts.tsx`, `MiniProductCard.tsx` | Sản phẩm liên quan (server component trong Suspense, cùng danh mục / thương hiệu, còn hàng). |
+| `src/components/product-detail/RecentlyViewed.tsx` | Sản phẩm vừa xem (localStorage `luxberry:recently-viewed`, tối đa 10) hiển thị bằng `ProductCard`. |
+| `src/components/product-detail/productDetailData.ts` | `loadProduct` (React `cache`), `collectProductImages`, `productMetadata`; không phải React component. |
 | `src/components/ui/CartRecommendations.tsx` | Dãy gợi ý cuối trang giỏ hàng; lấy sản phẩm theo danh mục và lượt bán từ `productService`, hiển thị bằng `ProductCard`. |
 | `src/components/ui/BrandStrip.tsx` | Thương hiệu nổi bật từ banner `BRAND` của API; không có thì ẩn. |
 | `src/components/ui/ComprehensiveCareSection.tsx` | Section “CHĂM SÓC TOÀN DIỆN” ngay sau BrandStrip; lọc nhóm danh mục và trang sản phẩm từ `productService`, tái dùng `ProductCard`. |
@@ -103,9 +112,9 @@ src/app/layout.tsx
 
 ## API, hook, store và dữ liệu liên quan
 
-- Hook: `src/hooks/useHomeData.ts` (dữ liệu tĩnh trang chủ), `useChatbot.ts` (state/luồng chat), `useShopInfo.ts` (thông tin cửa hàng `GET /shop`, React Query, staleTime 5 phút).
+- Hook: `src/hooks/useHomeData.ts` (dữ liệu tĩnh trang chủ), `useChatbot.ts` (state/luồng chat), `useShopInfo.ts` (thông tin cửa hàng `GET /shop`, React Query, staleTime 5 phút), `useModalDialog.ts` (khoá cuộn, Esc, giữ tiêu điểm cho lightbox và ngăn kéo lọc).
 - Store: `src/stores/authStore.ts`, `cartStore.ts` (Zustand).
-- Client chung: `src/lib/apiClient.ts`; cấu hình URL: `src/lib/config.ts`; lỗi: `src/lib/errors.ts`; giá: `src/lib/pricing.ts`.
+- Client chung: `src/lib/apiClient.ts`; cấu hình URL: `src/lib/config.ts`; lỗi: `src/lib/errors.ts`; giá: `src/lib/pricing.ts`; ảnh: `src/lib/images.ts` (`canOptimizeImage`: host nào được qua bộ tối ưu `next/image`).
 - Service theo miền: `authService`, `productService`, `cartService`, `orderService`, `favoriteService`, `voucherService`, `reviewService`, `contentService` (bài viết, banner công khai), `locationService`, `chatbotService`, `chatAccountService` (danh tính chatbot, trí nhớ, lịch hẹn), `visionService` (tìm sản phẩm bằng ảnh), `skinService`, `adminService`, `adminProductService`, `adminOverviewService`, `adminUserService`, `adminVoucherService`, `adminContentService`, `adminPaymentService`, `adminSettingsService` (`GET/PUT /admin/settings`), `shopService` (`GET /shop`: `requestShopInfo` cho client, `fetchShopInfo` bọc `cache()` cho server), `mediaService` (tải ảnh lên BFF), `adminShared`, `staffService`, `staffCustomerService`, `staffOrderService`, `staffAppointmentService` (lịch hẹn tư vấn của nhân viên qua `/staff/appointments` của BFF), `staffShared` trong `src/services/`.
 - Phần lớn REST service dùng `apiClient`; `contentService` gọi `fetch` với `cache: "no-store"` (cả phía server); `chatbotService`, `chatAccountService`, `visionService`, `skinService` gọi `fetch` tới `${API}/ai/*` của BFF (kèm cookie phiên, BFF tự gắn token chatbot), layout admin/staff dùng server `fetch`, còn `locationService` gọi `/api/address` để route handler proxy Vietmap.
 - Dữ liệu tĩnh: `src/data/homeData.ts`, `editorialContent.ts`. `luxberryBlogs.json`, `luxberryReviews.json` không còn hiển thị (chỉ lệnh `catalog:seed-content` của backend đọc).

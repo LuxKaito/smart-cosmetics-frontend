@@ -3,11 +3,17 @@
 // API lỗi thì trả null; nơi hiển thị ẩn dòng tương ứng, không hiện số cũ.
 import { cache } from "react";
 import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
-import type {
-    BookingSettings,
-    PublicShopInfo,
-    ShippingSettings,
-    ShopInfo,
+import {
+    SETTINGS_THRESHOLD_TOKEN,
+    SHOP_HIGHLIGHT_ICONS,
+    SHOP_SOCIAL_KEYS,
+    type BookingSettings,
+    type PublicShopInfo,
+    type ShippingSettings,
+    type ShopHighlight,
+    type ShopHighlightIcon,
+    type ShopInfo,
+    type ShopSocials,
 } from "../types/settings";
 
 const REQUEST_TIMEOUT_MS = 8000;
@@ -24,6 +30,35 @@ const amount = (value: unknown) => {
     return Number.isFinite(numeric) && numeric >= 0 ? numeric : 0;
 };
 
+const isHighlightIcon = (value: unknown): value is ShopHighlightIcon =>
+    typeof value === "string" && (SHOP_HIGHLIGHT_ICONS as readonly string[]).includes(value);
+
+// BFF cũ chưa trả các trường này thì nhận mảng rỗng / link null: nơi hiển thị tự ẩn.
+const normalizeHighlights = (raw: unknown): ShopHighlight[] =>
+    Array.isArray(raw)
+        ? raw
+              .filter(isRecord)
+              .map((item) => ({
+                  icon: isHighlightIcon(item.icon) ? item.icon : "sparkles",
+                  title: text(item.title),
+                  subtitle: text(item.subtitle),
+              }))
+              .filter((item) => item.title)
+        : [];
+
+const normalizeSocials = (raw: unknown): ShopSocials => {
+    const value = isRecord(raw) ? raw : {};
+    return Object.fromEntries(
+        SHOP_SOCIAL_KEYS.map((key) => {
+            const link = text(value[key]);
+            return [key, /^https?:\/\//i.test(link) ? link : null];
+        }),
+    ) as ShopSocials;
+};
+
+const normalizeAnnouncements = (raw: unknown): string[] =>
+    Array.isArray(raw) ? raw.map(text).filter(Boolean) : [];
+
 export const normalizeShopInfo = (raw: unknown): ShopInfo => {
     const value = isRecord(raw) ? raw : {};
     return {
@@ -34,6 +69,9 @@ export const normalizeShopInfo = (raw: unknown): ShopInfo => {
         mapsUrl: text(value.mapsUrl),
         openingHours: text(value.openingHours),
         websiteUrl: text(value.websiteUrl),
+        highlights: normalizeHighlights(value.highlights),
+        socials: normalizeSocials(value.socials),
+        announcements: normalizeAnnouncements(value.announcements),
     };
 };
 
@@ -114,3 +152,13 @@ export const toTelHref = (hotline: string) => {
 /** Tiền đồng kiểu "120.000 đ", giống cách giỏ hàng và thanh toán đang hiển thị. */
 export const formatShopMoney = (value: number) =>
     `${value.toLocaleString("vi-VN")} đ`;
+
+/** Ngưỡng miễn phí giao trong câu chữ cài đặt, dạng "500.000đ" (như ví dụ trong DTO của backend). */
+export const formatThresholdMoney = (value: number) => `${value.toLocaleString("vi-VN")}đ`;
+
+/**
+ * Thay mọi chuỗi `{ngưỡng}` trong câu của Cài đặt (dải cam kết, dòng chữ chạy) bằng ngưỡng miễn phí giao đã định dạng.
+ * Chuẩn hoá NFC trước khi tìm vì "ư", "ỡ" có thể được gõ ở dạng tổ hợp.
+ */
+export const fillThreshold = (value: string, threshold: number) =>
+    value.normalize("NFC").split(SETTINGS_THRESHOLD_TOKEN.normalize("NFC")).join(formatThresholdMoney(threshold));

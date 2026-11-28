@@ -1,6 +1,36 @@
 // Cài đặt cửa hàng: MỘT nguồn ở backend (bảng shop_settings của catalog), admin sửa ở /admin/settings.
 // Kiểu khớp `libs/interfaces/src/lib/gateway/settings/settings.dto.ts` của backend.
 
+/** Icon chọn được cho dải cam kết dịch vụ ở footer (`SHOP_HIGHLIGHT_ICONS` của backend); frontend tự vẽ. */
+export const SHOP_HIGHLIGHT_ICONS = [
+    "truck",
+    "gift",
+    "receipt",
+    "lipstick",
+    "refresh",
+    "shield",
+    "sparkles",
+    "clock",
+    "phone",
+    "heart",
+] as const;
+export type ShopHighlightIcon = (typeof SHOP_HIGHLIGHT_ICONS)[number];
+
+/** Một ô của dải cam kết dịch vụ; `title`, `subtitle` có thể chứa `{ngưỡng}`. */
+export interface ShopHighlight {
+    icon: ShopHighlightIcon;
+    title: string;
+    subtitle: string;
+}
+
+/** Mạng xã hội hiện ở footer (`SHOP_SOCIAL_KEYS` của backend); null thì ẩn biểu tượng. */
+export const SHOP_SOCIAL_KEYS = ["facebook", "instagram", "tiktok", "youtube", "zalo"] as const;
+export type ShopSocialKey = (typeof SHOP_SOCIAL_KEYS)[number];
+export type ShopSocials = Record<ShopSocialKey, string | null>;
+
+/** Chuỗi giữ chỗ cho ngưỡng miễn phí giao (`SETTINGS_THRESHOLD_TOKEN` của backend). */
+export const SETTINGS_THRESHOLD_TOKEN = "{ngưỡng}";
+
 export interface ShopInfo {
     name: string;
     address: string;
@@ -11,6 +41,11 @@ export interface ShopInfo {
     openingHours: string;
     /** Địa chỉ website, backend lấy từ FRONTEND_URL; chỉ đọc. */
     websiteUrl: string;
+    /** Dải cam kết dịch vụ ở footer (tối đa 6); rỗng thì ẩn dải. */
+    highlights: ShopHighlight[];
+    socials: ShopSocials;
+    /** Dòng chữ chạy đầu trang (tối đa 5); rỗng thì ẩn dòng chạy. */
+    announcements: string[];
 }
 
 export interface ShippingSettings {

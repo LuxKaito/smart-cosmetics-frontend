@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import type { ChangeEvent } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useModalDialog } from "../../hooks/useModalDialog";
 import { getDiscountPercent } from "../../lib/pricing";
+import { PRODUCT_PAGE_SIZES } from "../../services/productService";
 import type { Pagination } from "../../types/api";
-import type { Product, ProductFilterOption } from "../../types/product";
+import type { Product, ProductFilterOption, ProductPriceRange } from "../../types/product";
+import CatalogFilterPanel from "../catalog/CatalogFilterPanel";
+import {
+    SORT_OPTIONS,
+    countActiveFilters,
+    describePrice,
+    type CatalogFilters,
+} from "../catalog/catalogQuery";
 import ProductCard from "./ProductCard";
 
 function extractVolume(name: string | undefined) {
@@ -17,612 +25,423 @@ function compactHeadline(name: string) {
     return name.split(" ").slice(0, 7).join(" ").toUpperCase();
 }
 
-const resolveDiscountPercent = (product: Product) => {
-    const discount = getDiscountPercent(product);
-    return discount > 0 ? discount : null;
-};
-
-function buildPagination(
-    currentPage: number,
-    totalPages: number,
-): Array<number | "ellipsis"> {
-    if (totalPages <= 7) {
-        return Array.from({ length: totalPages }, (_, index) => index + 1);
-    }
-
-    if (currentPage <= 4) {
-        return [1, 2, 3, 4, 5, "ellipsis", totalPages];
-    }
-
+function buildPagination(currentPage: number, totalPages: number): Array<number | "ellipsis"> {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, index) => index + 1);
+    if (currentPage <= 4) return [1, 2, 3, 4, 5, "ellipsis", totalPages];
     if (currentPage >= totalPages - 3) {
-        return [
-            1,
-            "ellipsis",
-            totalPages - 4,
-            totalPages - 3,
-            totalPages - 2,
-            totalPages - 1,
-            totalPages,
-        ];
+        return [1, "ellipsis", totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
     }
-
-    return [
-        1,
-        "ellipsis",
-        currentPage - 1,
-        currentPage,
-        currentPage + 1,
-        "ellipsis",
-        totalPages,
-    ];
+    return [1, "ellipsis", currentPage - 1, currentPage, currentPage + 1, "ellipsis", totalPages];
 }
 
-function EmptyProductCard() {
-    return (
-        <article className="product-card empty">
-            <div className="thumb" />
-            <div className="line long" />
-            <div className="line" />
-            <div className="line short" />
-        </article>
-    );
-}
+const GRID_CLASS = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 xl:grid-cols-4";
 
-interface ProductSectionProps {
+export interface ProductSectionProps {
     title: string;
+    filters: CatalogFilters;
     products: Product[];
-    categories?: Array<
-        | string
-        | {
-              label?: string;
-              value?: string;
-              name?: string;
-              code?: string;
-              id?: string;
-          }
-    >;
-    subcategoriesByCategory?: Record<string, string[]>;
-    /** Thương hiệu từ `GET /products/filters`; rỗng thì ẩn khối lọc. */
-    brands?: ProductFilterOption[];
-    selectedCategory?: string;
-    onCategoryChange?: (value: string) => void;
-    onCategorySelectionChange?: (category: string, subcategory: string) => void;
-    selectedBrand?: string;
-    onBrandChange?: (value: string) => void;
-    selectedSubcategory?: string;
-    /** Loại da từ `GET /products/filters`; rỗng thì ẩn khối lọc. */
-    skinTypes?: ProductFilterOption[];
-    selectedSkinType?: string;
-    onSkinTypeChange?: (value: string) => void;
-    sort?: string;
-    onSortChange?: (value: string) => void;
-    pageSize?: number;
-    onPageSizeChange?: (value: number) => void;
-    priceRange?: { min?: number; max?: number };
-    onPriceApply?: (min: number, max: number) => void;
     pagination?: Pagination;
-    isLoading?: boolean;
-    onPageChange?: (page: number) => void;
-    onResetFilters?: () => void;
+    /** Chưa có dữ liệu lần nào: hiện khung xương. */
+    isPending: boolean;
+    /** Đang tải trang / bộ lọc mới, vẫn hiện danh sách cũ (placeholderData). */
+    isFetching: boolean;
+    isError: boolean;
+    onRetry: () => void;
+    categories: string[];
+    subcategoriesByCategory: Record<string, string[]>;
+    /** Từ `GET /products/filters`; rỗng thì ẩn khối lọc tương ứng. */
+    brands: ProductFilterOption[];
+    skinTypes: ProductFilterOption[];
+    priceRange: ProductPriceRange | null;
+    /** Đổi bộ lọc (về trang 1). */
+    onFiltersChange: (patch: Partial<CatalogFilters>) => void;
+    onPageChange: (page: number) => void;
+    onResetFilters: () => void;
 }
 
-type CategoryItem = NonNullable<ProductSectionProps["categories"]>[number];
-
+/** Danh sách sản phẩm có bộ lọc: sidebar trên desktop, ngăn kéo từ dưới lên trên mobile; trạng thái nằm trên URL. */
 export default function ProductSection({
     title,
+    filters,
     products,
-    categories = [],
-    subcategoriesByCategory = {},
-    brands = [],
-    selectedCategory = "",
-    onCategoryChange,
-    onCategorySelectionChange,
-    selectedBrand = "",
-    onBrandChange,
-    selectedSubcategory = "",
-    skinTypes = [],
-    selectedSkinType = "",
-    onSkinTypeChange,
-    sort = "-soldCount",
-    onSortChange,
-    pageSize = 20,
-    onPageSizeChange,
-    priceRange = { min: 0, max: 2000000 },
-    onPriceApply,
-    pagination = { page: 1, pages: 1, total: 0, limit: 20 },
-    isLoading = false,
+    pagination,
+    isPending,
+    isFetching,
+    isError,
+    onRetry,
+    categories,
+    subcategoriesByCategory,
+    brands,
+    skinTypes,
+    priceRange,
+    onFiltersChange,
     onPageChange,
     onResetFilters,
 }: ProductSectionProps) {
-    const normalizeOption = (item: CategoryItem) => {
-        if (typeof item === "string") {
-            return { label: item, value: item };
-        }
-        const label =
-            item.name ||
-            item.label ||
-            String(item.code || item.value || item.id || "");
-        const value = String(
-            item.code || item.value || item.id || item.name || "",
-        );
-        return { label, value };
-    };
-    const filterTabs = [
-        "Mới nhất",
-        "Bán chạy",
-        "Giá thấp đến cao",
-        "Giá cao đến thấp",
-    ];
-    const tabToSort: Record<string, string> = {
-        "Mới nhất": "-createdAt",
-        "Bán chạy": "-soldCount",
-        "Giá thấp đến cao": "price",
-        "Giá cao đến thấp": "-price",
-    };
-    const sortToTab = Object.fromEntries(
-        Object.entries(tabToSort).map(([key, value]) => [value, key]),
-    );
-    const activeTab = sortToTab[sort] || "Bán chạy";
-    const minPrice = Number.isFinite(priceRange?.min)
-        ? Number(priceRange?.min)
-        : 0;
-    const maxPrice = Number.isFinite(priceRange?.max)
-        ? Number(priceRange?.max)
-        : 2000000;
-    const priceStep = 50000;
-    const [draftMinPrice, setDraftMinPrice] = useState(minPrice);
-    const [draftMaxPrice, setDraftMaxPrice] = useState(maxPrice);
-    const [expandedCategory, setExpandedCategory] = useState(selectedCategory);
-    const hasBaseProducts = Array.isArray(products) && products.length > 0;
-    const denominator = Math.max(1, maxPrice - minPrice);
-    const minRatio = ((draftMinPrice - minPrice) / denominator) * 100;
-    const maxRatio = ((draftMaxPrice - minPrice) / denominator) * 100;
-
-    const formatCurrency = (value?: number) =>
-        `${Number.isFinite(value) ? Number(value).toLocaleString("vi-VN") : "0"}đ`;
-
-    useEffect(() => {
-        setDraftMinPrice(minPrice);
-        setDraftMaxPrice(maxPrice);
-    }, [minPrice, maxPrice]);
-
-    useEffect(() => {
-        if (selectedCategory) setExpandedCategory(selectedCategory);
-    }, [selectedCategory]);
-
-    const enrichedProducts = hasBaseProducts
-        ? products.map((item) => {
-              const volume = extractVolume(item.name);
-              const actualDiscount = resolveDiscountPercent(item);
-
-              return {
-                  ...item,
-                  discount: actualDiscount ?? undefined,
-                  visualKicker: item.visualKicker ?? "SẢN PHẨM BÁN CHẠY",
-                  visualHeadline:
-                      item.visualHeadline ?? compactHeadline(item.name),
-                  visualVolume: item.visualVolume ?? volume,
-              };
-          })
-        : [];
-
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const listTopRef = useRef<HTMLDivElement>(null);
+    const activeCount = countActiveFilters(filters);
+    const total = pagination?.total ?? 0;
     const totalPages = Math.max(1, pagination?.pages || 1);
-    const safeCurrentPage = Math.min(pagination?.page || 1, totalPages);
-    const paginationItems = useMemo(
-        () => buildPagination(safeCurrentPage, totalPages),
-        [safeCurrentPage, totalPages],
+    const currentPage = Math.min(filters.page, totalPages);
+    const paginationItems = useMemo(() => buildPagination(currentPage, totalPages), [currentPage, totalPages]);
+
+    const displayedProducts = useMemo(
+        () =>
+            products.map((item) => {
+                const discount = getDiscountPercent(item);
+                return {
+                    ...item,
+                    discount: discount > 0 ? discount : undefined,
+                    visualKicker: item.visualKicker ?? "SẢN PHẨM BÁN CHẠY",
+                    visualHeadline: item.visualHeadline ?? compactHeadline(item.name),
+                    visualVolume: item.visualVolume ?? extractVolume(item.name),
+                };
+            }),
+        [products],
     );
-
-    const brandOptions = brands.map((option) => option.name);
-    const skinTypeOptions = skinTypes.map((option) => option.name);
-
-    const displayedProducts = enrichedProducts;
-
-    const hasVisibleProducts = displayedProducts.length > 0;
-    const handleTabChange = (tab: string) => {
-        const nextSort = tabToSort[tab];
-        onSortChange?.(nextSort || "-soldCount");
-    };
-
-    const handleMinPriceChange = (event: ChangeEvent<HTMLInputElement>) => {
-        const nextMin = Number(event.target.value);
-        setDraftMinPrice(Math.min(nextMin, draftMaxPrice - priceStep));
-    };
-
-    const handleMaxPriceChange = (event: ChangeEvent<HTMLInputElement>) => {
-        const nextMax = Number(event.target.value);
-        setDraftMaxPrice(Math.max(nextMax, draftMinPrice + priceStep));
-    };
-
-    const applyPriceRange = () => {
-        onPriceApply?.(draftMinPrice, draftMaxPrice);
-    };
-
-    const handleResetFilters = () => {
-        onCategoryChange?.("");
-        onBrandChange?.("");
-        onSkinTypeChange?.("");
-        onResetFilters?.();
-    };
 
     const goToPage = (page: number) => {
-        const nextPage = Math.min(Math.max(1, page), totalPages);
-        onPageChange?.(nextPage);
+        onPageChange(Math.min(Math.max(1, page), totalPages));
+        listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    const chips = buildChips(filters, onFiltersChange);
+    const panelProps = {
+        filters,
+        categories,
+        subcategoriesByCategory,
+        brands,
+        skinTypes,
+        priceRange,
+        onChange: onFiltersChange,
     };
 
     return (
-        <section className="product-section">
-            <div className="product-layout">
-                <aside
-                    className="product-filter-panel"
-                    aria-label="Bộ lọc sản phẩm">
-                    <header className="catalog-sidebar-heading">
-                        <h1>{title}</h1>
-                        <p>Bạn đang tìm gì?</p>
-                    </header>
-                    <div className="filter-actions">
+        <section className="grid items-start gap-6 lg:grid-cols-[250px_minmax(0,1fr)] xl:gap-8">
+            {/* Sidebar chảy cùng trang (không sticky, không cuộn riêng) để không bị cắt ở màn hình thấp. */}
+            <aside className="hidden border-r border-[#F6E6EC] pr-5 lg:block" aria-label="Bộ lọc sản phẩm">
+                <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#F4C9D6] pb-3">
+                    <p className="text-[15px] font-extrabold text-[#2B1B24]">Bạn đang tìm gì?</p>
+                    {activeCount > 0 ? (
                         <button
                             type="button"
-                            className="reset-filter-btn"
-                            onClick={handleResetFilters}>
-                            Đặt lại bộ lọc
+                            onClick={onResetFilters}
+                            className="shrink-0 text-[13px] font-semibold text-[#D84478] hover:underline">
+                            Xoá lọc
                         </button>
-                    </div>
-                    {categories.length > 0 ? (
-                        <section className="filter-block filter-block--categories">
-                            <h3>Danh mục sản phẩm</h3>
-                            <div className="catalog-category-tree">
-                                <button
-                                    type="button"
-                                    className={`catalog-category-all${!selectedCategory ? " is-selected" : ""}`}
-                                    onClick={() => {
-                                        setExpandedCategory("");
-                                        onCategorySelectionChange?.("", "");
-                                    }}>
-                                    Tất cả sản phẩm
-                                </button>
-                                {categories.map((item) => {
-                                    const option = normalizeOption(item);
-                                    const children = subcategoriesByCategory[
-                                        option.value
-                                    ] || [];
-                                    const isExpanded =
-                                        expandedCategory === option.value;
-                                    const isSelected =
-                                        selectedCategory === option.value;
-                                    const id = `catalog-category-${option.value}`
-                                        .replace(/\s+/g, "-")
-                                        .toLowerCase();
-
-                                    return (
-                                        <div
-                                            key={id}
-                                            className={`catalog-category-node${isSelected ? " is-selected" : ""}${isExpanded ? " is-expanded" : ""}`}>
-                                            <div className="catalog-category-parent-row">
-                                                <button
-                                                    type="button"
-                                                    className="catalog-category-parent"
-                                                    aria-pressed={isSelected}
-                                                    onClick={() => {
-                                                        setExpandedCategory(option.value);
-                                                        onCategorySelectionChange?.(option.value, "");
-                                                    }}>
-                                                    {option.label}
-                                                </button>
-                                                {children.length > 0 ? (
-                                                    <button
-                                                        type="button"
-                                                        className="catalog-category-toggle"
-                                                        aria-label={`${isExpanded ? "Thu gọn" : "Mở rộng"} ${option.label}`}
-                                                        aria-expanded={isExpanded}
-                                                        aria-controls={`${id}-children`}
-                                                        onClick={() =>
-                                                            setExpandedCategory(
-                                                                isExpanded ? "" : option.value,
-                                                            )
-                                                        }>
-                                                        <ChevronDown
-                                                            aria-hidden="true"
-                            size={18}
-                            strokeWidth={2.75}
-                                                        />
-                                                    </button>
-                                                ) : null}
-                                            </div>
-                                            {isExpanded && children.length > 0 ? (
-                                                <ul
-                                                    id={`${id}-children`}
-                                                    className="catalog-category-children">
-                                                    {children.map((child) => {
-                                                        const isChildSelected =
-                                                            isSelected &&
-                                                            selectedSubcategory === child;
-                                                        return (
-                                                            <li key={child}>
-                                                                <button
-                                                                    type="button"
-                                                                    className={`catalog-category-child${isChildSelected ? " is-selected" : ""}`}
-                                                                    aria-pressed={isChildSelected}
-                                                                    onClick={() => {
-                                                                        onCategorySelectionChange?.(
-                                                                            option.value,
-                                                                            isChildSelected ? "" : child,
-                                                                        );
-                                                                    }}>
-                                                                    {child}
-                                                                </button>
-                                                            </li>
-                                                        );
-                                                    })}
-                                                </ul>
-                                            ) : null}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </section>
-                    ) : (
-                        <section className="filter-block filter-block--categories">
-                            <h3>DANH MỤC</h3>
-                            <p className="filter-empty">
-                                Danh mục đang được cập nhật.
-                            </p>
-                        </section>
-                    )}
-
-                    {brandOptions.length > 0 ? (
-                        <section className="filter-block">
-                            <h3>THƯƠNG HIỆU</h3>
-                            <ul
-                                className={`filter-list${brandOptions.length > 7 ? " is-scrollable" : ""}`}>
-                                <li>
-                                    <label htmlFor="brand-all">
-                                        <input
-                                            id="brand-all"
-                                            type="radio"
-                                            name="brand"
-                                            checked={!selectedBrand}
-                                            onChange={() => onBrandChange?.("")}
-                                        />
-                                        <span>Tất cả</span>
-                                    </label>
-                                </li>
-                                {brandOptions.map((brand) => {
-                                    const id = `brand-${brand}`
-                                        .replace(/\s+/g, "-")
-                                        .toLowerCase();
-                                    return (
-                                        <li key={id}>
-                                            <label htmlFor={id}>
-                                                <input
-                                                    id={id}
-                                                    type="radio"
-                                                    name="brand"
-                                                    checked={
-                                                        selectedBrand === brand
-                                                    }
-                                                    onChange={() =>
-                                                        onBrandChange?.(brand)
-                                                    }
-                                                />
-                                                <span>{brand}</span>
-                                            </label>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </section>
-                    ) : null}
-
-                    <section className="filter-block">
-                        <h3>KHOẢNG GIÁ</h3>
-                        <div className="price-slider-wrap">
-                            <div
-                                className="price-slider-values"
-                                aria-live="polite">
-                                <span>{formatCurrency(draftMinPrice)}</span>
-                                <strong>{formatCurrency(draftMaxPrice)}</strong>
-                            </div>
-                            <div
-                                className="range-slider"
-                                style={{
-                                    background: `linear-gradient(90deg, #d7dce7 ${minRatio}%, #2f7c53 ${minRatio}%, #2f7c53 ${maxRatio}%, #d7dce7 ${maxRatio}%)`,
-                                }}>
-                                <input
-                                    type="range"
-                                    min={minPrice}
-                                    max={maxPrice}
-                                    step={priceStep}
-                                    value={draftMinPrice}
-                                    aria-label="Giá thấp nhất"
-                                    onChange={handleMinPriceChange}
-                                />
-                                <input
-                                    type="range"
-                                    min={minPrice}
-                                    max={maxPrice}
-                                    step={priceStep}
-                                    value={draftMaxPrice}
-                                    aria-label="Giá cao nhất"
-                                    onChange={handleMaxPriceChange}
-                                />
-                            </div>
-                        </div>
-                        <button
-                            type="button"
-                            className="apply-price-btn"
-                            onClick={applyPriceRange}>
-                            Áp dụng
-                        </button>
-                    </section>
-
-                    {skinTypeOptions.length > 0 ? (
-                        <section className="filter-block">
-                            <h3>LOẠI DA</h3>
-                            <ul
-                                className={`filter-list${skinTypeOptions.length > 7 ? " is-scrollable" : ""}`}>
-                                <li>
-                                    <label htmlFor="skin-type-all">
-                                        <input
-                                            id="skin-type-all"
-                                            type="radio"
-                                            name="skin-type"
-                                            checked={!selectedSkinType}
-                                            onChange={() =>
-                                                onSkinTypeChange?.("")
-                                            }
-                                        />
-                                        <span>Tất cả</span>
-                                    </label>
-                                </li>
-                                {skinTypeOptions.map((skinType) => {
-                                    const id = `skin-type-${skinType}`
-                                        .replace(/\s+/g, "-")
-                                        .toLowerCase();
-                                    return (
-                                        <li key={id}>
-                                            <label htmlFor={id}>
-                                                <input
-                                                    id={id}
-                                                    type="radio"
-                                                    name="skin-type"
-                                                    checked={
-                                                        selectedSkinType ===
-                                                        skinType
-                                                    }
-                                                    onChange={() =>
-                                                        onSkinTypeChange?.(
-                                                            skinType,
-                                                        )
-                                                    }
-                                                />
-                                                <span>{skinType}</span>
-                                            </label>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </section>
-                    ) : null}
-                </aside>
-
-                <div className="product-content">
-
-                    <div className="catalog-sort-toolbar">
-                        <span className="catalog-sort-label">Sắp xếp</span>
-                        <div
-                            className="pill-tabs"
-                            role="tablist"
-                            aria-label="Bộ lọc sản phẩm">
-                            {filterTabs.map((tab) => (
-                                <button
-                                    key={tab}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={activeTab === tab}
-                                    className={`pill-tab-btn${activeTab === tab ? " is-active" : ""}`}
-                                    onClick={() => handleTabChange(tab)}>
-                                    {tab}
-                                </button>
-                            ))}
-                        </div>
-                        <label className="catalog-page-size">
-                            <span className="sr-only">Số sản phẩm mỗi trang</span>
-                            <select
-                                value={pageSize}
-                                aria-label="Số sản phẩm mỗi trang"
-                                onChange={(event) =>
-                                    onPageSizeChange?.(Number(event.target.value))
-                                }>
-                                <option value={20}>Hiển thị 20</option>
-                                <option value={30}>Hiển thị 30</option>
-                                <option value={40}>Hiển thị 40</option>
-                            </select>
-                        </label>
-                    </div>
-
-                    {isLoading ? (
-                        <div className="product-grid">
-                            {Array.from({ length: 8 }).map((_, index) => (
-                                <EmptyProductCard key={`loading-${index}`} />
-                            ))}
-                        </div>
-                    ) : !hasBaseProducts ? (
-                        <>
-                            <div className="empty-note">
-                                Không tìm thấy sản phẩm phù hợp. Bạn thử đổi
-                                hoặc đặt lại bộ lọc nhé.
-                            </div>
-                            <div className="product-grid">
-                                {Array.from({ length: 5 }).map((_, index) => (
-                                    <EmptyProductCard key={index} />
-                                ))}
-                            </div>
-                        </>
-                    ) : !hasVisibleProducts ? (
-                        <div className="empty-note">
-                            Không tìm thấy sản phẩm phù hợp với bộ lọc đã chọn.
-                        </div>
-                    ) : (
-                        <div className="product-grid">
-                            {displayedProducts.map((item, index) => (
-                                <ProductCard
-                                    key={`${item._id || item.id}-${index}`}
-                                    item={item}
-                                />
-                            ))}
-                        </div>
-                    )}
-
-                    {hasBaseProducts && totalPages > 1 ? (
-                        <nav
-                            className="pagination-wrap"
-                            aria-label="Phân trang sản phẩm">
-                            <button
-                                type="button"
-                                className="page-arrow"
-                                aria-label="Trang trước"
-                                disabled={safeCurrentPage === 1}
-                                onClick={() => goToPage(safeCurrentPage - 1)}>
-                                ‹
-                            </button>
-
-                            {paginationItems.map((item, index) =>
-                                item === "ellipsis" ? (
-                                    <span
-                                        key={`ellipsis-${index}`}
-                                        className="page-ellipsis"
-                                        aria-hidden="true">
-                                        ...
-                                    </span>
-                                ) : (
-                                    <button
-                                        key={`page-${item}`}
-                                        type="button"
-                                        className={`page-number${safeCurrentPage === item ? " is-active" : ""}`}
-                                        aria-current={
-                                            safeCurrentPage === item
-                                                ? "page"
-                                                : undefined
-                                        }
-                                        onClick={() => goToPage(item)}>
-                                        {item}
-                                    </button>
-                                ),
-                            )}
-
-                            <button
-                                type="button"
-                                className="page-arrow"
-                                aria-label="Trang sau"
-                                disabled={safeCurrentPage === totalPages}
-                                onClick={() => goToPage(safeCurrentPage + 1)}>
-                                ›
-                            </button>
-                        </nav>
                     ) : null}
                 </div>
+                <CatalogFilterPanel idPrefix="sidebar" {...panelProps} />
+            </aside>
+
+            <div className="min-w-0" ref={listTopRef} style={{ scrollMarginTop: 16 }}>
+                <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                    <h1 className="m-0 text-[22px] font-bold leading-tight text-[#2B1B24] sm:text-[26px]">{title}</h1>
+                    {!isPending && !isError ? (
+                        <p className="text-[13px] text-[#7A6A70]" aria-live="polite">
+                            {total.toLocaleString("vi-VN")} sản phẩm
+                            {filters.search ? <> cho “{filters.search}”</> : null}
+                        </p>
+                    ) : null}
+                </div>
+
+                <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-[#F8F5F6] p-2 sm:flex-nowrap">
+                    <button
+                        type="button"
+                        onClick={() => setDrawerOpen(true)}
+                        aria-haspopup="dialog"
+                        className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-[#F3C3D3] bg-white px-3 text-[13px] font-bold text-[#B8325F] lg:hidden">
+                        <SlidersHorizontal size={15} aria-hidden="true" />
+                        Lọc{activeCount ? ` (${activeCount})` : ""}
+                    </button>
+                    <span className="hidden shrink-0 pl-1 text-[13px] text-[#6E5E66] sm:inline">Sắp xếp</span>
+                    <div
+                        className="order-last flex w-full min-w-0 gap-1.5 overflow-x-auto [scrollbar-width:none] sm:order-none sm:w-auto sm:flex-1 [&::-webkit-scrollbar]:hidden"
+                        role="group"
+                        aria-label="Sắp xếp sản phẩm">
+                        {SORT_OPTIONS.map((option) => {
+                            const active = filters.sort === option.value;
+                            return (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => onFiltersChange({ sort: option.value })}
+                                    className={`h-9 shrink-0 whitespace-nowrap rounded-md border px-3 text-[13px] transition-colors ${
+                                        active
+                                            ? "border-[#F19AB5] bg-[#FFF0F5] font-bold text-[#B23662]"
+                                            : "border-[#E9E1E5] bg-white text-[#51444B] hover:border-[#F19AB5]"
+                                    }`}>
+                                    {option.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <label className="ml-auto shrink-0">
+                        <span className="sr-only">Số sản phẩm mỗi trang</span>
+                        <select
+                            value={filters.limit}
+                            onChange={(event) => onFiltersChange({ limit: Number(event.target.value) })}
+                            className="h-9 cursor-pointer rounded-md border border-[#DED8DC] bg-white px-2 text-[13px] text-[#51444B] outline-none focus-visible:ring-2 focus-visible:ring-[#F19AB5]">
+                            {PRODUCT_PAGE_SIZES.map((size) => (
+                                <option key={size} value={size}>
+                                    Hiển thị {size}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                </div>
+
+                {chips.length > 0 ? (
+                    <ul className="mb-4 flex flex-wrap items-center gap-2" aria-label="Bộ lọc đang chọn">
+                        {chips.map((chip) => (
+                            <li key={chip.key}>
+                                <button
+                                    type="button"
+                                    onClick={chip.onRemove}
+                                    aria-label={`Bỏ lọc ${chip.label}`}
+                                    className="inline-flex items-center gap-1 rounded-full border border-[#F6CADA] bg-[#FFF5F8] py-1 pl-3 pr-2 text-[13px] text-[#8E2E52] hover:border-[#F06C98]">
+                                    {chip.label}
+                                    <X size={14} aria-hidden="true" />
+                                </button>
+                            </li>
+                        ))}
+                        <li>
+                            <button
+                                type="button"
+                                onClick={onResetFilters}
+                                className="px-1 text-[13px] font-semibold text-[#7A6A70] underline-offset-2 hover:underline">
+                                Xoá tất cả
+                            </button>
+                        </li>
+                    </ul>
+                ) : null}
+
+                {isPending ? (
+                    <ProductGridSkeleton count={Math.min(filters.limit, 12)} />
+                ) : isError && !products.length ? (
+                    <div className="rounded-xl border border-[#FFE3EC] bg-white px-6 py-10 text-center">
+                        <p className="font-semibold text-[#2B1B24]">Không tải được danh sách sản phẩm.</p>
+                        <button
+                            type="button"
+                            onClick={onRetry}
+                            className="mt-3 rounded-full bg-[#F06C98] px-5 py-2 text-sm font-bold text-white hover:bg-[#D84478]">
+                            Thử lại
+                        </button>
+                    </div>
+                ) : !products.length ? (
+                    <div className="rounded-xl border border-[#FFE3EC] bg-white px-6 py-10 text-center">
+                        <p className="font-semibold text-[#2B1B24]">Không tìm thấy sản phẩm phù hợp.</p>
+                        <p className="mt-1 text-sm text-[#7A6A70]">Bạn thử bỏ bớt hoặc xoá bộ lọc nhé.</p>
+                        {activeCount > 0 || filters.search ? (
+                            <button
+                                type="button"
+                                onClick={onResetFilters}
+                                className="mt-3 rounded-full border border-[#F06C98] px-5 py-2 text-sm font-bold text-[#B8325F] hover:bg-[#FFF0F5]">
+                                Xoá lọc
+                            </button>
+                        ) : null}
+                    </div>
+                ) : (
+                    <div
+                        className={`${GRID_CLASS} transition-opacity ${isFetching ? "opacity-60" : ""}`}
+                        aria-busy={isFetching}>
+                        {displayedProducts.map((item, index) => (
+                            <ProductCard key={`${item._id || item.id}-${index}`} item={item} />
+                        ))}
+                    </div>
+                )}
+
+                {products.length > 0 && totalPages > 1 ? (
+                    <nav className="mt-6 flex items-center justify-center gap-1.5" aria-label="Phân trang sản phẩm">
+                        <PageButton
+                            label="Trang trước"
+                            disabled={currentPage === 1}
+                            onClick={() => goToPage(currentPage - 1)}>
+                            <ChevronLeft size={18} aria-hidden="true" />
+                        </PageButton>
+                        {paginationItems.map((item, index) =>
+                            item === "ellipsis" ? (
+                                <span key={`ellipsis-${index}`} className="px-1 text-[#7A6A70]" aria-hidden="true">
+                                    …
+                                </span>
+                            ) : (
+                                <PageButton
+                                    key={item}
+                                    label={`Trang ${item}`}
+                                    current={item === currentPage}
+                                    onClick={() => goToPage(item)}>
+                                    {item}
+                                </PageButton>
+                            ),
+                        )}
+                        <PageButton
+                            label="Trang sau"
+                            disabled={currentPage === totalPages}
+                            onClick={() => goToPage(currentPage + 1)}>
+                            <ChevronRight size={18} aria-hidden="true" />
+                        </PageButton>
+                    </nav>
+                ) : null}
             </div>
+
+            {drawerOpen ? (
+                <FilterDrawer
+                    total={total}
+                    activeCount={activeCount}
+                    isFetching={isFetching}
+                    onClose={() => setDrawerOpen(false)}
+                    onReset={onResetFilters}>
+                    <CatalogFilterPanel idPrefix="drawer" {...panelProps} />
+                </FilterDrawer>
+            ) : null}
         </section>
+    );
+}
+
+function buildChips(filters: CatalogFilters, onChange: (patch: Partial<CatalogFilters>) => void) {
+    const chips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+    if (filters.search) chips.push({ key: "search", label: `“${filters.search}”`, onRemove: () => onChange({ search: "" }) });
+    if (filters.category) {
+        chips.push({
+            key: "category",
+            label: filters.category,
+            onRemove: () => onChange({ category: "", subcategory: "" }),
+        });
+    }
+    if (filters.subcategory) {
+        chips.push({ key: "subcategory", label: filters.subcategory, onRemove: () => onChange({ subcategory: "" }) });
+    }
+    filters.brands.forEach((brand) =>
+        chips.push({
+            key: `brand-${brand}`,
+            label: brand,
+            onRemove: () => onChange({ brands: filters.brands.filter((item) => item !== brand) }),
+        }),
+    );
+    if (filters.skinType) {
+        chips.push({ key: "skin", label: `Da ${filters.skinType.toLowerCase()}`, onRemove: () => onChange({ skinType: "" }) });
+    }
+    const price = describePrice(filters.minPrice, filters.maxPrice);
+    if (price) {
+        chips.push({
+            key: "price",
+            label: price,
+            onRemove: () => onChange({ minPrice: undefined, maxPrice: undefined }),
+        });
+    }
+    return chips;
+}
+
+function PageButton({
+    label,
+    current = false,
+    disabled = false,
+    onClick,
+    children,
+}: {
+    label: string;
+    current?: boolean;
+    disabled?: boolean;
+    onClick: () => void;
+    children: ReactNode;
+}) {
+    return (
+        <button
+            type="button"
+            aria-label={label}
+            aria-current={current ? "page" : undefined}
+            disabled={disabled}
+            onClick={onClick}
+            className={`grid h-9 min-w-9 place-items-center rounded-lg px-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                current ? "bg-[#F9C4D5] text-[#7E2848]" : "text-[#2B1B24] hover:bg-[#FFF0F5]"
+            }`}>
+            {children}
+        </button>
+    );
+}
+
+export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
+    return (
+        <div className={GRID_CLASS} aria-hidden="true">
+            {Array.from({ length: count }, (_, index) => (
+                <div key={index} className="animate-pulse rounded-xl border border-[#F6E6EC] bg-white p-2.5">
+                    <div className="aspect-square rounded-lg bg-[#F8EEF2]" />
+                    <div className="mt-3 h-3 w-1/2 rounded bg-[#F8EEF2]" />
+                    <div className="mt-2 h-3 w-full rounded bg-[#F8EEF2]" />
+                    <div className="mt-2 h-3 w-3/4 rounded bg-[#F8EEF2]" />
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/** Ngăn kéo bộ lọc trên mobile / tablet: trượt từ dưới lên, Esc hoặc bấm nền để đóng. */
+function FilterDrawer({
+    total,
+    activeCount,
+    isFetching,
+    onClose,
+    onReset,
+    children,
+}: {
+    total: number;
+    activeCount: number;
+    isFetching: boolean;
+    onClose: () => void;
+    onReset: () => void;
+    children: ReactNode;
+}) {
+    const panelRef = useRef<HTMLDivElement>(null);
+    useModalDialog(true, onClose, panelRef);
+
+    return (
+        <div className="fixed inset-0 z-[1450] lg:hidden" data-motion="off">
+            <button
+                type="button"
+                aria-label="Đóng bộ lọc"
+                tabIndex={-1}
+                onClick={onClose}
+                className="absolute inset-0 h-full w-full cursor-default bg-[#2B1B24]/40"
+            />
+            <div
+                ref={panelRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="catalog-filter-drawer-title"
+                tabIndex={-1}
+                className="absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-2xl bg-white shadow-[0_-12px_30px_rgba(43,27,36,0.18)] outline-none motion-safe:animate-in motion-safe:slide-in-from-bottom">
+                <div className="flex items-center justify-between border-b border-[#F6E6EC] px-4 py-3">
+                    <h2 id="catalog-filter-drawer-title" className="m-0 text-base font-extrabold text-[#2B1B24]">
+                        Bộ lọc{activeCount ? ` (${activeCount})` : ""}
+                    </h2>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Đóng bộ lọc"
+                        className="grid h-9 w-9 place-items-center rounded-full text-[#574650] hover:bg-[#FFF0F5]">
+                        <X size={20} aria-hidden="true" />
+                    </button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">{children}</div>
+                <div className="flex gap-2 border-t border-[#F6E6EC] px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+                    <button
+                        type="button"
+                        onClick={onReset}
+                        disabled={!activeCount}
+                        className="h-11 flex-1 rounded-full border border-[#F06C98] text-sm font-bold text-[#B8325F] disabled:opacity-40">
+                        Xoá lọc
+                    </button>
+                    <button
+                        type="button"
+                        data-autofocus
+                        onClick={onClose}
+                        className="h-11 flex-[2] rounded-full bg-[#F06C98] text-sm font-bold text-white hover:bg-[#D84478]">
+                        {isFetching ? "Đang lọc…" : `Xem ${total.toLocaleString("vi-VN")} sản phẩm`}
+                    </button>
+                </div>
+            </div>
+        </div>
     );
 }

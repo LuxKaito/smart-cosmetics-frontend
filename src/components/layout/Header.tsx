@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useShopInfo } from "../../hooks/useShopInfo";
 import { logoutUser } from "../../services/authService";
-import { formatShopMoney } from "../../services/shopService";
+import { fillThreshold } from "../../services/shopService";
 import { useAuthStore } from "../../stores/authStore";
 import { useCartStore } from "../../stores/cartStore";
 import CategorySidebar from "../ui/CategorySidebar";
@@ -20,10 +20,18 @@ export default function Header() {
     const cartItems = useCartStore((state) => state.items);
     const refreshCart = useCartStore((state) => state.refresh);
     const [searchText, setSearchText] = useState("");
-    // Hotline, ngưỡng miễn phí giao lấy từ GET /shop; API lỗi thì ẩn số, không hiện số cũ.
+    // Hotline, dòng chữ chạy (kèm ngưỡng miễn phí giao thật) lấy từ GET /shop; API lỗi hoặc chưa có câu nào thì ẩn.
     const { data: shopInfo } = useShopInfo();
     const hotline = shopInfo?.shop.hotline;
-    const freeShippingThreshold = shopInfo?.shipping.freeShippingThreshold;
+    const announcements = useMemo(
+        () =>
+            shopInfo
+                ? shopInfo.shop.announcements.map((text) =>
+                      fillThreshold(text, shopInfo.shipping.freeShippingThreshold),
+                  )
+                : [],
+        [shopInfo],
+    );
 
     const cartCount = useMemo(
         () => cartItems.reduce((sum, item) => sum + (item.quantity || 0), 0),
@@ -79,21 +87,15 @@ export default function Header() {
 
     return (
         <header className="site-header">
-            <div className="sale-topbar">
-                <div className="sale-marquee" aria-label="Thông báo khuyến mãi">
-                    <span>Siêu sale chính hãng</span>
-                    <strong>Flash Sale mỗi ngày</strong>
-                    <span>
-                        {freeShippingThreshold === undefined
-                            ? "Miễn phí giao hàng cho đơn đủ điều kiện"
-                            : freeShippingThreshold === 0
-                              ? "Miễn phí giao hàng mọi đơn"
-                              : `Miễn phí giao hàng cho đơn từ ${formatShopMoney(freeShippingThreshold)}`}
-                    </span>
-                    <strong>Lưu voucher ngay</strong>
-                    <Link href="/products">Xem ngay</Link>
+            {announcements.length > 0 ? (
+                <div className="sale-topbar">
+                    <div className="sale-marquee" aria-label="Thông báo của cửa hàng">
+                        {announcements.map((announcement, index) => (
+                            <span key={`${index}-${announcement}`}>{announcement}</span>
+                        ))}
+                    </div>
                 </div>
-            </div>
+            ) : null}
 
             <div className="header-top">
                 <div className="logo-wrap">

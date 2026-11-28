@@ -1,12 +1,20 @@
 import { apiRequest } from "../lib/apiClient";
+import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
 import { getOriginalPrice, getSalePrice } from "../lib/pricing";
 import type {
     Product,
     ProductFilterOption,
     ProductFilters,
     ProductListResult,
+    ProductPriceRange,
     ProductQuery,
 } from "../types/product";
+
+/** Số sản phẩm mỗi trang người dùng chọn được ở trang danh sách; backend cho tối đa 100. */
+export const PRODUCT_PAGE_SIZES = [20, 40, 60] as const;
+const PRODUCT_PAGE_SIZE_MAX = 60;
+/** Backend nhận tối đa 50 thương hiệu một lần lọc (`PRODUCT_BRANDS_MAX`). */
+const PRODUCT_BRANDS_MAX = 50;
 
 const normalizeSearchText = (value: unknown) =>
     String(value ?? "")
@@ -40,7 +48,7 @@ const extractMetaFromDescription = (
     return "";
 };
 
-const normalizeProduct = (item: Product | null): Product | null => {
+export const normalizeProduct = (item: Product | null): Product | null => {
     if (!item || typeof item !== "object") return item;
     const source = item as Product & {
         sale_price?: number | null;
@@ -126,13 +134,16 @@ export async function fetchProducts(
                 : 1,
         limit:
             Number.isFinite(query.limit) && (query.limit as number) > 0
-                ? Math.min(query.limit as number, 40)
+                ? Math.min(query.limit as number, PRODUCT_PAGE_SIZE_MAX)
                 : 20,
         sort: query.sort || undefined,
         search: query.search?.trim() || undefined,
         category: query.category?.trim() || undefined,
         subcategory: query.subcategory?.trim() || undefined,
         brand: query.brand?.trim() || undefined,
+        brands: Array.from(
+            new Set((query.brands || []).map((brand) => brand.trim()).filter(Boolean)),
+        ).slice(0, PRODUCT_BRANDS_MAX),
         skin_type: query.skin_type?.trim() || undefined,
         minPrice:
             Number.isFinite(query.minPrice) && (query.minPrice as number) >= 0
@@ -155,16 +166,19 @@ export async function fetchProducts(
         safeQuery.maxPrice = temp;
     }
 
-    const cleanedParams = Object.fromEntries(
-        Object.entries(safeQuery).filter(
-            ([, value]) =>
-                value !== undefined && value !== null && value !== "",
-        ),
-    );
+    // URLSearchParams để mảng thành `brands=A&brands=B` (axios mặc định viết `brands[]=`, backend không nhận).
+    const params = new URLSearchParams();
+    Object.entries(safeQuery).forEach(([key, value]) => {
+        if (Array.isArray(value)) {
+            value.forEach((item) => params.append(key, String(item)));
+        } else if (value !== undefined && value !== null && value !== "") {
+            params.set(key, String(value));
+        }
+    });
 
     const data = await apiRequest<ProductListResult>({
         url: "/products",
-        params: cleanedParams,
+        params,
     });
 
     return {
@@ -238,9 +252,19 @@ const toFilterOptions = (value: unknown): ProductFilterOption[] =>
               .filter((item) => item.name && item.count > 0)
         : [];
 
+const toPriceRange = (value: unknown): ProductPriceRange | null => {
+    const raw = value as Partial<ProductPriceRange> | null | undefined;
+    const min = Number(raw?.min);
+    const max = Number(raw?.max);
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max <= 0 || max < min) {
+        return null;
+    }
+    return { min, max };
+};
+
 /**
- * Thương hiệu, loại da kèm số sản phẩm đang bán cho bộ lọc trang sản phẩm. Lỗi thì ném ra để TanStack Query thử lại
- * và không lưu kết quả rỗng vào cache; trang dùng `?? []` nên khối lọc tự ẩn khi chưa có dữ liệu.
+ * Thương hiệu, loại da kèm số sản phẩm đang bán và khoảng giá thật cho bộ lọc trang sản phẩm. Lỗi thì ném ra để
+ * TanStack Query thử lại và không lưu kết quả rỗng vào cache; trang dùng `?? []` nên khối lọc tự ẩn khi chưa có dữ liệu.
  */
 export async function fetchProductFilters(): Promise<ProductFilters> {
     const data = await apiRequest<Partial<ProductFilters>>({
@@ -249,5 +273,75 @@ export async function fetchProductFilters(): Promise<ProductFilters> {
     return {
         brands: toFilterOptions(data?.brands),
         skinTypes: toFilterOptions(data?.skinTypes),
+        priceRange: toPriceRange(data?.priceRange),
     };
+}
+
+// ---------- Gọi bằng fetch: dùng được ở server component (trang chi tiết sản phẩm) ----------
+
+const REQUEST_TIMEOUT_MS = 8000;
+
+// Server component gọi BFF qua địa chỉ nội bộ (Docker: http://bff:3300), trình duyệt gọi địa chỉ công khai.
+const fetchPrefix = () =>
+    typeof window === "undefined" ? SERVER_API_PREFIX : API_PREFIX;
+
+/** Lỗi khi gọi API sản phẩm bằng fetch; `status` là mã HTTP (không có khi mất kết nối, hết thời gian chờ). */
+export class ProductRequestError extends Error {
+    status?: number;
+
+    constructor(message: string, status?: number) {
+        super(message);
+        this.name = "ProductRequestError";
+        this.status = status;
+    }
+}
+
+async function getProductJson(path: string, params?: URLSearchParams): Promise<unknown> {
+    const suffix = params && params.toString() ? `?${params.toString()}` : "";
+    let response: Response;
+    try {
+        response = await fetch(`${fetchPrefix()}${path}${suffix}`, {
+            headers: { Accept: "application/json" },
+            // Giá, tồn kho đổi liên tục: không qua cache của Next.
+            cache: "no-store",
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+    } catch {
+        throw new ProductRequestError("Không kết nối được máy chủ sản phẩm.");
+    }
+    if (!response.ok) {
+        throw new ProductRequestError(`Không tải được sản phẩm (${response.status}).`, response.status);
+    }
+    const body = (await response.json().catch(() => null)) as { success?: boolean; data?: unknown } | null;
+    if (!body || body.success === false) {
+        throw new ProductRequestError("Phản hồi sản phẩm không hợp lệ.", response.status);
+    }
+    return body.data;
+}
+
+/** Chi tiết một sản phẩm; null khi không có (404). Lỗi khác ném `ProductRequestError`. */
+export async function requestProductDetail(id: string): Promise<Product | null> {
+    try {
+        const data = (await getProductJson(`/products/${encodeURIComponent(id)}`)) as { product?: Product } | null;
+        const product = data?.product;
+        return product ? (normalizeProduct(product) as Product) : null;
+    } catch (error) {
+        if (error instanceof ProductRequestError && error.status === 404) return null;
+        throw error;
+    }
+}
+
+/** Danh sách sản phẩm còn hàng theo danh mục / thương hiệu (khối "Sản phẩm liên quan"). */
+export async function requestProductList(query: {
+    category?: string;
+    brand?: string;
+    limit?: number;
+    sort?: string;
+}): Promise<Product[]> {
+    const params = new URLSearchParams({ inStock: "true", limit: String(query.limit ?? 12) });
+    if (query.category) params.set("category", query.category);
+    if (query.brand) params.set("brand", query.brand);
+    if (query.sort) params.set("sort", query.sort);
+    const data = await getProductJson("/products", params);
+    return normalizeList(data as { items?: Product[] } | null).filter(isAvailableProduct);
 }

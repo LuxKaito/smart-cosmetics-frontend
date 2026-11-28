@@ -7,8 +7,8 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | Route | File | Điểm vào chính |
 | --- | --- | --- |
 | `/` | `src/app/page.tsx` | `HomePage` → Header, banner, danh mục, voucher, FlashDeals, HotProductsSection, brand, `ComprehensiveCareSection`, editorial "Góc làm đẹp" (chỉ hiện khi API bài REVIEW có bài), Footer. |
-| `/products` | `src/app/products/page.tsx` | Header/Footer + `ProductSection`; bộ lọc thương hiệu, loại da từ `GET /products/filters` (`fetchProductFilters`), danh mục từ `/products/categories`. |
-| `/products/[id]` | `src/app/products/[id]/page.tsx` | Chi tiết sản phẩm inline; Header/Footer, `productService`, `cartService`, `pricing`. |
+| `/products` | `src/app/products/page.tsx` | Client; Header/Footer + `ProductSection`. Bộ lọc nằm hết trên URL (`components/catalog/catalogQuery.ts`: `search`, `category`, `subcategory`, `brands` lặp lại, `skin_type`, `minPrice`, `maxPrice`, `sort`, `limit` 20/40/60, `page`; đọc cả `?brand=` cũ), đổi lọc bằng `history.pushState` nên Back được. React Query `placeholderData: keepPreviousData`; thương hiệu (kèm số lượng), loại da, `priceRange` từ `GET /products/filters`, danh mục từ `/products/categories`. |
+| `/products/[id]` | `src/app/products/[id]/page.tsx`, `not-found.tsx` | Server component `force-dynamic` + `generateMetadata` (tên, mô tả, ảnh OG) qua `components/product-detail/productDetailData.ts` (`loadProduct`, React `cache`); 404 → `notFound()`. Phần tương tác ở `components/product-detail/*`: `ProductOverview` (gallery, voucher, giá, biến thể, giỏ hàng, yêu thích, thanh mua dính đáy mobile), `ProductDetailTabs` (thông tin / đánh giá), `RelatedProducts` (server, trong Suspense), `RecentlyViewed` (localStorage). |
 | `/favorites` | `src/app/favorites/page.tsx` | Inline; Header/Footer, `ProductCard`, `favoriteService`, auth store. |
 | `/cart` | `src/app/cart/page.tsx` | Giỏ hàng inline; Header/Footer, `CartRecommendations`, cart types/store/service liên quan. |
 | `/checkout` | `src/app/checkout/page.tsx` | Checkout inline; Header/Footer, cart/auth/order helpers. |

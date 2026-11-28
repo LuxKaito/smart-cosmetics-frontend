@@ -10,6 +10,8 @@ import {
     getSalePrice,
 } from "../../lib/pricing";
 import type { Product } from "../../types/product";
+import { useShopInfo } from "../../hooks/useShopInfo";
+import { formatShopMoney } from "../../services/shopService";
 import { useAuthStore } from "../../stores/authStore";
 import { useCartStore } from "../../stores/cartStore";
 import {
@@ -116,6 +118,12 @@ export default function ProductCard({
         item.stock !== null &&
         Number.isFinite(Number(item.stock));
     const isSoldOut = hasStockData && Number(item.stock) <= 0;
+    // Biểu tượng miễn phí giao chỉ hiện khi riêng sản phẩm này đã đạt ngưỡng trong Cài đặt (GET /shop);
+    // chưa tải được ngưỡng thì không hiện.
+    const { data: shopInfo } = useShopInfo();
+    const freeShippingThreshold = shopInfo?.shipping.freeShippingThreshold;
+    const qualifiesFreeShipping =
+        freeShippingThreshold !== undefined && salePrice > 0 && salePrice >= freeShippingThreshold;
 
     const handleFavoriteClick = async () => {
         if (!productId) return;
@@ -285,15 +293,17 @@ export default function ProductCard({
                     {hasDiscount ? (
                         <span className="discount-badge">-{discountPercent}%</span>
                     ) : null}
-                    <span
-                        className="free-shipping-badge"
-                        aria-label="Ưu đãi miễn phí vận chuyển theo điều kiện đơn hàng"
-                        title="Ưu đãi miễn phí vận chuyển theo điều kiện đơn hàng">
-                        <svg viewBox="0 0 28 18" aria-hidden="true">
-                            <path d="M1.5 3.5h15v10h-15zM16.5 7h5l4 4v2.5h-9z" />
-                            <path d="M20 7v4h5M6 13.5a1.75 1.75 0 1 0 0 .1m12-.1a1.75 1.75 0 1 0 0 .1" />
-                        </svg>
-                    </span>
+                    {qualifiesFreeShipping ? (
+                        <span
+                            className="free-shipping-badge"
+                            aria-label={`Miễn phí vận chuyển (đơn từ ${formatShopMoney(freeShippingThreshold)})`}
+                            title={`Miễn phí vận chuyển (đơn từ ${formatShopMoney(freeShippingThreshold)})`}>
+                            <svg viewBox="0 0 28 18" aria-hidden="true">
+                                <path d="M1.5 3.5h15v10h-15zM16.5 7h5l4 4v2.5h-9z" />
+                                <path d="M20 7v4h5M6 13.5a1.75 1.75 0 1 0 0 .1m12-.1a1.75 1.75 0 1 0 0 .1" />
+                            </svg>
+                        </span>
+                    ) : null}
                 </div>
             ) : null}
 
