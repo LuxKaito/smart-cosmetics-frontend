@@ -1,23 +1,33 @@
+# Frontend chạy cùng mạng Docker với backend (mạng cosmetics-net do compose của backend tạo).
+# Chạy: docker compose up -d --build   (sau khi hạ tầng và BFF của backend đã lên)
+name: cosmetics-frontend
+
 services:
   frontend:
+    image: cosmetics/frontend:local
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5000}
-        NEXT_PUBLIC_AI_CHAT_URL: ${NEXT_PUBLIC_AI_CHAT_URL:-http://localhost:8000/chat}
-        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
-        NEXT_PUBLIC_VIETMAP_API_KEY: ${NEXT_PUBLIC_VIETMAP_API_KEY:-}
-    container_name: cosmetics_frontend
+        # Địa chỉ BFF nhìn từ trình duyệt; được nhúng lúc build nên đổi thì phải build lại.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3300/api/v1}
+    container_name: cosmetics-frontend
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
-      API_INTERNAL_URL: http://host.docker.internal:5000
+      # Lời gọi phía server của Next đi thẳng tới container BFF trong mạng Docker.
+      API_INTERNAL_URL: http://bff:3300/api/v1
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
     ports:
       - "3000:3000"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    networks:
+      - cosmetics
+
+networks:
+  cosmetics:
+    name: cosmetics-net
+    external: true

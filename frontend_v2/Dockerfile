@@ -9,15 +9,12 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-ARG NEXT_PUBLIC_API_URL=http://localhost:5000
-ARG NEXT_PUBLIC_AI_CHAT_URL=http://localhost:8000/chat
-ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=
-ARG NEXT_PUBLIC_VIETMAP_API_KEY=
+# Biến NEXT_PUBLIC_* được nhúng vào mã lúc build, nên phải truyền bằng build arg.
+# Đây là địa chỉ BFF nhìn từ trình duyệt của người dùng, không phải từ trong container.
+ARG NEXT_PUBLIC_API_URL=http://localhost:3300/api/v1
 
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
-ENV NEXT_PUBLIC_AI_CHAT_URL=$NEXT_PUBLIC_AI_CHAT_URL
-ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
-ENV NEXT_PUBLIC_VIETMAP_API_KEY=$NEXT_PUBLIC_VIETMAP_API_KEY
+ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -28,6 +25,7 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
