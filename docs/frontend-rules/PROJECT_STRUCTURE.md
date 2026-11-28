@@ -19,7 +19,7 @@ smart-cosmetics-frontend/
 │  │  ├─ account/           # Các màn hình tài khoản và AccountLayout
 │  │  ├─ admin/             # Khung quản trị, biểu mẫu, bảng, bộ lọc, số liệu
 │  │  ├─ auth/              # GoogleSignInButton
-│  │  ├─ booking/           # Đặt lịch tư vấn (/dat-lich), lưới giờ, đổi giờ, lối vào đặt lịch
+│  │  ├─ booking/           # Đặt lịch tư vấn (/appointments/new), lưới giờ, đổi giờ, lối vào đặt lịch
 │  │  ├─ editorial/         # Bài review/tin tức: card, danh sách, chi tiết, section
 │  │  ├─ layout/            # HomePage, Header, Footer, SiteMotion
 │  │  ├─ orders/            # Lịch sử/chi tiết đơn, trạng thái và timeline

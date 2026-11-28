@@ -19,7 +19,7 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | `/chinh-sach-doi-tra` | `src/app/chinh-sach-doi-tra/page.tsx` | Server component `force-dynamic`: nội dung là bài POLICY slug `chinh-sach-doi-tra` (`GET /content/posts/chinh-sach-doi-tra`, render bằng `EditorialArticleBody`); chưa có bài hoặc API lỗi thì hiện thông báo trung tính, không có nội dung viết sẵn. Mục "Liên hệ hỗ trợ" lấy hotline/email/giờ mở cửa từ `fetchShopInfo` (`GET /shop`), API lỗi thì ẩn mục. |
 | `/he-thong-cua-hang` | `src/app/he-thong-cua-hang/page.tsx` | Trang hệ thống cửa hàng inline; Header/Footer. Server component `force-dynamic`: tên, địa chỉ, hotline, email, giờ mở cửa từ `fetchShopInfo`; "Xem chỉ đường" dùng `shop.mapsUrl`, bản đồ nhúng dựng theo địa chỉ; API lỗi thì ẩn các dòng liên hệ và bản đồ. |
 | `/chatbot` | `src/app/chatbot/page.tsx` | Header/Footer + `ChatbotWidget` chế độ page (bố cục rộng có thanh bên); widget nổi từ root layout tự ẩn trên route này. |
-| `/dat-lich` | `src/app/dat-lich/page.tsx` | Server component (metadata) + `Suspense` → `components/booking/BookingWizard` (client): 4 bước, lựa chọn trên URL, `?booked=<mã>` là màn thành công. Dịch vụ `GET /appointments/services`, giờ `GET /appointments/slots`, đặt `POST /appointments`; `maxDaysAhead`, giờ nhận lịch, địa chỉ từ `GET /shop`. |
+| `/appointments/new` | `src/app/appointments/new/page.tsx` | Server component (metadata) + `Suspense` → `components/booking/BookingWizard` (client): 4 bước, lựa chọn trên URL, `?booked=<mã>` là màn thành công. Dịch vụ `GET /appointments/services`, giờ `GET /appointments/slots`, đặt `POST /appointments`; `maxDaysAhead`, giờ nhận lịch, địa chỉ từ `GET /shop`. |
 | `/appointments/[id]` | `src/app/appointments/[id]/page.tsx` | Chi tiết một lịch hẹn (`GET /appointments/:code`) trong `AccountLayout`: người huỷ + lý do, Thêm vào Google Calendar, Đổi giờ / Huỷ theo `canReschedule` / `canCancel`; là đường dẫn trong email lịch hẹn. |
 | `/news` | `src/app/news/page.tsx` | Alias chuyển hướng tới `/tin-tuc-luxberry`. |
 | `/tin-tuc-luxberry` | `src/app/tin-tuc-luxberry/page.tsx` | Render động; `EditorialListingPage` với trang đầu `GET /content/posts?category=NEWS` (lỗi → thông báo lỗi, không dùng bài tĩnh); "Xem thêm" tải trang sau (`EditorialArticleGrid`); `generateMetadata`. |
@@ -43,7 +43,7 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | `/account/orders` | `src/app/account/orders/page.tsx` | `OrderHistoryPage`; hủy đơn qua `OrderReasonDialog` (lý do không bắt buộc). |
 | `/account/orders/[id]` | `src/app/account/orders/[id]/page.tsx` | `OrderDetailPage`; hủy qua `OrderReasonDialog`, dòng thời gian từ `statusHistory`, `OrderCancelNotice`. |
 | `/account/vouchers` | `src/app/account/vouchers/page.tsx` | `MyVouchersPage`. |
-| `/account/appointments` | `src/app/account/appointments/page.tsx` | `MyAppointmentsPage`: `GET /appointments/my`, tab Sắp tới / Đã qua / Đã huỷ, đổi giờ (`RescheduleDialog`) và huỷ (lý do 3–300) ngay trên trang; "Đặt lịch mới" → `/dat-lich`. |
+| `/account/appointments` | `src/app/account/appointments/page.tsx` | `MyAppointmentsPage`: `GET /appointments/my`, tab Sắp tới / Đã qua / Đã huỷ, đổi giờ (`RescheduleDialog`) và huỷ (lý do 3–300) ngay trên trang; "Đặt lịch mới" → `/appointments/new`. |
 
 ## Admin và staff
 

@@ -332,7 +332,7 @@ export default function Header() {
                             <CategorySidebar showHeader={false} />
                         </div>
                     </div>
-                    <Link href="/dat-lich" className="header-booking-link">
+                    <Link href="/appointments/new" className="header-booking-link">
                         <CalendarHeart size={17} strokeWidth={2.2} aria-hidden="true" />
                         Đặt lịch tư vấn
                     </Link>

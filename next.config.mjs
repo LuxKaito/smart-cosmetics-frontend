@@ -2,6 +2,10 @@
 const nextConfig = {
     reactStrictMode: true,
     output: "standalone",
+    // Link cũ (email đã gửi trước khi đổi tên route) vẫn mở được trang đặt lịch; query (?service=&date=&time=) giữ nguyên.
+    async redirects() {
+        return [{ source: "/dat-lich", destination: "/appointments/new", permanent: true }];
+    },
     images: {
         // Host ảnh sản phẩm lấy từ dữ liệu nạp sẵn (smart-cosmetics-chatbot/data/seed) và bài viết tĩnh.
         // Tệp do BFF phát (/api/v1/files/...) được hiển thị bằng <img> thường vì bộ tối ưu ảnh

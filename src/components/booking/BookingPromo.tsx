@@ -8,7 +8,7 @@ interface BookingPromoProps {
     description?: string;
 }
 
-/** Lối vào trang đặt lịch tư vấn /dat-lich. Không nêu tên / thời lượng dịch vụ: các thông tin đó do admin cài đặt. */
+/** Lối vào trang đặt lịch tư vấn /appointments/new. Không nêu tên / thời lượng dịch vụ: các thông tin đó do admin cài đặt. */
 export default function BookingPromo({
     variant = "banner",
     title = "Đặt lịch tư vấn tại cửa hàng",
@@ -17,7 +17,7 @@ export default function BookingPromo({
     if (variant === "inline") {
         return (
             <Link
-                href="/dat-lich"
+                href="/appointments/new"
                 className="group flex items-center gap-3 rounded-2xl bg-[#FFF5F8] px-4 py-3 outline-none ring-1 ring-[#FFE3EC] transition-colors hover:bg-[#FFEDF3] focus-visible:ring-2 focus-visible:ring-[#F06C98]">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#F06C98] ring-1 ring-[#FFD4E1]">
                     <CalendarHeart size={20} aria-hidden="true" />
@@ -52,7 +52,7 @@ export default function BookingPromo({
                     <p className="mt-1 text-sm leading-6 text-[#5F5056]">{description}</p>
                 </div>
                 <Link
-                    href="/dat-lich"
+                    href="/appointments/new"
                     className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F06C98] px-5 text-sm font-bold text-white shadow-[0_8px_18px_rgba(240,108,152,0.28)] outline-none transition-colors hover:bg-[#D84478] focus-visible:ring-2 focus-visible:ring-[#F06C98] focus-visible:ring-offset-2">
                     Đặt lịch ngay <ChevronRight size={16} aria-hidden="true" />
                 </Link>

@@ -50,7 +50,7 @@ export function CancelInfo({ item }: { item: Appointment }) {
 
 /**
  * Lịch hẹn tư vấn của khách (GET /appointments/my): tab Sắp tới / Đã qua / Đã huỷ; đổi giờ, huỷ ngay trên trang
- * khi backend cho phép (canReschedule / canCancel). Đặt lịch mới ở /dat-lich.
+ * khi backend cho phép (canReschedule / canCancel). Đặt lịch mới ở /appointments/new.
  */
 export default function MyAppointmentsPage() {
     const listQuery = useQuery({ queryKey: bookingQueryKeys.my, queryFn: bookingService.my });
@@ -111,7 +111,7 @@ export default function MyAppointmentsPage() {
                     })}
                 </div>
                 <Link
-                    href="/dat-lich"
+                    href="/appointments/new"
                     className="inline-flex items-center gap-2 rounded-full bg-[#F06C98] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_18px_rgba(240,108,152,0.3)] outline-none hover:bg-[#D84478] focus-visible:ring-2 focus-visible:ring-[#F06C98] focus-visible:ring-offset-2">
                     <CalendarPlus className="h-4 w-4" aria-hidden="true" />
                     Đặt lịch mới
@@ -140,7 +140,7 @@ export default function MyAppointmentsPage() {
                         <CalendarCheck2 className="mx-auto h-8 w-8 text-[#F999B7]" aria-hidden="true" />
                         <p className="mt-3 text-sm text-[#7A6A70]">{TABS.find((item) => item.key === tab)?.empty}</p>
                         {tab === "upcoming" ? (
-                            <Link href="/dat-lich" className="mt-3 inline-block text-sm font-bold text-[#D84478] hover:underline">
+                            <Link href="/appointments/new" className="mt-3 inline-block text-sm font-bold text-[#D84478] hover:underline">
                                 Đặt lịch tư vấn →
                             </Link>
                         ) : null}

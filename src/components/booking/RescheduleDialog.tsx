@@ -34,7 +34,7 @@ interface RescheduleDialogProps {
 }
 
 /**
- * Đổi giờ một lịch hẹn: dùng lại dải ngày và lưới giờ của trang đặt lịch (/dat-lich).
+ * Đổi giờ một lịch hẹn: dùng lại dải ngày và lưới giờ của trang đặt lịch (/appointments/new).
  * Giữ nguyên mã lịch; backend kiểm như đặt mới.
  */
 export default function RescheduleDialog({

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Header from "../../components/layout/Header";
-import Footer from "../../components/layout/Footer";
-import BookingWizard, { BookingWizardSkeleton } from "../../components/booking/BookingWizard";
+import Header from "../../../components/layout/Header";
+import Footer from "../../../components/layout/Footer";
+import BookingWizard, { BookingWizardSkeleton } from "../../../components/booking/BookingWizard";
 
 export const metadata: Metadata = {
     title: "Đặt lịch tư vấn",

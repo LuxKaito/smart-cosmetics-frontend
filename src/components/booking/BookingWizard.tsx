@@ -42,7 +42,7 @@ import BookingDatePicker from "./BookingDatePicker";
 import BookingProgress from "./BookingProgress";
 import BookingSlotGrid from "./BookingSlotGrid";
 
-// Trang đặt lịch tư vấn /dat-lich: 4 bước (dịch vụ → ngày → giờ → xác nhận), mọi lựa chọn nằm trên URL
+// Trang đặt lịch tư vấn /appointments/new: 4 bước (dịch vụ → ngày → giờ → xác nhận), mọi lựa chọn nằm trên URL
 // (?service=&date=&time=) để Back và chia sẻ link được; đặt xong chuyển sang ?booked=<mã lịch>.
 
 type Selection = { service?: string; date?: string; time?: string };
@@ -87,7 +87,7 @@ export function BookingWizardSkeleton() {
 
 function BookingWizardContent() {
     const router = useRouter();
-    const pathname = usePathname() || "/dat-lich";
+    const pathname = usePathname() || "/appointments/new";
     const searchParams = useSearchParams();
     const queryClient = useQueryClient();
     const serviceParam = searchParams.get("service") || "";
@@ -779,7 +779,7 @@ function BookingSuccess({ code, services }: { code: string; services: BookingSer
                         Xem lịch hẹn
                     </Link>
                 </div>
-                <Link href="/dat-lich" className="mt-4 inline-block text-sm font-semibold text-[#7A6A70] hover:text-[#D84478] hover:underline">
+                <Link href="/appointments/new" className="mt-4 inline-block text-sm font-semibold text-[#7A6A70] hover:text-[#D84478] hover:underline">
                     Đặt thêm một lịch khác
                 </Link>
             </section>

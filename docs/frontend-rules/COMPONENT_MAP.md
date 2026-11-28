@@ -12,7 +12,7 @@ src/app/layout.tsx
 └─ page route
    └─ / (server: tải sẵn dữ liệu, HydrationBoundary) → HomePage
       ├─ Header → CategorySidebar → MegaMenu (hàm nội bộ; cây từ GET /products/categories)
-      ├─ HeroBanners, CategoryIcons (8 danh mục con bán chạy), CouponRow, BookingPromo (lối vào /dat-lich)
+      ├─ HeroBanners, CategoryIcons (8 danh mục con bán chạy), CouponRow, BookingPromo (lối vào /appointments/new)
       ├─ LazySection → dynamic(): HomeHotDeals (FlashDeals "Deal hot"), HotProductsSection, HomeNewArrivals,
       │  BestSellerSection, BrandStrip, ComprehensiveCareSection, HomeEditorial → ProductCard
       ├─ EditorialSection → EditorialCard
@@ -78,7 +78,7 @@ src/app/layout.tsx
 | `components/account/MyVouchersPage.tsx` | Voucher của tài khoản. |
 | `components/account/ChangePasswordPage.tsx` | Đổi mật khẩu. |
 | `components/account/MyAppointmentsPage.tsx` | Lịch hẹn tư vấn của khách (`GET /appointments/my`): tab Sắp tới / Đã qua / Đã huỷ (role="tablist", phím mũi tên), Đổi giờ / Huỷ theo `canReschedule` / `canCancel`; export `CancelInfo` (ai huỷ + lý do) cho trang chi tiết. |
-| `components/booking/BookingWizard.tsx` | Trang `/dat-lich` (client, chỉ dựng sau khi mount): 4 bước dịch vụ → ngày → giờ → xác nhận, lựa chọn trên URL `?service=&date=&time=` (history.pushState), xong chuyển `?booked=<mã>` (màn thành công, Google Calendar). Chưa đăng nhập: chọn giờ thì sang `/login?next=…`. Tóm tắt dính bên phải (lg), thanh tóm tắt đáy (`data-booking-bar`) dưới lg. |
+| `components/booking/BookingWizard.tsx` | Trang `/appointments/new` (client, chỉ dựng sau khi mount): 4 bước dịch vụ → ngày → giờ → xác nhận, lựa chọn trên URL `?service=&date=&time=` (history.pushState), xong chuyển `?booked=<mã>` (màn thành công, Google Calendar). Chưa đăng nhập: chọn giờ thì sang `/login?next=…`. Tóm tắt dính bên phải (lg), thanh tóm tắt đáy (`data-booking-bar`) dưới lg. |
 | `components/booking/BookingProgress.tsx`, `BookingDatePicker.tsx`, `BookingSlotGrid.tsx` | Thanh 4 bước (bước đã qua bấm được); chọn ngày (dải ngày cuộn ngang trên mobile, lịch 1–2 tháng trên desktop, ngày ngoài `maxDaysAhead` mờ); lưới giờ Sáng/Chiều/Tối (khung xương, ô hết chỗ gạch ngang, gợi ý ngày gần nhất còn chỗ). |
 | `components/booking/RescheduleDialog.tsx`, `useCustomerAppointmentDialogs.tsx` | Hộp thoại đổi giờ dùng lại dải ngày + lưới giờ (nhân viên: thêm ô lý do bắt buộc); hook mở hộp thoại đổi giờ / huỷ (`OrderReasonDialog`, lý do 3–300) cho trang của khách. |
 | `components/booking/AppointmentStatusBadge.tsx`, `BookingPromo.tsx` | Nhãn trạng thái lịch hẹn dùng chung khách / nhân viên; khối lối vào đặt lịch (`banner` ở trang chủ, `/skin`; `inline` ở trang chi tiết sản phẩm). |
