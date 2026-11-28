@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck2, Heart, LockKeyhole, LogOut, MapPin, PackageCheck, TicketPercent, UserRound } from "lucide-react";
+import { CalendarCheck2, CalendarHeart, Heart, LockKeyhole, LogOut, MapPin, PackageCheck, TicketPercent, UserRound } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -332,6 +332,10 @@ export default function Header() {
                             <CategorySidebar showHeader={false} />
                         </div>
                     </div>
+                    <Link href="/dat-lich" className="header-booking-link">
+                        <CalendarHeart size={17} strokeWidth={2.2} aria-hidden="true" />
+                        Đặt lịch tư vấn
+                    </Link>
                     <Link href="/chinh-sach-doi-tra">Chính sách đổi trả</Link>
                     <Link href="/he-thong-cua-hang">Hệ thống cửa hàng</Link>
                     <Link href="/review-my-pham">GÓC LÀM ĐẸP LUXBERRY</Link>

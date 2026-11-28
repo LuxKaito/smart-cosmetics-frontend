@@ -92,8 +92,8 @@ export default function AccountLayout({
         <div className="min-h-screen bg-[#FFF7FA] text-[#2B1B24]">
             <Header />
             <main className="mx-auto max-w-6xl px-4 py-8">
-                <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-                    <aside className="h-fit rounded-[24px] border border-[#F4DEE6] bg-white p-4 shadow-[0_10px_30px_rgba(249,153,183,0.1)]">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+                    <aside className="h-fit min-w-0 rounded-[24px] border border-[#F4DEE6] bg-white p-4 shadow-[0_10px_30px_rgba(249,153,183,0.1)]">
                         <p className="px-3 pb-3 text-xs font-bold uppercase tracking-[0.14em] text-[#B14063]">
                             Tài khoản của tôi
                         </p>
@@ -128,7 +128,7 @@ export default function AccountLayout({
                         </nav>
                     </aside>
 
-                    <section className="rounded-[24px] border border-[#F4DEE6] bg-white p-5 shadow-[0_10px_30px_rgba(249,153,183,0.1)] md:p-7">
+                    <section className="min-w-0 rounded-[24px] border border-[#F4DEE6] bg-white p-5 shadow-[0_10px_30px_rgba(249,153,183,0.1)] md:p-7">
                         <div className="border-b border-[#F7E3EA] pb-5">
                             <h1 className="text-2xl font-bold">{title}</h1>
                             <p className="mt-1 text-sm text-[#7A6A70]">{subtitle}</p>

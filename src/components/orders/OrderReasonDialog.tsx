@@ -16,6 +16,10 @@ interface OrderReasonDialogProps {
     submitting?: boolean;
     // Lỗi từ API, hiện ngay trong hộp thoại.
     error?: string;
+    /** Độ dài lý do (mặc định 0 – 500); lịch hẹn dùng 3 – 300 như backend. */
+    minLength?: number;
+    maxLength?: number;
+    placeholder?: string;
     onClose: () => void;
     onSubmit: (reason: string) => void;
 }
@@ -29,6 +33,9 @@ export default function OrderReasonDialog({
     reasonRequired,
     submitting = false,
     error = "",
+    minLength = 0,
+    maxLength = REASON_MAX_LENGTH,
+    placeholder,
     onClose,
     onSubmit,
 }: OrderReasonDialogProps) {
@@ -109,6 +116,11 @@ export default function OrderReasonDialog({
             textareaRef.current?.focus();
             return;
         }
+        if (trimmed && trimmed.length < minLength) {
+            setValidationError(`Lý do cần ít nhất ${minLength} ký tự.`);
+            textareaRef.current?.focus();
+            return;
+        }
         setValidationError("");
         onSubmit(trimmed);
     };
@@ -162,7 +174,7 @@ export default function OrderReasonDialog({
                                 setReason(event.target.value);
                                 if (validationError) setValidationError("");
                             }}
-                            maxLength={REASON_MAX_LENGTH}
+                            maxLength={maxLength}
                             rows={4}
                             required={reasonRequired}
                             aria-required={reasonRequired}
@@ -170,10 +182,13 @@ export default function OrderReasonDialog({
                             aria-describedby={shownError ? errorId : undefined}
                             disabled={submitting}
                             className="mt-2 w-full resize-none rounded-xl border border-[#EADDE2] px-3 py-2 text-sm text-[#2B1B24] outline-none focus:border-[#F999B7] disabled:opacity-60"
-                            placeholder={reasonRequired ? "Nhập lý do để lưu vào lịch sử đơn hàng" : "Cho cửa hàng biết lý do (nếu muốn)"}
+                            placeholder={
+                                placeholder ??
+                                (reasonRequired ? "Nhập lý do để lưu vào lịch sử đơn hàng" : "Cho cửa hàng biết lý do (nếu muốn)")
+                            }
                         />
                         <p className="mt-1 text-right text-xs text-[#7A6A70]">
-                            {reason.length}/{REASON_MAX_LENGTH}
+                            {reason.length}/{maxLength}
                         </p>
                         {shownError ? (
                             <p id={errorId} role="alert" className="mt-2 rounded-xl bg-[#FFF1F2] px-3 py-2 text-sm text-[#BE123C]">

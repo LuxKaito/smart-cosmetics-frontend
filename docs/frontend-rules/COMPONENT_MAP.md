@@ -12,7 +12,7 @@ src/app/layout.tsx
 └─ page route
    └─ / (server: tải sẵn dữ liệu, HydrationBoundary) → HomePage
       ├─ Header → CategorySidebar → MegaMenu (hàm nội bộ; cây từ GET /products/categories)
-      ├─ HeroBanners, CategoryIcons (8 danh mục con bán chạy), CouponRow
+      ├─ HeroBanners, CategoryIcons (8 danh mục con bán chạy), CouponRow, BookingPromo (lối vào /dat-lich)
       ├─ LazySection → dynamic(): HomeHotDeals (FlashDeals "Deal hot"), HotProductsSection, HomeNewArrivals,
       │  BestSellerSection, BrandStrip, ComprehensiveCareSection, HomeEditorial → ProductCard
       ├─ EditorialSection → EditorialCard
@@ -77,7 +77,11 @@ src/app/layout.tsx
 | `components/account/AddressBookPage.tsx` | Sổ địa chỉ. |
 | `components/account/MyVouchersPage.tsx` | Voucher của tài khoản. |
 | `components/account/ChangePasswordPage.tsx` | Đổi mật khẩu. |
-| `components/account/MyAppointmentsPage.tsx` | Lịch hẹn tư vấn của khách (đọc `/ai/appointments` qua BFF); export `AppointmentStatusBadge` cho trang chi tiết. |
+| `components/account/MyAppointmentsPage.tsx` | Lịch hẹn tư vấn của khách (`GET /appointments/my`): tab Sắp tới / Đã qua / Đã huỷ (role="tablist", phím mũi tên), Đổi giờ / Huỷ theo `canReschedule` / `canCancel`; export `CancelInfo` (ai huỷ + lý do) cho trang chi tiết. |
+| `components/booking/BookingWizard.tsx` | Trang `/dat-lich` (client, chỉ dựng sau khi mount): 4 bước dịch vụ → ngày → giờ → xác nhận, lựa chọn trên URL `?service=&date=&time=` (history.pushState), xong chuyển `?booked=<mã>` (màn thành công, Google Calendar). Chưa đăng nhập: chọn giờ thì sang `/login?next=…`. Tóm tắt dính bên phải (lg), thanh tóm tắt đáy (`data-booking-bar`) dưới lg. |
+| `components/booking/BookingProgress.tsx`, `BookingDatePicker.tsx`, `BookingSlotGrid.tsx` | Thanh 4 bước (bước đã qua bấm được); chọn ngày (dải ngày cuộn ngang trên mobile, lịch 1–2 tháng trên desktop, ngày ngoài `maxDaysAhead` mờ); lưới giờ Sáng/Chiều/Tối (khung xương, ô hết chỗ gạch ngang, gợi ý ngày gần nhất còn chỗ). |
+| `components/booking/RescheduleDialog.tsx`, `useCustomerAppointmentDialogs.tsx` | Hộp thoại đổi giờ dùng lại dải ngày + lưới giờ (nhân viên: thêm ô lý do bắt buộc); hook mở hộp thoại đổi giờ / huỷ (`OrderReasonDialog`, lý do 3–300) cho trang của khách. |
+| `components/booking/AppointmentStatusBadge.tsx`, `BookingPromo.tsx` | Nhãn trạng thái lịch hẹn dùng chung khách / nhân viên; khối lối vào đặt lịch (`banner` ở trang chủ, `/skin`; `inline` ở trang chi tiết sản phẩm). |
 | `components/auth/GoogleSignInButton.tsx` | Nút đăng nhập Google. |
 | `components/orders/OrderHistoryPage.tsx`, `OrderHistoryList.tsx` | Trang/danh sách lịch sử đơn; danh sách có trạng thái tải. |
 | `components/orders/OrderDetailPage.tsx`, `OrderDetail.tsx` | Trang và nội dung chi tiết đơn. |
@@ -102,7 +106,8 @@ src/app/layout.tsx
 | `components/admin/AccountTable.tsx`, `AccountFormDrawer.tsx`, `UserRoleForm.tsx` | Bảng, drawer tài khoản và form vai trò. |
 | `components/admin/ProductForm.tsx` | Form sản phẩm: thương hiệu, danh mục cấp 1–4 chọn từ `/admin/products/options` hoặc nhập mới; tồn kho nhập khi tạo, cộng/trừ khi sửa. |
 | `components/admin/VoucherForm.tsx` | Form voucher. |
-| `components/admin/settings/SettingsForm.tsx` | Form cài đặt cửa hàng (react-hook-form + zod theo luật DTO backend: open < close, slot 15/30/45/60...); chỉ gửi trường đã đổi, lỗi 400 gắn theo trường, cảnh báo rời trang khi chưa lưu, "Cập nhật lần cuối … bởi …", `websiteUrl` chỉ đọc; lưu xong làm mới `SHOP_INFO_QUERY_KEY`. |
+| `components/admin/settings/SettingsForm.tsx` | Form cài đặt cửa hàng, 5 tab (Cửa hàng / Giao hàng / Thanh toán / Lịch tư vấn / Khách hàng & kho; tab luôn được dựng, chỉ ẩn; tab có lỗi gắn số đỏ và tự nhảy tới tab lỗi đầu tiên); chỉ gửi trường đã đổi (danh sách gửi cả danh sách), lỗi 400 gắn theo ô (kể cả `booking.services[1].minutes`), cảnh báo rời trang khi chưa lưu; lưu xong làm mới `SHOP_INFO_QUERY_KEY` và khoá `booking`. |
+| `components/admin/settings/settingsSchema.ts`, `SettingsFields.tsx`, `SettingsListEditors.tsx` | Luật zod khớp DTO + catalog (open < close, dịch vụ ≤ khung giờ, bội 15 phút, mã không trùng, hạng giảm dần và hạng cuối 0 đ, ít nhất 1 phương thức thanh toán, min ≤ max ngày giao), đổi form ↔ payload, ánh xạ đường dẫn lỗi backend → ô; ô dùng chung (Section, Field, Switch, TagInput); trình sửa danh sách (dải cam kết với 10 icon xem trước + chèn `{ngưỡng}`, dòng chữ chạy, dịch vụ tư vấn, hạng thành viên). |
 | `components/admin/ConfirmDialog.tsx`, `StatusBadge.tsx`, `OrderStatusSelect.tsx` | Xác nhận, trạng thái; `OrderStatusSelect` là ô chọn thao tác (prop `onAction`) theo bảng chuyển trạng thái. |
 | `components/admin/StatCard.tsx`, `AdminStatCard.tsx`, `StatisticCard.tsx`, `DonutChart.tsx`, `RevenueChart.tsx` | Thẻ số liệu và biểu đồ; các file là component riêng, kiểm tra import trước khi thay thế lẫn nhau. |
 | `components/admin/AdminPagination.tsx` và `components/staff/StaffPagination.tsx` | Phân trang theo hai biến thể riêng. |
@@ -116,6 +121,6 @@ src/app/layout.tsx
 - Hook: `src/hooks/useChatbot.ts` (state/luồng chat), `useShopInfo.ts` (thông tin cửa hàng `GET /shop`, React Query, staleTime 5 phút), `useModalDialog.ts` (khoá cuộn, Esc, giữ tiêu điểm cho lightbox và ngăn kéo lọc).
 - Store: `src/stores/authStore.ts`, `cartStore.ts` (Zustand).
 - Client chung: `src/lib/apiClient.ts`; cấu hình URL: `src/lib/config.ts`; lỗi: `src/lib/errors.ts`; giá: `src/lib/pricing.ts`; ảnh: `src/lib/images.ts` (`canOptimizeImage`: host nào được qua bộ tối ưu `next/image`).
-- Service theo miền: `authService`, `productService`, `cartService`, `orderService`, `favoriteService`, `voucherService`, `reviewService`, `contentService` (bài viết, banner công khai), `locationService`, `chatbotService`, `chatAccountService` (danh tính chatbot, trí nhớ, lịch hẹn), `visionService` (tìm sản phẩm bằng ảnh), `skinService`, `adminService`, `adminProductService`, `adminOverviewService`, `adminUserService`, `adminVoucherService`, `adminContentService`, `adminPaymentService`, `adminSettingsService` (`GET/PUT /admin/settings`), `shopService` (`GET /shop`: `requestShopInfo` cho client, `fetchShopInfo` bọc `cache()` cho server), `mediaService` (tải ảnh lên BFF), `adminShared`, `staffService`, `staffCustomerService`, `staffOrderService`, `staffAppointmentService` (lịch hẹn tư vấn của nhân viên qua `/staff/appointments` của BFF), `staffShared` trong `src/services/`.
+- Service theo miền: `authService`, `productService`, `cartService`, `orderService`, `favoriteService`, `voucherService`, `reviewService`, `contentService` (bài viết, banner công khai), `locationService`, `chatbotService`, `chatAccountService` (danh tính chatbot, trí nhớ), `visionService` (tìm sản phẩm bằng ảnh), `skinService`, `adminService`, `adminProductService`, `adminOverviewService`, `adminUserService`, `adminVoucherService`, `adminContentService`, `adminPaymentService`, `adminSettingsService` (`GET/PUT /admin/settings`), `shopService` (`GET /shop`: `requestShopInfo` cho client, `fetchShopInfo` bọc `cache()` cho server), `mediaService` (tải ảnh lên BFF), `adminShared`, `staffService`, `staffCustomerService`, `staffOrderService`, `bookingService` (lịch hẹn tư vấn: `bookingService` cho khách `/appointments/*`, `staffBookingService` cho `/staff/appointments`, `bookingErrorMessage` dịch mã lỗi), `staffShared` trong `src/services/`.
 - Phần lớn REST service dùng `apiClient`; `contentService` gọi `fetch` với `cache: "no-store"` (cả phía server); `chatbotService`, `chatAccountService`, `visionService`, `skinService` gọi `fetch` tới `${API}/ai/*` của BFF (kèm cookie phiên, BFF tự gắn token chatbot), layout admin/staff dùng server `fetch`, còn `locationService` gọi `/api/address` để route handler proxy Vietmap.
 - Dữ liệu tĩnh: không còn thư mục `src/data/` (trang chủ lấy toàn bộ từ API). `luxberryBlogs.json`, `luxberryReviews.json` không còn hiển thị (chỉ lệnh `catalog:seed-content` của backend đọc).

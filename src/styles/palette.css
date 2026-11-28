@@ -3346,3 +3346,37 @@ main,
         padding-bottom: calc(68px + env(safe-area-inset-bottom));
     }
 }
+
+/* Nút "Đặt lịch tư vấn" trên thanh điều hướng của Header: viên thuốc viền trắng, cùng cỡ chữ các link khác. */
+.header-nav > a.header-booking-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border: 1.5px solid rgba(255, 255, 255, 0.85);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    white-space: nowrap;
+    text-shadow: none;
+}
+
+.header-nav > a.header-booking-link:hover,
+.header-nav > a.header-booking-link:focus-visible {
+    background: #FFFFFF;
+    color: #D84478;
+    text-shadow: none;
+}
+
+/* Khối "Đặt lịch tư vấn" trên trang chủ (dưới hàng voucher). */
+.container.home-booking-promo {
+    margin-top: 18px;
+    margin-bottom: 8px;
+}
+
+/* Trang đặt lịch (thanh tóm tắt dưới đáy hiện tới 1023px): đẩy nút trợ lý nổi lên trên thanh. */
+@media (min-width: 768px) and (max-width: 1023px) {
+    body:has([data-booking-bar]) [data-chat-launcher] {
+        bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+}

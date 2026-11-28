@@ -1,4 +1,4 @@
-// Thông tin cửa hàng công khai lấy từ BFF: GET /shop → { shop, shipping, booking }.
+// Thông tin cửa hàng công khai lấy từ BFF: GET /shop → { shop, shipping, booking, payment }.
 // API là nguồn duy nhất (admin sửa ở /admin/settings): không giữ bản sao địa chỉ, hotline, phí ship trong code.
 // API lỗi thì trả null; nơi hiển thị ẩn dòng tương ứng, không hiện số cũ.
 import { cache } from "react";
@@ -7,7 +7,10 @@ import {
     SETTINGS_THRESHOLD_TOKEN,
     SHOP_HIGHLIGHT_ICONS,
     SHOP_SOCIAL_KEYS,
+    type BookingServiceSetting,
     type BookingSettings,
+    type DayRange,
+    type PaymentMethods,
     type PublicShopInfo,
     type ShippingSettings,
     type ShopHighlight,
@@ -75,12 +78,43 @@ export const normalizeShopInfo = (raw: unknown): ShopInfo => {
     };
 };
 
+const textList = (raw: unknown): string[] => (Array.isArray(raw) ? raw.map(text).filter(Boolean) : []);
+
+const normalizeDayRange = (raw: unknown): DayRange => {
+    const value = isRecord(raw) ? raw : {};
+    return { min: amount(value.min), max: amount(value.max) };
+};
+
 export const normalizeShipping = (raw: unknown): ShippingSettings => {
     const value = isRecord(raw) ? raw : {};
     return {
         innerHcmFee: amount(value.innerHcmFee),
         nationwideFee: amount(value.nationwideFee),
         freeShippingThreshold: amount(value.freeShippingThreshold),
+        // BFF cũ chưa trả các trường dưới: danh sách rỗng / 0 ngày (nơi hiển thị tự ẩn).
+        innerProvinces: textList(value.innerProvinces),
+        innerDays: normalizeDayRange(value.innerDays),
+        nationwideDays: normalizeDayRange(value.nationwideDays),
+    };
+};
+
+/** BFF cũ chưa có `methods`: coi như cả hai đang bật (đúng hành vi trước khi có cài đặt này). */
+export const normalizePaymentMethods = (raw: unknown): PaymentMethods => {
+    const value = isRecord(raw) ? raw : {};
+    return { cod: value.cod !== false, sepay: value.sepay !== false };
+};
+
+const normalizeBookingService = (raw: unknown): BookingServiceSetting | null => {
+    if (!isRecord(raw)) return null;
+    const code = text(raw.code);
+    if (!code) return null;
+    return {
+        code,
+        name: text(raw.name),
+        minutes: amount(raw.minutes),
+        description: text(raw.description),
+        prepare: textList(raw.prepare),
+        active: raw.active !== false,
     };
 };
 
@@ -94,6 +128,11 @@ export const normalizeBooking = (raw: unknown): BookingSettings => {
         leadMinutes: amount(value.leadMinutes),
         maxDaysAhead: amount(value.maxDaysAhead),
         maxActivePerCustomer: amount(value.maxActivePerCustomer),
+        services: Array.isArray(value.services)
+            ? value.services
+                  .map(normalizeBookingService)
+                  .filter((item): item is BookingServiceSetting => Boolean(item))
+            : [],
     };
 };
 
@@ -116,10 +155,12 @@ export async function requestShopInfo(): Promise<PublicShopInfo> {
     if (!isRecord(body) || body.success === false || !isRecord(body.data)) {
         throw new Error("Phản hồi thông tin cửa hàng không hợp lệ.");
     }
+    const payment = isRecord(body.data.payment) ? body.data.payment : null;
     return {
         shop: normalizeShopInfo(body.data.shop),
         shipping: normalizeShipping(body.data.shipping),
         booking: normalizeBooking(body.data.booking),
+        payment: payment ? { methods: normalizePaymentMethods(payment.methods) } : null,
     };
 }
 

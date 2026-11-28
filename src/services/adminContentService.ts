@@ -51,7 +51,7 @@ const normalizePost = (raw: unknown): AdminPost | null => {
     const status = text(raw.status).toUpperCase();
     return {
         _id: id,
-        type: type === "REVIEW" ? "REVIEW" : "NEWS",
+        type: type === "REVIEW" || type === "POLICY" ? type : "NEWS",
         title: text(raw.title),
         slug: text(raw.slug),
         excerpt: text(raw.excerpt, raw.summary),
@@ -68,7 +68,7 @@ const normalizePost = (raw: unknown): AdminPost | null => {
     };
 };
 
-const BANNER_POSITIONS: AdminBannerPosition[] = ["HERO", "BRAND", "PROMO"];
+const BANNER_POSITIONS: AdminBannerPosition[] = ["HERO", "BRAND", "PROMO", "BESTSELLER"];
 
 const normalizeBanner = (raw: unknown): AdminBanner | null => {
     if (!isRecord(raw)) return null;

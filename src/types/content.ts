@@ -1,8 +1,10 @@
 import type { Pagination } from "./api";
 
-export type AdminPostType = "NEWS" | "REVIEW";
+// POLICY: trang chính sách (đổi trả…), đọc theo slug, ví dụ /chinh-sach-doi-tra.
+export type AdminPostType = "NEWS" | "REVIEW" | "POLICY";
 export type AdminPostStatus = "DRAFT" | "PUBLISHED";
-export type AdminBannerPosition = "HERO" | "BRAND" | "PROMO";
+// BESTSELLER: ảnh bên trái mục "Top bán chạy" của trang chủ.
+export type AdminBannerPosition = "HERO" | "BRAND" | "PROMO" | "BESTSELLER";
 // TEXT: văn bản thuần của bài cũ (trang chi tiết dựng bố cục theo dòng); HTML: bài soạn bằng trình soạn,
 // catalog đã lọc khi ghi và trang chi tiết lọc lại khi hiển thị.
 export type PostContentFormat = "TEXT" | "HTML";

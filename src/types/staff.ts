@@ -95,33 +95,3 @@ export interface StaffOverview {
     // Nguồn không trả lời kịp (vd. "user-access"): phần số liệu tương ứng là 0 giả, không được hiện như số thật.
     unavailable?: string[];
 }
-
-/** Lịch hẹn tư vấn trên màn hình nhân viên (GET /staff/appointments). Dữ liệu nằm ở trợ lý AI, BFF chuyển tiếp. */
-export interface StaffAppointment {
-    id: string;
-    /** confirmed | cancelled | completed | no_show */
-    status: string;
-    serviceCode: string;
-    service: string;
-    start: string;
-    end: string;
-    dateLabel: string;
-    timeLabel: string;
-    minutes: number;
-    location: string;
-    note: string;
-    /** Ghế / chuyên viên tư vấn thứ mấy. */
-    seat: number;
-    customerCode: string;
-    customerName: string;
-    customerPhone: string | null;
-}
-
-export interface StaffAppointmentListResult {
-    /** Ngày đã xem, YYYY-MM-DD theo giờ Việt Nam. */
-    date: string;
-    items: StaffAppointment[];
-}
-
-/** Kết quả buổi hẹn nhân viên được chốt: đã đến hoặc không đến. */
-export type StaffAppointmentOutcome = "completed" | "no_show";

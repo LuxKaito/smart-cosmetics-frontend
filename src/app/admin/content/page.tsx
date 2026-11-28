@@ -37,9 +37,19 @@ const formatDate = (value?: string | null) => {
     return Number.isNaN(date.getTime()) ? "--" : date.toLocaleDateString("vi-VN");
 };
 
-// Đường dẫn công khai của bài đã xuất bản (route theo loại bài).
-const publicPostHref = (post: AdminPost) =>
-    `${post.type === "REVIEW" ? "/review-my-pham" : "/tin-tuc-luxberry"}/${post.slug}`;
+// Đường dẫn công khai của bài đã xuất bản (route theo loại bài). Bài chính sách nằm ngay ở gốc (/chinh-sach-doi-tra):
+// chỉ slug nào đã có trang riêng mới có link, slug khác chưa có route nên không hiện "Xem trên trang".
+const POLICY_ROUTES = new Set(["chinh-sach-doi-tra"]);
+const publicPostHref = (post: AdminPost): string | null => {
+    if (post.type === "POLICY") return POLICY_ROUTES.has(post.slug) ? `/${post.slug}` : null;
+    return `${post.type === "REVIEW" ? "/review-my-pham" : "/tin-tuc-luxberry"}/${post.slug}`;
+};
+
+const POST_TYPE_BADGE: Record<AdminPostType, { tone: "purple" | "pink" | "blue"; label: string }> = {
+    NEWS: { tone: "pink", label: "Tin tức" },
+    REVIEW: { tone: "purple", label: "Review mỹ phẩm" },
+    POLICY: { tone: "blue", label: "Chính sách" },
+};
 
 const messageOf = (error: unknown, fallback: string) =>
     error instanceof Error ? error.message : fallback;
@@ -242,6 +252,7 @@ export default function AdminContentPage() {
                             <option value="all">Tất cả loại bài</option>
                             <option value="NEWS">Tin tức LuxBerry</option>
                             <option value="REVIEW">Review mỹ phẩm</option>
+                            <option value="POLICY">Chính sách</option>
                         </select>
                         <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as AdminPostStatus | "all")} className="admin-input">
                             <option value="all">Tất cả trạng thái</option>
@@ -288,13 +299,13 @@ export default function AdminContentPage() {
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td className="px-5 py-4 whitespace-nowrap">{post.type === "REVIEW" ? <StatusBadge tone="purple">Review mỹ phẩm</StatusBadge> : <StatusBadge tone="pink">Tin tức</StatusBadge>}</td>
+                                                <td className="px-5 py-4 whitespace-nowrap"><StatusBadge tone={POST_TYPE_BADGE[post.type].tone}>{POST_TYPE_BADGE[post.type].label}</StatusBadge></td>
                                                 <td className="px-5 py-4 whitespace-nowrap">{post.status === "PUBLISHED" ? <StatusBadge tone="green">Đã đăng</StatusBadge> : <StatusBadge tone="gray">Bản nháp</StatusBadge>}</td>
                                                 <td className="px-5 py-4 whitespace-nowrap">{formatDate(post.publishedAt || post.createdAt)}</td>
                                                 <td className="px-5 py-4">
                                                     <div className="flex justify-end gap-2">
-                                                        {post.status === "PUBLISHED" ? (
-                                                            <a href={publicPostHref(post)} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
+                                                        {post.status === "PUBLISHED" && publicPostHref(post) ? (
+                                                            <a href={publicPostHref(post) ?? undefined} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
                                                                 <ExternalLink size={15} /> Xem trên trang
                                                             </a>
                                                         ) : null}

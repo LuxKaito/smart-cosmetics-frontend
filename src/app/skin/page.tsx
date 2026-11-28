@@ -3,6 +3,7 @@
 import Header from "../../components/layout/Header";
 import Footer from "../../components/layout/Footer";
 import SkinStudio from "../../components/skin/SkinStudio";
+import BookingPromo from "../../components/booking/BookingPromo";
 
 // Trang "Phân tích da". Toàn bộ luồng (ảnh -> câu hỏi -> kết quả -> routine) và khối lịch sử nằm trong SkinStudio;
 // khách chưa đăng nhập vẫn dùng được vì BFF tự cấp danh tính khách qua cookie.
@@ -26,6 +27,12 @@ export default function SkinPage() {
                 </section>
                 <div className="mt-6">
                     <SkinStudio />
+                </div>
+                <div className="mt-8">
+                    <BookingPromo
+                        title="Muốn chuyên viên xem da trực tiếp?"
+                        description="Kết quả AI chỉ để tham khảo. Đặt lịch tư vấn tại cửa hàng để được soi da và gợi ý routine 1:1."
+                    />
                 </div>
             </main>
             <Footer />

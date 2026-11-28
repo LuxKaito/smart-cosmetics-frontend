@@ -11,6 +11,7 @@ import Footer from "./Footer";
 import HeroBanners from "../ui/HeroBanners";
 import CategoryIcons from "../ui/CategoryIcons";
 import CouponRow from "../ui/CouponRow";
+import BookingPromo from "../booking/BookingPromo";
 import LazySection from "../home/LazySection";
 import {
     fetchHomeBestSellers,
@@ -110,6 +111,10 @@ export default function HomePage() {
                 <section className="container">
                     <CouponRow coupons={publicVouchers} />
                 </section>
+
+                <div className="container home-booking-promo">
+                    <BookingPromo />
+                </div>
 
                 <LazySection className="home-lazy-block" minHeight={560} label="Deal hot">
                     <HomeHotDeals />

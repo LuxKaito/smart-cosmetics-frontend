@@ -14,6 +14,7 @@ import TactileButton from "../../components/ui/TactileButton";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { registerUser } from "../../services/authService";
 import { getErrorMessage } from "../../lib/errors";
+import { readRedirectParam } from "../../lib/safeRedirect";
 
 const registerSchema = z
     .object({
@@ -47,9 +48,7 @@ export default function RegisterPage() {
 
     useEffect(() => {
         if (typeof window === "undefined") return;
-        const redirectParam =
-            new URLSearchParams(window.location.search).get("redirect") || "/";
-        setRedirect(redirectParam);
+        setRedirect(readRedirectParam(window.location.search));
     }, []);
 
     const onSubmit = async (values: z.infer<typeof registerSchema>) => {
@@ -179,7 +178,7 @@ export default function RegisterPage() {
                             <p className="text-center text-sm text-[#7A6A70]">
                                 Đã có tài khoản?{" "}
                                 <Link
-                                    href="/login"
+                                    href={redirect && redirect !== "/" ? `/login?next=${encodeURIComponent(redirect)}` : "/login"}
                                     className="font-semibold text-[#F999B7]">
                                     Đăng nhập
                                 </Link>
@@ -187,7 +186,7 @@ export default function RegisterPage() {
 
                             {isRegistered ? (
                                 <Link
-                                    href="/login"
+                                    href={redirect && redirect !== "/" ? `/login?next=${encodeURIComponent(redirect)}` : "/login"}
                                     className="block rounded-2xl border border-[#FFD4E1] px-4 py-3 text-center text-sm font-semibold text-[#2B1B24]">
                                     Chuyển sang đăng nhập
                                 </Link>

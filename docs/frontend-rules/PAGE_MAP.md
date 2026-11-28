@@ -19,7 +19,8 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | `/chinh-sach-doi-tra` | `src/app/chinh-sach-doi-tra/page.tsx` | Server component `force-dynamic`: nội dung là bài POLICY slug `chinh-sach-doi-tra` (`GET /content/posts/chinh-sach-doi-tra`, render bằng `EditorialArticleBody`); chưa có bài hoặc API lỗi thì hiện thông báo trung tính, không có nội dung viết sẵn. Mục "Liên hệ hỗ trợ" lấy hotline/email/giờ mở cửa từ `fetchShopInfo` (`GET /shop`), API lỗi thì ẩn mục. |
 | `/he-thong-cua-hang` | `src/app/he-thong-cua-hang/page.tsx` | Trang hệ thống cửa hàng inline; Header/Footer. Server component `force-dynamic`: tên, địa chỉ, hotline, email, giờ mở cửa từ `fetchShopInfo`; "Xem chỉ đường" dùng `shop.mapsUrl`, bản đồ nhúng dựng theo địa chỉ; API lỗi thì ẩn các dòng liên hệ và bản đồ. |
 | `/chatbot` | `src/app/chatbot/page.tsx` | Header/Footer + `ChatbotWidget` chế độ page (bố cục rộng có thanh bên); widget nổi từ root layout tự ẩn trên route này. |
-| `/appointments/[id]` | `src/app/appointments/[id]/page.tsx` | Chi tiết một lịch hẹn tư vấn trong `AccountLayout`; là đường dẫn trong email xác nhận lịch hẹn chatbot gửi. |
+| `/dat-lich` | `src/app/dat-lich/page.tsx` | Server component (metadata) + `Suspense` → `components/booking/BookingWizard` (client): 4 bước, lựa chọn trên URL, `?booked=<mã>` là màn thành công. Dịch vụ `GET /appointments/services`, giờ `GET /appointments/slots`, đặt `POST /appointments`; `maxDaysAhead`, giờ nhận lịch, địa chỉ từ `GET /shop`. |
+| `/appointments/[id]` | `src/app/appointments/[id]/page.tsx` | Chi tiết một lịch hẹn (`GET /appointments/:code`) trong `AccountLayout`: người huỷ + lý do, Thêm vào Google Calendar, Đổi giờ / Huỷ theo `canReschedule` / `canCancel`; là đường dẫn trong email lịch hẹn. |
 | `/news` | `src/app/news/page.tsx` | Alias chuyển hướng tới `/tin-tuc-luxberry`. |
 | `/tin-tuc-luxberry` | `src/app/tin-tuc-luxberry/page.tsx` | Render động; `EditorialListingPage` với trang đầu `GET /content/posts?category=NEWS` (lỗi → thông báo lỗi, không dùng bài tĩnh); "Xem thêm" tải trang sau (`EditorialArticleGrid`); `generateMetadata`. |
 | `/tin-tuc-luxberry/[slug]` | `src/app/tin-tuc-luxberry/[slug]/page.tsx` | Render động; `EditorialDetailPage` từ `GET /content/posts/:slug`; 404 → `notFound()`, API lỗi → `EditorialUnavailable`; `generateMetadata` (tiêu đề, mô tả SEO, ảnh OG). |
@@ -32,7 +33,7 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 
 | Route | File | Điểm vào chính |
 | --- | --- | --- |
-| `/login` | `src/app/login/page.tsx` | Form inline, `GoogleSignInButton`, auth/cart services và stores. |
+| `/login` | `src/app/login/page.tsx` | Form inline, `GoogleSignInButton`, auth/cart services và stores. Quay lại theo `?next=` hoặc `?redirect=` (chỉ đường dẫn nội bộ, `lib/safeRedirect.ts`); link Đăng ký giữ tham số này. |
 | `/register` | `src/app/register/page.tsx` | Form inline, `GoogleSignInButton`, `authService`. |
 | `/verify-email` | `src/app/verify-email/page.tsx` | Xác minh email inline, dùng `authService`. |
 | `/change-password` | `src/app/change-password/page.tsx` | Trang cũ: `redirect('/account/change-password')`. |
@@ -42,7 +43,7 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | `/account/orders` | `src/app/account/orders/page.tsx` | `OrderHistoryPage`; hủy đơn qua `OrderReasonDialog` (lý do không bắt buộc). |
 | `/account/orders/[id]` | `src/app/account/orders/[id]/page.tsx` | `OrderDetailPage`; hủy qua `OrderReasonDialog`, dòng thời gian từ `statusHistory`, `OrderCancelNotice`. |
 | `/account/vouchers` | `src/app/account/vouchers/page.tsx` | `MyVouchersPage`. |
-| `/account/appointments` | `src/app/account/appointments/page.tsx` | `MyAppointmentsPage`: lịch hẹn tư vấn khách đặt qua trợ lý; nút đặt/đổi/huỷ mở khung chat với câu soạn sẵn. |
+| `/account/appointments` | `src/app/account/appointments/page.tsx` | `MyAppointmentsPage`: `GET /appointments/my`, tab Sắp tới / Đã qua / Đã huỷ, đổi giờ (`RescheduleDialog`) và huỷ (lý do 3–300) ngay trên trang; "Đặt lịch mới" → `/dat-lich`. |
 
 ## Admin và staff
 
@@ -51,17 +52,17 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | Route | File | Điểm vào chính |
 | --- | --- | --- |
 | `/admin` | `src/app/admin/page.tsx` | Chuyển hướng tới `/admin/overview`; vẫn đi qua layout bảo vệ admin. |
-| `/admin/content` | `src/app/admin/content/page.tsx` | Bài viết (tìm theo tiêu đề, lọc loại/trạng thái, "Xem trên trang") và banner; form `ContentPostForm` (Tiptap), `ContentBannerForm`, `adminContentService`. |
+| `/admin/content` | `src/app/admin/content/page.tsx` | Bài viết loại Tin tức / Review / Chính sách (POLICY; "Xem trên trang" chỉ cho slug đã có route, hiện là `chinh-sach-doi-tra`) và banner (có vị trí BESTSELLER "Bán chạy (trang chủ)"); form `ContentPostForm` (Tiptap), `ContentBannerForm`, `adminContentService`. |
 | `/admin/payments` | `src/app/admin/payments/page.tsx` | Khoản chuyển khoản SePay chưa khớp đơn; ghép đơn / bỏ qua / ghi đã hoàn tiền (`adminPaymentService`). |
 | `/admin/overview` | `src/app/admin/overview/page.tsx` | Inline dashboard; `DonutChart`, `RevenueChart`, `StatCard`, `adminOverviewService`; cảnh báo `unavailable` (catalog, user-access); nhãn/màu trạng thái từ `orderStatus.ts`. |
-| `/admin/settings` | `src/app/admin/settings/page.tsx` | Cài đặt cửa hàng; server kiểm quyền `settings.manage` (đọc `/auth/me`), render `components/admin/settings/SettingsForm` (4 nhóm: Thông tin cửa hàng, Giao hàng, Thanh toán, Lịch tư vấn; `GET/PUT /admin/settings` qua `adminSettingsService`). |
+| `/admin/settings` | `src/app/admin/settings/page.tsx` | Cài đặt cửa hàng; server kiểm quyền `settings.manage` (đọc `/auth/me`), render `components/admin/settings/SettingsForm` (5 tab: Cửa hàng — thông tin, dải cam kết, mạng xã hội, dòng chữ chạy; Giao hàng — phí, tỉnh nội thành, số ngày giao; Thanh toán — giữ đơn, COD/SePay; Lịch tư vấn — khung giờ, dịch vụ; Khách hàng & kho — hạng thành viên, ngưỡng tồn kho; `GET/PUT /admin/settings` qua `adminSettingsService`). |
 | `/admin/products` | `src/app/admin/products/page.tsx` | Inline; filter, pagination, `ProductForm` (gợi ý từ `GET /admin/products/options`; khi sửa, tồn kho đổi bằng `PATCH /admin/products/:id/stock` với `delta`), dialog, badge, `adminProductService`. |
 | `/admin/users` | `src/app/admin/users/page.tsx` | Inline; account drawer, role form, filter, pagination, dialog, badge. |
 | `/admin/vouchers` | `src/app/admin/vouchers/page.tsx` | Inline; voucher form, filter, pagination, dialog, badge, `adminVoucherService`. |
 | `/staff` | `src/app/staff/page.tsx` | Inline tổng quan; `StaffStatCard`, `staffService`; cảnh báo `unavailable` của BFF thay vì số 0. |
 | `/staff/orders` | `src/app/staff/orders/page.tsx` | Inline; filter, pagination, `OrderStatusSelect` (chỉ thao tác backend cho phép), `StaffOrderReasonDialog` (từ chối/hủy bắt buộc lý do), 7 thẻ số liệu gồm Đã trả hàng, `staffOrderService`. |
 | `/staff/orders/[id]` | `src/app/staff/orders/[id]/page.tsx` | Chi tiết đơn inline; nút thao tác theo `getStaffOrderActions`, `StaffOrderReasonDialog`, `OrderCancelNotice`, `OrderStatusTimeline` (statusHistory), `OrderStatusBadge`, `staffOrderService`. |
-| `/staff/appointments` | `src/app/staff/appointments/page.tsx` | Lịch hẹn tư vấn theo ngày inline; chọn ngày, nút "Đã đến"/"Không đến" + `ConfirmDialog`, `AppointmentStatusBadge` (từ `MyAppointmentsPage`), `staffAppointmentService`. |
+| `/staff/appointments` | `src/app/staff/appointments/page.tsx` | Lịch hẹn tư vấn theo ngày inline (`staffBookingService`, `GET /staff/appointments?date=`): bảng (lg) / thẻ (mobile), Hoàn thành / Không đến (từ giờ hẹn trở đi, `ConfirmDialog`), Đổi giờ (`RescheduleDialog`, lý do bắt buộc), Huỷ (`OrderReasonDialog`, lý do 3–300); hiện người huỷ + lý do. |
 | `/staff/customers` | `src/app/staff/customers/page.tsx` | Danh sách khách inline; filter, pagination, status/stat cards. |
 | `/staff/customers/[id]` | `src/app/staff/customers/[id]/page.tsx` | Chi tiết khách inline; `staffCustomerService`, `StaffOrderStatusBadge`. |
 

@@ -18,6 +18,7 @@ import {
     resendVerificationEmail,
 } from "../../services/authService";
 import { getErrorMessage } from "../../lib/errors";
+import { readRedirectParam } from "../../lib/safeRedirect";
 import { useCartStore } from "../../stores/cartStore";
 
 const loginSchema = z.object({
@@ -50,9 +51,8 @@ export default function LoginPage() {
 
     useEffect(() => {
         if (typeof window === "undefined") return;
-        const redirectParam =
-            new URLSearchParams(window.location.search).get("redirect") || "/";
-        setRedirect(redirectParam);
+        // `?next=` (trang đặt lịch, …) hoặc `?redirect=` (layout tài khoản, admin): chỉ nhận đường dẫn trong site.
+        setRedirect(readRedirectParam(window.location.search));
 
         // Backend chuyển về /login?error=<mã lỗi> khi đăng nhập Google không thành công
         // (GOOGLE_LOGIN_FAILED, GOOGLE_LOGIN_UNAVAILABLE, USER_BLOCKED).
@@ -235,7 +235,7 @@ export default function LoginPage() {
                                     Quên mật khẩu?
                                 </Link>
                                 <Link
-                                    href="/register"
+                                    href={redirect && redirect !== "/" ? `/register?redirect=${encodeURIComponent(redirect)}` : "/register"}
                                     className="font-semibold text-[#F999B7]">
                                     Đăng ký tài khoản
                                 </Link>

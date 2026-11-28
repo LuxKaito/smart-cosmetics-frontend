@@ -2,38 +2,58 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CalendarCheck2, CalendarClock, CalendarX2, ChevronLeft, ChevronRight, ClipboardList, RefreshCw } from "lucide-react";
+import {
+    CalendarCheck2,
+    CalendarClock,
+    CalendarX2,
+    ChevronLeft,
+    ChevronRight,
+    ClipboardList,
+    RefreshCw,
+} from "lucide-react";
 import AdminFilterBar from "../../../components/admin/AdminFilterBar";
 import ConfirmDialog from "../../../components/admin/ConfirmDialog";
 import StatCard from "../../../components/admin/StatCard";
-import { AppointmentStatusBadge } from "../../../components/account/MyAppointmentsPage";
-import { staffAppointmentService, vietnamToday } from "../../../services/staffAppointmentService";
-import type { StaffAppointment, StaffAppointmentOutcome } from "../../../types/staff";
+import AppointmentStatusBadge from "../../../components/booking/AppointmentStatusBadge";
+import RescheduleDialog from "../../../components/booking/RescheduleDialog";
+import OrderReasonDialog from "../../../components/orders/OrderReasonDialog";
+import { appointmentWhen, displayDate, shiftDate, vietnamToday, vnTimeOf } from "../../../lib/bookingTime";
+import { bookingErrorMessage, staffBookingService } from "../../../services/bookingService";
+import {
+    APPOINTMENT_REASON_MAX,
+    APPOINTMENT_REASON_MIN,
+    APPOINTMENT_SOURCE_LABEL,
+    type Appointment,
+} from "../../../types/booking";
 
-const TOAST_OPTIONS = { duration: 1000 };
-// Thông báo lỗi của trợ lý AI khá dài (ví dụ "chưa tới giờ hẹn..."), để lâu hơn cho nhân viên kịp đọc.
+const TOAST_OPTIONS = { duration: 1500 };
+// Thông báo lỗi nghiệp vụ khá dài (ví dụ "chưa tới giờ hẹn..."), để lâu hơn cho nhân viên kịp đọc.
 const ERROR_TOAST_OPTIONS = { duration: 5000 };
 
-const OUTCOME_COPY: Record<StaffAppointmentOutcome, { button: string; title: string; done: string }> = {
-    completed: { button: "Đã đến", title: "Xác nhận khách đã đến?", done: "Đã đánh dấu khách đã đến." },
-    no_show: { button: "Không đến", title: "Xác nhận khách không đến?", done: "Đã đánh dấu khách không đến." },
+type Outcome = "complete" | "no_show";
+const OUTCOME_COPY: Record<Outcome, { button: string; title: string; done: string }> = {
+    complete: { button: "Hoàn thành", title: "Xác nhận khách đã đến và buổi tư vấn đã xong?", done: "Đã chốt: khách đã đến." },
+    no_show: { button: "Không đến", title: "Xác nhận khách không đến?", done: "Đã chốt: khách không đến." },
 };
 
-/** Cộng/trừ ngày trên chuỗi YYYY-MM-DD, tính theo UTC để không lệch vì múi giờ của máy. */
-const shiftDate = (value: string, days: number) => {
-    const [year, month, day] = value.split("-").map(Number);
-    return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+const startedAt = (item: Appointment, now: number) => {
+    const start = new Date(item.startsAt).getTime();
+    return !Number.isNaN(start) && now >= start;
 };
 
-/** YYYY-MM-DD -> dd/mm/yyyy để hiển thị. */
-const displayDate = (value: string) => value.split("-").reverse().join("/");
+const cancelledByLabel = (item: Appointment) =>
+    item.cancelledBy === "staff" ? "Cửa hàng huỷ" : item.cancelledBy === "customer" ? "Khách huỷ" : "Đã huỷ";
 
 export default function StaffAppointmentsPage() {
     const [date, setDate] = useState(() => vietnamToday());
-    const [appointments, setAppointments] = useState<StaffAppointment[]>([]);
+    const [appointments, setAppointments] = useState<Appointment[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [pending, setPending] = useState<{ appointment: StaffAppointment; outcome: StaffAppointmentOutcome } | null>(null);
+    const [now, setNow] = useState(() => Date.now());
+    const [outcome, setOutcome] = useState<{ appointment: Appointment; action: Outcome } | null>(null);
+    const [rescheduling, setRescheduling] = useState<Appointment | null>(null);
+    const [cancelling, setCancelling] = useState<Appointment | null>(null);
+    const [dialogError, setDialogError] = useState("");
     const [saving, setSaving] = useState(false);
     // Đổi ngày liên tục thì chỉ nhận kết quả của lần tải mới nhất.
     const requestRef = useRef(0);
@@ -43,14 +63,17 @@ export default function StaffAppointmentsPage() {
         try {
             setLoading(true);
             setError("");
-            const response = await staffAppointmentService.list(date);
+            const response = await staffBookingService.list(date);
             if (requestId === requestRef.current) setAppointments(response.items);
         } catch (requestError) {
             if (requestId !== requestRef.current) return;
             setAppointments([]);
-            setError(requestError instanceof Error ? requestError.message : "Không tải được lịch hẹn.");
+            setError(bookingErrorMessage(requestError, "Không tải được lịch hẹn."));
         } finally {
-            if (requestId === requestRef.current) setLoading(false);
+            if (requestId === requestRef.current) {
+                setLoading(false);
+                setNow(Date.now());
+            }
         }
     }, [date]);
 
@@ -58,54 +81,132 @@ export default function StaffAppointmentsPage() {
         void loadAppointments();
     }, [loadAppointments]);
 
+    // Nút Hoàn thành / Không đến hiện từ giờ hẹn trở đi: cập nhật mốc "bây giờ" mỗi phút.
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+        return () => window.clearInterval(timer);
+    }, []);
+
     const stats = useMemo(
         () => ({
             total: appointments.length,
             confirmed: appointments.filter((item) => item.status === "confirmed").length,
             completed: appointments.filter((item) => item.status === "completed").length,
             noShow: appointments.filter((item) => item.status === "no_show").length,
+            cancelled: appointments.filter((item) => item.status === "cancelled").length,
         }),
         [appointments],
     );
 
-    const submitOutcome = async () => {
-        if (!pending) return;
-        const { appointment, outcome } = pending;
+    /** Gửi một thao tác; tải lại danh sách cả khi lỗi (lịch có thể vừa được người khác chốt hoặc khách vừa huỷ). */
+    const runAction = async (
+        appointment: Appointment,
+        payload: Parameters<typeof staffBookingService.update>[1],
+        done: string,
+        closeDialog: () => void,
+        showErrorInDialog: boolean,
+    ) => {
         try {
             setSaving(true);
-            await staffAppointmentService.updateStatus(appointment.id, outcome);
-            toast.success(OUTCOME_COPY[outcome].done, TOAST_OPTIONS);
+            setDialogError("");
+            await staffBookingService.update(appointment.code, payload);
+            toast.success(done, TOAST_OPTIONS);
+            closeDialog();
         } catch (requestError) {
-            toast.error(
-                requestError instanceof Error ? requestError.message : "Không cập nhật được lịch hẹn.",
-                ERROR_TOAST_OPTIONS,
-            );
+            const message = bookingErrorMessage(requestError, "Không cập nhật được lịch hẹn.");
+            if (showErrorInDialog) setDialogError(message);
+            else {
+                toast.error(message, ERROR_TOAST_OPTIONS);
+                closeDialog();
+            }
         } finally {
             setSaving(false);
-            setPending(null);
-            // Tải lại cả khi lỗi: lịch có thể vừa được người khác chốt hoặc khách vừa huỷ.
             void loadAppointments();
         }
     };
 
     const today = vietnamToday();
 
+    const actionsFor = (item: Appointment, layout: "row" | "card") => {
+        if (item.status !== "confirmed") {
+            return layout === "row" ? <p className="text-right text-xs text-[#7A6A70]">--</p> : null;
+        }
+        const canSettle = startedAt(item, now);
+        const base = "rounded-xl px-3 py-2 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#F999B7] disabled:opacity-60";
+        return (
+            <div className={`flex flex-wrap gap-2 ${layout === "row" ? "justify-end" : ""}`}>
+                {canSettle ? (
+                    <>
+                        <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => setOutcome({ appointment: item, action: "complete" })}
+                            className={`${base} bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}>
+                            {OUTCOME_COPY.complete.button}
+                        </button>
+                        <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => setOutcome({ appointment: item, action: "no_show" })}
+                            className={`${base} bg-amber-50 text-amber-700 hover:bg-amber-100`}>
+                            {OUTCOME_COPY.no_show.button}
+                        </button>
+                    </>
+                ) : null}
+                <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                        setDialogError("");
+                        setRescheduling(item);
+                    }}
+                    className={`${base} border border-[#EADDE2] bg-white text-[#2B1B24] hover:bg-[#FFF7FA]`}>
+                    Đổi giờ
+                </button>
+                <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                        setDialogError("");
+                        setCancelling(item);
+                    }}
+                    className={`${base} border border-[#FFD4E1] bg-white text-[#BE123C] hover:bg-[#FFF1F2]`}>
+                    Huỷ
+                </button>
+            </div>
+        );
+    };
+
+    const statusCell = (item: Appointment) => (
+        <div className="space-y-1">
+            <AppointmentStatusBadge status={item.status} />
+            {item.status === "cancelled" ? (
+                <p className="text-xs text-[#7A6A70]" title={item.cancelReason || undefined}>
+                    {cancelledByLabel(item)}
+                    {item.cancelReason ? `: ${item.cancelReason}` : ""}
+                </p>
+            ) : null}
+        </div>
+    );
+
     return (
         <div className="min-w-0 space-y-6">
             <div>
                 <h1 className="text-3xl font-bold text-[#2B1B24]">Lịch hẹn tư vấn</h1>
                 <p className="mt-2 text-sm text-[#7A6A70]">
-                    Lịch soi da, tư vấn routine khách đặt qua trợ lý AI. Đánh dấu khách đã đến hoặc không đến sau giờ hẹn.
+                    Lịch khách đặt trên website và qua trợ lý AI. Chốt Hoàn thành / Không đến từ giờ hẹn trở đi; đổi giờ hoặc huỷ
+                    cần ghi lý do (khách nhận email báo).
                 </p>
             </div>
 
-            {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
+            {error ? <p role="alert" className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
 
-            <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <section className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
                 <StatCard label="Tổng lịch trong ngày" value={String(stats.total)} icon={ClipboardList} />
                 <StatCard label="Đã đặt" value={String(stats.confirmed)} icon={CalendarClock} />
                 <StatCard label="Đã đến" value={String(stats.completed)} icon={CalendarCheck2} />
                 <StatCard label="Không đến" value={String(stats.noShow)} icon={CalendarX2} />
+                <StatCard label="Đã huỷ" value={String(stats.cancelled)} icon={CalendarX2} />
             </section>
 
             <AdminFilterBar>
@@ -156,97 +257,162 @@ export default function StaffAppointmentsPage() {
                     Lịch ngày {displayDate(date)}
                     {date === today ? <span className="ml-2 text-[#F999B7]">(hôm nay)</span> : null}
                 </div>
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1080px] table-fixed text-left text-sm">
+
+                {/* Bảng trên màn hình rộng */}
+                <div className="hidden overflow-x-auto lg:block">
+                    <table className="w-full min-w-[1000px] table-fixed text-left text-sm">
                         <colgroup>
-                            <col style={{ width: "140px" }} />
-                            <col style={{ width: "150px" }} />
-                            <col style={{ width: "220px" }} />
-                            <col style={{ width: "190px" }} />
-                            <col style={{ width: "120px" }} />
-                            <col style={{ width: "70px" }} />
-                            <col style={{ width: "120px" }} />
+                            <col style={{ width: "100px" }} />
+                            <col style={{ width: "160px" }} />
                             <col style={{ width: "200px" }} />
+                            <col style={{ width: "210px" }} />
+                            <col style={{ width: "150px" }} />
+                            <col />
                         </colgroup>
                         <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
                             <tr>
-                                <th className="px-5 py-4">Giờ</th>
-                                <th className="px-5 py-4">Mã lịch</th>
-                                <th className="px-5 py-4">Dịch vụ</th>
-                                <th className="px-5 py-4">Khách hàng</th>
-                                <th className="px-5 py-4">SĐT</th>
-                                <th className="px-5 py-4">Ghế</th>
-                                <th className="px-5 py-4">Trạng thái</th>
-                                <th className="px-5 py-4 text-right">Thao tác</th>
+                                <th className="px-4 py-4">Giờ</th>
+                                <th className="px-4 py-4">Mã lịch</th>
+                                <th className="px-4 py-4">Dịch vụ</th>
+                                <th className="px-4 py-4">Khách hàng</th>
+                                <th className="px-4 py-4">Trạng thái</th>
+                                <th className="px-4 py-4 text-right">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F5E5EC]">
                             {loading ? (
-                                <tr><td colSpan={8} className="py-12 text-center text-[#7A6A70]">Đang tải lịch hẹn...</td></tr>
+                                <tr><td colSpan={6} className="py-12 text-center text-[#7A6A70]">Đang tải lịch hẹn...</td></tr>
                             ) : appointments.length ? (
                                 appointments.map((item) => (
-                                    <tr key={item.id} className="hover:bg-[#FFF9FB]">
-                                        <td className="px-5 py-4">
-                                            <p className="font-bold text-[#2B1B24]">{item.timeLabel || "--"}</p>
-                                            {item.minutes ? <p className="text-xs text-[#7A6A70]">{item.minutes} phút</p> : null}
+                                    <tr key={item.code} className="align-top hover:bg-[#FFF9FB]">
+                                        <td className="px-4 py-4">
+                                            <p className="font-bold tabular-nums text-[#2B1B24]">
+                                                {vnTimeOf(item.startsAt) || "--"}
+                                                {item.endsAt ? <span className="font-normal text-[#7A6A70]"> – {vnTimeOf(item.endsAt)}</span> : null}
+                                            </p>
+                                            {item.durationMinutes ? <p className="text-xs text-[#7A6A70]">{item.durationMinutes} phút</p> : null}
                                         </td>
-                                        <td className="truncate px-5 py-4 font-bold text-[#FF4F8B]" title={item.id}>{item.id}</td>
-                                        <td className="px-5 py-4">
-                                            <p className="truncate font-semibold text-[#2B1B24]" title={item.service}>{item.service || "--"}</p>
-                                            {item.note ? <p className="truncate text-xs text-[#7A6A70]" title={item.note}>Ghi chú: {item.note}</p> : null}
+                                        <td className="px-4 py-4">
+                                            <p className="truncate font-bold text-[#FF4F8B]" title={item.code}>{item.code}</p>
+                                            <p className="text-xs text-[#7A6A70]">{APPOINTMENT_SOURCE_LABEL[item.source]}</p>
                                         </td>
-                                        <td className="px-5 py-4">
+                                        <td className="px-4 py-4">
+                                            <p className="line-clamp-2 font-semibold text-[#2B1B24]" title={item.serviceName}>{item.serviceName}</p>
+                                            {item.note ? <p className="line-clamp-2 text-xs text-[#7A6A70]" title={item.note}>Ghi chú: {item.note}</p> : null}
+                                        </td>
+                                        <td className="px-4 py-4">
                                             <p className="truncate font-semibold text-[#2B1B24]" title={item.customerName}>{item.customerName || "--"}</p>
-                                            <p className="text-xs text-[#7A6A70]">{item.customerCode || "--"}</p>
+                                            <p className="truncate text-xs text-[#574650]">
+                                                {item.customerPhone ? <a href={`tel:${item.customerPhone}`} className="hover:underline">{item.customerPhone}</a> : "Chưa có SĐT"}
+                                            </p>
+                                            <p className="truncate text-xs text-[#7A6A70]" title={item.customerEmail || undefined}>{item.customerEmail || "--"}</p>
                                         </td>
-                                        <td className="truncate px-5 py-4" title={item.customerPhone || "Chưa có số điện thoại"}>{item.customerPhone || "--"}</td>
-                                        <td className="px-5 py-4">{item.seat || "--"}</td>
-                                        <td className="px-5 py-4"><AppointmentStatusBadge status={item.status} /></td>
-                                        <td className="px-5 py-4">
-                                            {item.status === "confirmed" ? (
-                                                <div className="flex justify-end gap-2">
-                                                    <button
-                                                        type="button"
-                                                        disabled={saving}
-                                                        onClick={() => setPending({ appointment: item, outcome: "completed" })}
-                                                        className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60">
-                                                        {OUTCOME_COPY.completed.button}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={saving}
-                                                        onClick={() => setPending({ appointment: item, outcome: "no_show" })}
-                                                        className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-60">
-                                                        {OUTCOME_COPY.no_show.button}
-                                                    </button>
-                                                </div>
-                                            ) : (
-                                                <p className="text-right text-xs text-[#7A6A70]">--</p>
-                                            )}
-                                        </td>
+                                        <td className="px-4 py-4">{statusCell(item)}</td>
+                                        <td className="px-4 py-4">{actionsFor(item, "row")}</td>
                                     </tr>
                                 ))
                             ) : (
-                                <tr><td colSpan={8} className="py-12 text-center text-[#7A6A70]">Không có lịch hẹn nào trong ngày này.</td></tr>
+                                <tr><td colSpan={6} className="py-12 text-center text-[#7A6A70]">Không có lịch hẹn nào trong ngày này.</td></tr>
                             )}
                         </tbody>
                     </table>
                 </div>
+
+                {/* Thẻ trên mobile / tablet */}
+                <ul className="divide-y divide-[#F5E5EC] lg:hidden">
+                    {loading ? (
+                        <li className="py-12 text-center text-sm text-[#7A6A70]">Đang tải lịch hẹn...</li>
+                    ) : appointments.length ? (
+                        appointments.map((item) => (
+                            <li key={item.code} className="space-y-2 px-4 py-4">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-lg font-bold tabular-nums text-[#2B1B24]">
+                                            {vnTimeOf(item.startsAt)}
+                                            {item.endsAt ? <span className="text-sm font-normal text-[#7A6A70]"> – {vnTimeOf(item.endsAt)}</span> : null}
+                                        </p>
+                                        <p className="text-xs font-semibold text-[#FF4F8B]">
+                                            {item.code} · {APPOINTMENT_SOURCE_LABEL[item.source]}
+                                        </p>
+                                    </div>
+                                    {statusCell(item)}
+                                </div>
+                                <p className="text-sm font-semibold text-[#2B1B24]">{item.serviceName}</p>
+                                <p className="text-sm text-[#574650]">
+                                    {item.customerName || "--"}
+                                    {item.customerPhone ? (
+                                        <>
+                                            {" · "}
+                                            <a href={`tel:${item.customerPhone}`} className="font-semibold text-[#B14063]">{item.customerPhone}</a>
+                                        </>
+                                    ) : null}
+                                </p>
+                                {item.note ? <p className="text-xs text-[#7A6A70]">Ghi chú: {item.note}</p> : null}
+                                {actionsFor(item, "card")}
+                            </li>
+                        ))
+                    ) : (
+                        <li className="py-12 text-center text-sm text-[#7A6A70]">Không có lịch hẹn nào trong ngày này.</li>
+                    )}
+                </ul>
             </section>
 
             <ConfirmDialog
-                open={Boolean(pending)}
-                title={pending ? OUTCOME_COPY[pending.outcome].title : ""}
+                open={Boolean(outcome)}
+                title={outcome ? OUTCOME_COPY[outcome.action].title : ""}
                 description={
-                    pending
-                        ? `${pending.appointment.id} · ${pending.appointment.timeLabel} · ${pending.appointment.customerName || pending.appointment.customerCode}. Sau khi chốt, khách sẽ thấy trạng thái này trong trang lịch hẹn và không đổi lại được.`
+                    outcome
+                        ? `${outcome.appointment.code} · ${appointmentWhen(outcome.appointment.startsAt, outcome.appointment.endsAt)} · ${outcome.appointment.customerName}. Sau khi chốt, khách thấy trạng thái này trong trang lịch hẹn và không đổi lại được.`
                         : undefined
                 }
-                confirmLabel={pending ? OUTCOME_COPY[pending.outcome].button : "Xác nhận"}
-                danger={pending?.outcome === "no_show"}
+                confirmLabel={outcome ? OUTCOME_COPY[outcome.action].button : "Xác nhận"}
+                danger={outcome?.action === "no_show"}
                 isLoading={saving}
-                onConfirm={() => void submitOutcome()}
-                onClose={() => setPending(null)}
+                onConfirm={() => {
+                    if (!outcome) return;
+                    void runAction(outcome.appointment, { action: outcome.action }, OUTCOME_COPY[outcome.action].done, () => setOutcome(null), false);
+                }}
+                onClose={() => setOutcome(null)}
+            />
+
+            <RescheduleDialog
+                appointment={rescheduling}
+                requireReason
+                submitting={saving}
+                error={dialogError}
+                onClose={() => setRescheduling(null)}
+                onSubmit={(startsAt, reason) => {
+                    if (!rescheduling) return;
+                    void runAction(
+                        rescheduling,
+                        { action: "reschedule", startsAt, reason },
+                        `Đã đổi giờ lịch ${rescheduling.code}.`,
+                        () => setRescheduling(null),
+                        true,
+                    );
+                }}
+            />
+
+            <OrderReasonDialog
+                open={Boolean(cancelling)}
+                title={cancelling ? `Huỷ lịch ${cancelling.code}?` : ""}
+                description={
+                    cancelling
+                        ? `${cancelling.serviceName} · ${appointmentWhen(cancelling.startsAt, cancelling.endsAt)} · ${cancelling.customerName}. Khách sẽ nhận email báo huỷ kèm lý do.`
+                        : undefined
+                }
+                confirmLabel="Huỷ lịch"
+                reasonRequired
+                minLength={APPOINTMENT_REASON_MIN}
+                maxLength={APPOINTMENT_REASON_MAX}
+                placeholder="Lý do huỷ (khách sẽ đọc được), ít nhất 3 ký tự"
+                submitting={saving}
+                error={dialogError}
+                onClose={() => setCancelling(null)}
+                onSubmit={(reason) => {
+                    if (!cancelling) return;
+                    void runAction(cancelling, { action: "cancel", reason }, `Đã huỷ lịch ${cancelling.code}.`, () => setCancelling(null), true);
+                }}
             />
         </div>
     );

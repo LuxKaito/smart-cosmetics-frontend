@@ -27,6 +27,7 @@ import { useCartStore } from "../../stores/cartStore";
 import type { Product, ProductVariant } from "../../types/product";
 import ProductGallery from "./ProductGallery";
 import ProductVoucherStrip from "./ProductVoucherStrip";
+import BookingPromo from "../booking/BookingPromo";
 
 const formatCurrency = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 
@@ -440,6 +441,14 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                             }`}>
                             <Heart size={20} className={isFavorite ? "fill-current" : ""} aria-hidden="true" />
                         </button>
+                    </div>
+
+                    <div className="mt-4">
+                        <BookingPromo
+                            variant="inline"
+                            title="Chưa chắc sản phẩm hợp với da?"
+                            description="Đặt lịch để chuyên viên soi da và tư vấn trực tiếp tại cửa hàng."
+                        />
                     </div>
 
                     <div className="mt-5 md:hidden">

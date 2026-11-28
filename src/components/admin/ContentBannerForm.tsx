@@ -25,6 +25,7 @@ export const BANNER_POSITION_LABELS: Record<AdminBannerPosition, string> = {
     HERO: "Băng chuyền chính (trang chủ)",
     PROMO: "Ô ưu đãi cạnh băng chuyền",
     BRAND: "Khu thương hiệu",
+    BESTSELLER: "Bán chạy (trang chủ)",
 };
 
 // Khớp normalizeBannerInput của catalog: tiêu đề không bắt buộc, ảnh bắt buộc, liên kết http(s) hoặc "/".
@@ -43,7 +44,7 @@ const bannerSchema = z.object({
             (value) => !value || isSafeLink(value),
             "Liên kết phải bắt đầu bằng http://, https:// hoặc / (ví dụ /products).",
         ),
-    position: z.enum(["HERO", "BRAND", "PROMO"]),
+    position: z.enum(["HERO", "BRAND", "PROMO", "BESTSELLER"]),
     sortOrder: z.coerce
         .number({ invalid_type_error: "Thứ tự phải là số." })
         .int("Thứ tự phải là số nguyên.")

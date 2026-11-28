@@ -1,4 +1,5 @@
-// Phần "tài khoản" của trợ lý LuxBerry qua BFF: chatbot đang nhận ai, điều chatbot nhớ về khách, lịch hẹn tư vấn.
+// Phần "tài khoản" của trợ lý LuxBerry qua BFF: chatbot đang nhận ai, điều chatbot nhớ về khách.
+// Lịch hẹn tư vấn không còn đọc ở đây: dùng bookingService (GET /appointments/my).
 // Danh tính luôn là tài khoản cửa hàng: BFF đọc cookie phiên rồi xin token chatbot theo mã khách (KH…);
 // khách chưa đăng nhập là khách vãng lai. Trình duyệt không bao giờ gửi token cho chatbot.
 import { fetchWithSessionRefresh } from "../lib/apiClient";
@@ -59,76 +60,4 @@ export async function deleteMemoryFact(id: string): Promise<void> {
 export async function forgetAllMemory(): Promise<number> {
     const body = await getJson("/memory", { method: "DELETE" });
     return isRecord(body) ? readNumber(body.deleted) ?? 0 : 0;
-}
-
-export type AppointmentStatus = "confirmed" | "cancelled" | "completed" | "no_show";
-
-export const APPOINTMENT_STATUS_LABEL: Record<AppointmentStatus, string> = {
-    confirmed: "Đã đặt",
-    cancelled: "Đã huỷ",
-    completed: "Đã đến",
-    no_show: "Không đến",
-};
-
-export const appointmentStatusLabel = (status: string) =>
-    APPOINTMENT_STATUS_LABEL[status as AppointmentStatus] ?? status;
-
-/** Lịch hẹn tư vấn (GET /ai/appointments). Ngày giờ đã được chatbot định dạng theo giờ Việt Nam. */
-export interface AppointmentSummary {
-    id: string;
-    status: string;
-    service: string;
-    start: string;
-    dateLabel: string;
-    timeLabel: string;
-    minutes: number;
-    location: string;
-    note: string;
-}
-
-export interface AppointmentDetail extends AppointmentSummary {
-    weekday: string;
-    customerName: string;
-    calendarUrl: string | null;
-    mapsUrl: string | null;
-}
-
-const toSummary = (item: Record<string, unknown>): AppointmentSummary | null => {
-    const id = readText(item.appointment_id);
-    if (!id) return null;
-    return {
-        id,
-        status: readText(item.status) || "confirmed",
-        service: readText(item.service) || "Tư vấn",
-        start: readText(item.start) || "",
-        dateLabel: readText(item.date_label) || "",
-        timeLabel: readText(item.time_label) || "",
-        minutes: readNumber(item.minutes) ?? 0,
-        location: readText(item.location) || "",
-        note: readText(item.note) || "",
-    };
-};
-
-/** includePast: kèm lịch sử (đã qua, đã huỷ, đã đến, không đến); mặc định chỉ lịch sắp tới như trợ lý thấy. */
-export async function fetchAppointments(includePast = false): Promise<AppointmentSummary[]> {
-    const body = await getJson(includePast ? "/appointments?include_past=true" : "/appointments");
-    if (!Array.isArray(body)) return [];
-    return body
-        .filter(isRecord)
-        .map(toSummary)
-        .filter((item): item is AppointmentSummary => Boolean(item));
-}
-
-export async function fetchAppointment(id: string): Promise<AppointmentDetail> {
-    const body = await getJson(`/appointments/${encodeURIComponent(id)}`);
-    const data = isRecord(body) ? body : {};
-    const summary = toSummary(data);
-    if (!summary) throw new Error("Không đọc được lịch hẹn.");
-    return {
-        ...summary,
-        weekday: readText(data.weekday) || "",
-        customerName: readText(data.customer_name) || "",
-        calendarUrl: readText(data.gcal_url),
-        mapsUrl: readText(data.maps_url),
-    };
 }

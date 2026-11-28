@@ -1,136 +1,153 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { CalendarPlus, Clock3, MapPin, UserRound } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarPlus, Clock3, MapPin, NotebookPen, UserRound } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import AccountLayout from "../../../components/account/AccountLayout";
-import { AppointmentStatusBadge } from "../../../components/account/MyAppointmentsPage";
-import {
-    fetchAppointment,
-    type AppointmentDetail,
-} from "../../../services/chatAccountService";
-import { ChatApiError } from "../../../services/chatbotService";
-import { openChat } from "../../../lib/chatEvents";
+import { CancelInfo } from "../../../components/account/MyAppointmentsPage";
+import AppointmentStatusBadge from "../../../components/booking/AppointmentStatusBadge";
+import { useCustomerAppointmentDialogs } from "../../../components/booking/useCustomerAppointmentDialogs";
+import { bookingQueryKeys } from "../../../hooks/useBooking";
+import { useShopInfo } from "../../../hooks/useShopInfo";
+import { appointmentWhen, googleCalendarUrl } from "../../../lib/bookingTime";
+import { bookingErrorMessage, bookingService } from "../../../services/bookingService";
+import { APPOINTMENT_SOURCE_LABEL } from "../../../types/booking";
 
-/** Chi tiết một lịch hẹn. Đường dẫn này nằm trong email xác nhận lịch hẹn trợ lý gửi khách. */
+/** Chi tiết một lịch hẹn (GET /appointments/:code). Đường dẫn này nằm trong email xác nhận lịch hẹn. */
 export default function AppointmentDetailPage() {
     const params = useParams<{ id?: string | string[] }>();
-    const id = Array.isArray(params.id) ? params.id[0] : params.id;
-    const [item, setItem] = useState<AppointmentDetail | null>(null);
-    const [error, setError] = useState("");
-
-    useEffect(() => {
-        if (!id) return;
-        let alive = true;
-        fetchAppointment(id)
-            .then((detail) => {
-                if (alive) setItem(detail);
-            })
-            .catch((requestError) => {
-                if (!alive) return;
-                setError(
-                    requestError instanceof ChatApiError && requestError.status === 404
-                        ? "Không tìm thấy lịch hẹn này trong tài khoản của bạn."
-                        : "Không tải được lịch hẹn. Bạn thử tải lại trang nhé.",
-                );
-            });
-        return () => {
-            alive = false;
-        };
-    }, [id]);
+    const code = decodeURIComponent((Array.isArray(params.id) ? params.id[0] : params.id) || "");
+    const { data: shopInfo } = useShopInfo();
+    const { openReschedule, openCancel, dialogs } = useCustomerAppointmentDialogs();
+    const detailQuery = useQuery({
+        queryKey: bookingQueryKeys.appointment(code),
+        queryFn: () => bookingService.get(code),
+        enabled: Boolean(code),
+        retry: false,
+    });
+    const item = detailQuery.data;
+    const location = shopInfo ? [shopInfo.shop.name, shopInfo.shop.address].filter(Boolean).join(", ") : "";
 
     return (
-        <AccountLayout title="Chi tiết lịch hẹn" subtitle={id ? `Mã lịch hẹn ${id}` : ""}>
+        <AccountLayout title="Chi tiết lịch hẹn" subtitle={code ? `Mã lịch hẹn ${code}` : ""}>
             <Link href="/account/appointments" className="text-sm font-semibold text-[#B14063] hover:underline">
                 ← Tất cả lịch hẹn
             </Link>
-            {error ? (
-                <div className="mt-4 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
-                    {error}
+            {detailQuery.isError ? (
+                <div role="alert" className="mt-4 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
+                    {bookingErrorMessage(detailQuery.error, "Không tải được lịch hẹn. Bạn thử tải lại trang nhé.")}
                 </div>
             ) : !item ? (
-                <div className="mt-4 h-40 animate-pulse rounded-2xl bg-[#FFF7FA]" />
+                <div className="mt-4 h-40 rounded-2xl bg-[#FFF7FA] motion-safe:animate-pulse" aria-busy="true" />
             ) : (
                 <section className="mt-4 rounded-2xl border border-[#F4DEE6] bg-white p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                        <h2 className="text-lg font-bold text-[#2B1B24]">{item.service}</h2>
+                        <div>
+                            <h2 className="text-lg font-bold text-[#2B1B24]">{item.serviceName}</h2>
+                            <p className="mt-0.5 text-xs text-[#7A6A70]">
+                                Đặt qua {APPOINTMENT_SOURCE_LABEL[item.source]}
+                            </p>
+                        </div>
                         <AppointmentStatusBadge status={item.status} />
                     </div>
                     <dl className="mt-4 grid gap-3 text-sm text-[#2B1B24] sm:grid-cols-2">
-                        <div className="flex items-start gap-2">
-                            <Clock3 className="mt-0.5 h-4 w-4 text-[#F999B7]" />
-                            <div>
-                                <dt className="text-xs text-[#7A6A70]">Thời gian</dt>
-                                <dd>
-                                    {item.timeLabel}, {item.weekday} {item.dateLabel}
-                                    {item.minutes ? ` (${item.minutes} phút)` : ""}
-                                </dd>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-2">
-                            <UserRound className="mt-0.5 h-4 w-4 text-[#F999B7]" />
-                            <div>
-                                <dt className="text-xs text-[#7A6A70]">Khách hàng</dt>
-                                <dd>{item.customerName}</dd>
-                            </div>
-                        </div>
-                        {item.location ? (
-                            <div className="flex items-start gap-2 sm:col-span-2">
-                                <MapPin className="mt-0.5 h-4 w-4 text-[#F999B7]" />
-                                <div>
-                                    <dt className="text-xs text-[#7A6A70]">Địa điểm</dt>
-                                    <dd>
-                                        {item.location}
-                                        {item.mapsUrl ? (
-                                            <a
-                                                href={item.mapsUrl}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="ml-2 font-semibold text-[#B14063] hover:underline">
-                                                Chỉ đường
-                                            </a>
-                                        ) : null}
-                                    </dd>
-                                </div>
-                            </div>
+                        <DetailRow icon={Clock3} label="Thời gian">
+                            {appointmentWhen(item.startsAt, item.endsAt)}
+                            {item.durationMinutes ? ` (${item.durationMinutes} phút)` : ""}
+                        </DetailRow>
+                        <DetailRow icon={UserRound} label="Khách hàng">
+                            {item.customerName || "--"}
+                            {item.customerPhone ? ` · ${item.customerPhone}` : ""}
+                        </DetailRow>
+                        {location ? (
+                            <DetailRow icon={MapPin} label="Địa điểm" wide>
+                                {location}
+                                {shopInfo?.shop.mapsUrl ? (
+                                    <a
+                                        href={shopInfo.shop.mapsUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="ml-2 font-semibold text-[#B14063] hover:underline">
+                                        Chỉ đường
+                                    </a>
+                                ) : null}
+                            </DetailRow>
+                        ) : null}
+                        {item.note ? (
+                            <DetailRow icon={NotebookPen} label="Ghi chú" wide>
+                                {item.note}
+                            </DetailRow>
                         ) : null}
                     </dl>
-                    {item.note ? (
-                        <p className="mt-4 rounded-xl bg-[#FFF7FA] px-3 py-2 text-sm text-[#7A6A70]">
-                            Ghi chú: {item.note}
-                        </p>
-                    ) : null}
+                    <CancelInfo item={item} />
                     <div className="mt-5 flex flex-wrap gap-2">
-                        {item.calendarUrl && item.status === "confirmed" ? (
+                        {item.status === "confirmed" ? (
                             <a
-                                href={item.calendarUrl}
+                                href={googleCalendarUrl({
+                                    title: `${item.serviceName} – ${shopInfo?.shop.name || "Lịch hẹn tư vấn"}`,
+                                    startsAt: item.startsAt,
+                                    endsAt: item.endsAt || item.startsAt,
+                                    details: `Mã lịch hẹn: ${item.code}`,
+                                    location,
+                                })}
                                 target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-2 rounded-full bg-[#F999B7] px-4 py-2 text-sm font-semibold text-white hover:bg-[#f27fa4]">
-                                <CalendarPlus className="h-4 w-4" />
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-2 rounded-full bg-[#F06C98] px-4 py-2 text-sm font-semibold text-white outline-none hover:bg-[#D84478] focus-visible:ring-2 focus-visible:ring-[#F06C98] focus-visible:ring-offset-2">
+                                <CalendarPlus className="h-4 w-4" aria-hidden="true" />
                                 Thêm vào Google Calendar
                             </a>
                         ) : null}
-                        {item.status === "confirmed" ? (
-                            <>
-                                <button
-                                    type="button"
-                                    onClick={() => openChat({ draft: `Mình muốn đổi lịch hẹn ${item.id}` })}
-                                    className="rounded-full border border-[#FFD4E1] px-4 py-2 text-sm font-semibold text-[#2B1B24] hover:bg-[#FFF0F5]">
-                                    Đổi lịch
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => openChat({ draft: `Mình muốn huỷ lịch hẹn ${item.id}` })}
-                                    className="rounded-full border border-[#FFD4E1] px-4 py-2 text-sm font-semibold text-[#B14063] hover:bg-[#FFF0F5]">
-                                    Huỷ lịch
-                                </button>
-                            </>
+                        {item.canReschedule ? (
+                            <button
+                                type="button"
+                                onClick={() => openReschedule(item)}
+                                className="rounded-full border border-[#FFD4E1] px-4 py-2 text-sm font-semibold text-[#2B1B24] outline-none hover:bg-[#FFF0F5] focus-visible:ring-2 focus-visible:ring-[#F06C98]">
+                                Đổi giờ
+                            </button>
+                        ) : null}
+                        {item.canCancel ? (
+                            <button
+                                type="button"
+                                onClick={() => openCancel(item)}
+                                className="rounded-full border border-[#FFD4E1] px-4 py-2 text-sm font-semibold text-[#B14063] outline-none hover:bg-[#FFF0F5] focus-visible:ring-2 focus-visible:ring-[#F06C98]">
+                                Huỷ lịch
+                            </button>
                         ) : null}
                     </div>
+                    {item.status === "confirmed" && !item.canCancel ? (
+                        <p className="mt-3 text-xs text-[#7A6A70]">
+                            Đã quá thời hạn đổi / huỷ trên website. Cần thay đổi, bạn gọi hotline
+                            {shopInfo?.shop.hotline ? ` ${shopInfo.shop.hotline}` : " của cửa hàng"} nhé.
+                        </p>
+                    ) : null}
                 </section>
             )}
+            {dialogs}
         </AccountLayout>
+    );
+}
+
+function DetailRow({
+    icon: Icon,
+    label,
+    wide,
+    children,
+}: {
+    icon: LucideIcon;
+    label: string;
+    wide?: boolean;
+    children: ReactNode;
+}) {
+    return (
+        <div className={`flex items-start gap-2 ${wide ? "sm:col-span-2" : ""}`}>
+            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#F999B7]" aria-hidden="true" />
+            <div className="min-w-0">
+                <dt className="text-xs text-[#7A6A70]">{label}</dt>
+                <dd className="break-words">{children}</dd>
+            </div>
+        </div>
     );
 }

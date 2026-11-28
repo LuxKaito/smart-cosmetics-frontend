@@ -23,7 +23,7 @@ const MAX_CONTENT_LENGTH = 200_000;
 
 // Giới hạn khớp với catalog (normalizePostInput) để lỗi hiện ngay trên form thay vì đợi backend trả về.
 const postSchema = z.object({
-    type: z.enum(["NEWS", "REVIEW"]),
+    type: z.enum(["NEWS", "REVIEW", "POLICY"]),
     status: z.enum(["DRAFT", "PUBLISHED"]),
     title: z
         .string()
@@ -264,6 +264,7 @@ export default function ContentPostForm({
                                 <select {...register("type")} className={inputClass}>
                                     <option value="NEWS">Tin tức LuxBerry</option>
                                     <option value="REVIEW">Review mỹ phẩm</option>
+                                    <option value="POLICY">Chính sách</option>
                                 </select>
                             </Field>
                             <Field label="Trạng thái">

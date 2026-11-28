@@ -19,12 +19,13 @@ smart-cosmetics-frontend/
 │  │  ├─ account/           # Các màn hình tài khoản và AccountLayout
 │  │  ├─ admin/             # Khung quản trị, biểu mẫu, bảng, bộ lọc, số liệu
 │  │  ├─ auth/              # GoogleSignInButton
+│  │  ├─ booking/           # Đặt lịch tư vấn (/dat-lich), lưới giờ, đổi giờ, lối vào đặt lịch
 │  │  ├─ editorial/         # Bài review/tin tức: card, danh sách, chi tiết, section
 │  │  ├─ layout/            # HomePage, Header, Footer, SiteMotion
 │  │  ├─ orders/            # Lịch sử/chi tiết đơn, trạng thái và timeline
 │  │  ├─ staff/             # Khung nhân viên và thành phần vận hành
 │  │  └─ ui/                 # Thành phần storefront dùng chung
-│  ├─ hooks/                # useChatbot, useShopInfo, useModalDialog
+│  ├─ hooks/                # useChatbot, useShopInfo, useModalDialog, useBooking
 │  ├─ lib/                  # API client, cấu hình URL, lỗi, giá
 │  ├─ providers/            # React Query provider, đồng bộ trạng thái auth/cart
 │  ├─ services/             # Adapter API theo miền nghiệp vụ
