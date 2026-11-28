@@ -14,7 +14,10 @@ export function safeRedirectPath(value: string | null | undefined, fallback = "/
     try {
         const url = new URL(path, PARSE_ORIGIN);
         if (url.origin !== PARSE_ORIGIN) return fallback;
-        return `${url.pathname}${url.search}${url.hash}`;
+        // Kiểm tra chính chuỗi trả về: URL chuẩn hoá "/.//evil.com" thành pathname "//evil.com" (protocol-relative).
+        const out = `${url.pathname}${url.search}${url.hash}`;
+        if (!out.startsWith("/") || out.startsWith("//")) return fallback;
+        return out;
     } catch {
         return fallback;
     }
