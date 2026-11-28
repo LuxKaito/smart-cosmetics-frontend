@@ -2,7 +2,7 @@
 
 ## Frontend changes
 
-- Frontend chính của repository nằm trong `frontend_v2/`.
+- Mã nguồn frontend nằm ở thư mục gốc của repository (Next.js App Router, `src/`).
 - Trước khi chỉnh sửa, dùng `docs/frontend-rules/README.md` để chọn đúng tài liệu liên quan. Chỉ đọc tài liệu phù hợp với tác vụ; không bắt buộc mở cả bộ.
 - Dùng `PROJECT_STRUCTURE.md`, `COMPONENT_MAP.md` và `PAGE_MAP.md` để định vị route/component. Khi đã biết file, mở trực tiếp file đó và truy vết các phần cha/con liên quan.
 - Dùng `STYLING_RULES.md` trước khi đổi style và `EDITING_RULES.md` cho quy trình sửa/kiểm tra.

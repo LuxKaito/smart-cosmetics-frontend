@@ -2,15 +2,15 @@
 
 ## Nền tảng
 
-- Frontend riêng ở `frontend_v2/`, dùng Next.js App Router, React 18 và TypeScript strict.
-- Route được tạo từ `frontend_v2/src/app/**/page.tsx`; layout lồng nhau dùng `layout.tsx`; API route hiện có là `src/app/api/address/route.ts`.
+- Frontend riêng ở thư mục gốc của repo, dùng Next.js App Router, React 18 và TypeScript strict.
+- Route được tạo từ `src/app/**/page.tsx`; layout lồng nhau dùng `layout.tsx`; API route hiện có là `src/app/api/address/route.ts`.
 - Tailwind CSS 3 được cấu hình trong `tailwind.config.ts`. Giao diện đồng thời dùng CSS toàn cục và class CSS truyền thống.
 - Các lệnh dự án trong `package.json`: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`. Không có script test khai báo ở đây.
 
 ## Sơ đồ source
 
 ```text
-frontend_v2/
+smart-cosmetics-frontend/
 ├─ public/                  # Tài nguyên phục vụ trực tiếp: banner, brand, category-icons, img, mascots, logo, workbook
 ├─ scripts/                 # Tạo JSON review/blog từ workbook trong public/ (ExcelJS được resolve từ backend/node_modules)
 ├─ src/
@@ -38,7 +38,7 @@ frontend_v2/
 └─ package.json
 ```
 
-`frontend_v2/img/` cũng có ảnh cục bộ; kiểm tra mục đích và nơi được tham chiếu trước khi dùng. Ảnh hiển thị trên website thường được tham chiếu từ `public/`.
+`img/` cũng có ảnh cục bộ; kiểm tra mục đích và nơi được tham chiếu trước khi dùng. Ảnh hiển thị trên website thường được tham chiếu từ `public/`.
 
 ## Luồng dữ liệu và state
 

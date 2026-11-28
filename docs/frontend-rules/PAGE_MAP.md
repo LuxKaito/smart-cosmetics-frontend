@@ -1,6 +1,6 @@
 # Page and route map
 
-Next.js App Router: route tương ứng thư mục dưới `frontend_v2/src/app/`. `[id]` và `[slug]` là dynamic segment. “Inline” nghĩa là UI/logic chính nằm ngay trong `page.tsx`, không phải component độc lập.
+Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` và `[slug]` là dynamic segment. “Inline” nghĩa là UI/logic chính nằm ngay trong `page.tsx`, không phải component độc lập.
 
 ## Storefront và nội dung
 
