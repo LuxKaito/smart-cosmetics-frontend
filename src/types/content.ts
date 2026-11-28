@@ -102,10 +102,11 @@ export type UnmatchedTransferStatus =
     | "IGNORED"
     | "RESOLVED";
 
-// Bộ lọc của GET /admin/payments/unmatched; NEEDS_REVIEW (mặc định) = khoản chưa khớp và khoản đã khớp
-// nhưng chuyển thiếu hoặc thừa.
+// Bộ lọc của GET /admin/payments/unmatched: NEEDS_REVIEW (mặc định) = khoản chưa khớp và khoản thừa tiền chưa
+// hoàn; AWAITING_BALANCE = khoản chuyển thiếu của đơn còn chờ khách chuyển nốt (không phải việc của quản trị viên).
 export type UnmatchedTransferFilter =
     | "NEEDS_REVIEW"
+    | "AWAITING_BALANCE"
     | UnmatchedTransferStatus
     | "ALL";
 
@@ -122,12 +123,21 @@ export interface UnmatchedTransfer {
     referenceCode?: string;
     transactionDate?: string;
     status: string;
-    // Mã lý do (ORDER_NOT_FOUND, UNDERPAID, OVERPAID…) và câu tiếng Việt tương ứng do backend trả.
+    // Mã lý do (ORDER_NOT_FOUND, UNDERPAID, OVERPAID…) và câu tiếng Việt tương ứng do backend trả; khoản thiếu / thừa
+    // có nhãn suy từ trạng thái đơn lúc đọc ("Chờ khách chuyển nốt", "Đã hoàn tiền ở đơn"...).
     issue?: string;
     issueLabel?: string;
     // Phần chuyển thừa cần hoàn tay.
     excessAmount?: number;
+    // Đơn đã gắn (DH…), trạng thái hiện tại và cờ "cần hoàn tiền" của đơn đó.
     orderCode?: string;
+    orderStatus?: string;
+    orderRefundRequired?: boolean;
+    // Backend quyết định thao tác: nút "Xử lý" bật theo `canResolve`, chỉ hiện các thao tác trong `actions`.
+    canResolve: boolean;
+    actions: UnmatchedResolveAction[];
+    // Khoản được hoàn bằng nút "Đã hoàn tiền" ở chi tiết đơn `orderCode`: hiện "Mở đơn" thay cho "Xử lý".
+    refundAtOrder: boolean;
     resolvedBy?: string;
     resolvedNote?: string;
     resolvedAt?: string;

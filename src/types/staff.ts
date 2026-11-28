@@ -35,8 +35,13 @@ export interface StaffOrder {
     orderStatus: string;
     // FAILED kèm PAYMENT_EXPIRED là hết hạn chuyển khoản.
     paymentFailureReason?: string | null;
-    // Đơn đã nhận tiền (đủ hoặc một phần) rồi bị huỷ: cần hoàn tiền tay cho khách.
+    // Cần hoàn tiền tay: đơn đã nhận tiền rồi bị huỷ, hoặc khách chuyển thừa (hoàn phần thừa, đơn vẫn chạy).
     refundRequired?: boolean;
+    // Nhân viên đã bấm "Đã hoàn tiền": giờ, email người ghi nhận, mã tham chiếu lệnh chuyển, ghi chú.
+    refundedAt?: string | null;
+    refundedBy?: string | null;
+    refundReference?: string | null;
+    refundNote?: string | null;
     invoiceUrl?: string | null;
     voucherCode?: string;
     note?: string;
@@ -48,6 +53,39 @@ export interface StaffOrder {
     updatedAt?: string;
     // Chỉ có ở API chi tiết (`GET /staff/orders/:id`); các API thao tác không trả kèm.
     statusHistory?: OrderStatusHistoryEntry[];
+    // Khối thanh toán (chi tiết và kết quả "Đã hoàn tiền"); null khi đơn không có bản ghi thanh toán.
+    payment?: StaffOrderPayment | null;
+}
+
+/** Trạng thái bản ghi thanh toán (bảng payments), khác `paymentStatus` của đơn: hết hạn ở đây là EXPIRED. */
+export type PaymentRecordStatus = "PENDING" | "PAID" | "EXPIRED" | "CANCELLED";
+
+/** Trạng thái một khoản tiền SePay báo về. */
+export type BankTransferStatus = "MATCHED" | "UNMATCHED" | "IGNORED" | "RESOLVED";
+
+/** Một khoản tiền SePay đã ghi vào thanh toán của đơn (màn hình nhân viên). */
+export interface StaffOrderTransfer {
+    // "Mã bên cổng thanh toán": mã giao dịch của SePay.
+    sepayId: string;
+    // Mã tham chiếu của ngân hàng (FT…).
+    referenceCode: string | null;
+    gateway: string | null;
+    amount: number;
+    transactionDate: string | null;
+    status: BankTransferStatus;
+    issue: string | null;
+}
+
+export interface StaffOrderPayment {
+    method: PaymentMethod;
+    status: PaymentRecordStatus;
+    // Mã thanh toán in trên QR (LB…); null với COD.
+    transferContent: string | null;
+    amount: number;
+    paidAmount: number;
+    remaining: number;
+    dueAt: string | null;
+    transfers: StaffOrderTransfer[];
 }
 
 export interface StaffOrderListResult {

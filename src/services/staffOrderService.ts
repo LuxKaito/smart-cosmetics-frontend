@@ -13,6 +13,8 @@ export interface StaffOrderQuery {
     paymentStatus?: string;
     dateFrom?: string;
     dateTo?: string;
+    // true: chỉ đơn "Cần hoàn tiền". Không gửi `false` (backend hiểu là "chỉ đơn không cần hoàn").
+    refundRequired?: true;
 }
 
 export const staffOrderService = {
@@ -63,6 +65,16 @@ export const staffOrderService = {
             url: `/staff/orders/${orderId}/reject`,
             method: "PATCH",
             data: { reason },
+        });
+        return data.order;
+    },
+    // Ghi nhận đã hoàn tiền tay (quyền `payment.reconcile`); chỉ cho đơn đang `refundRequired`.
+    // 409 ORDER_ALREADY_REFUNDED / ORDER_REFUND_NOT_REQUIRED khi đơn đã đổi trạng thái.
+    async markRefunded(orderId: string, payload: { bankReference: string; note?: string }): Promise<StaffOrder> {
+        const data = await apiRequest<{ order: StaffOrder }>({
+            url: `/staff/orders/${encodeURIComponent(orderId)}/mark-refunded`,
+            method: "PATCH",
+            data: cleanStaffQuery(payload),
         });
         return data.order;
     },

@@ -54,6 +54,8 @@ src/app/layout.tsx
 | `src/components/ui/BrandStrip.tsx` | Thương hiệu nổi bật từ banner `BRAND` của API (dùng chung khoá `content-banners`); không có thì ẩn. |
 | `src/components/ui/ComprehensiveCareSection.tsx` | Section “CHĂM SÓC TOÀN DIỆN”; nhóm = danh mục gốc, tab = danh mục con (cây `GET /products/categories`), sản phẩm từ `productService`; linh vật/màu chỉ là trang trí theo tên danh mục. |
 | `src/components/ui/TactileButton.tsx` | Nút có hiệu ứng nhấn, dùng Framer Motion. |
+| `src/components/ui/CopyButton.tsx` | Nút chép một giá trị (số tài khoản, mã thanh toán, mã tham chiếu ngân hàng); `compact` chỉ hiện biểu tượng; báo bằng toast. |
+| `src/components/checkout/CancelPaymentDialog.tsx` | Hộp xác nhận "Huỷ thanh toán" ở trang mã QR (alertdialog, portal, `useModalDialog`). |
 
 ## Nội dung editorial, account, auth và order
 
@@ -88,7 +90,7 @@ src/app/layout.tsx
 | `components/orders/OrderStatusBadge.tsx` | Badge trạng thái đơn dùng chung cho khách, nhân viên, admin (nhận `failureReason` để hiện "Hết hạn thanh toán"). |
 | `components/orders/OrderStatusTimeline.tsx` | Lịch sử trạng thái thật từ `statusHistory` (giờ, người đổi, lý do). |
 | `components/orders/OrderReasonDialog.tsx` | Hộp thoại nhập lý do (role=dialog, Esc, giữ tiêu điểm, khoá cuộn, portal). |
-| `components/orders/OrderCancelNotice.tsx` | Lý do hủy và cảnh báo `refundRequired`. |
+| `components/orders/OrderCancelNotice.tsx` | Lý do hủy, cảnh báo `refundRequired` (đơn huỷ đã nhận tiền / khách chuyển thừa, kèm số cần hoàn), trạng thái đã hoàn tiền (`refundedAt`, người ghi nhận, mã tham chiếu); prop `action` cho nút "Đã hoàn tiền" của nhân viên. |
 | `components/orders/orderStatus.ts` | Nguồn duy nhất: nhãn/màu trạng thái đơn, thanh toán, phương thức; bảng thao tác nhân viên (`getStaffOrderActions`), `canCancelOrder` của khách, `isPaymentExpired`; timeline từ `statusHistory`. Khớp `order-state.util.ts`/`order.enum.ts` của backend. Không phải React component. |
 | `src/app/chatbot/ChatbotWidget.tsx` | Lớp bọc mỏng của `ChatShell` (giữ tên cũ cho root layout và trang `/chatbot`). |
 | `components/chatbot/ChatShell.tsx` | Trợ lý LuxBerry 3 trạng thái (closed/compact/full) dùng một instance `useChatbot` nên phóng to/thu nhỏ không mất lượt đang trả lời; thanh bên (hội thoại, Phân tích da, Đơn hàng, Lịch hẹn, Trợ lý nhớ gì), gửi ảnh tìm sản phẩm; nghe sự kiện `openChat` (`lib/chatEvents.ts`). |
@@ -114,6 +116,9 @@ src/app/layout.tsx
 | `components/staff/StaffLayout.tsx`, `StaffHeader.tsx`, `StaffSidebar.tsx` | Khung nhân viên; route layout xác thực vai trò trước khi render. Menu: Dashboard, đơn hàng, lịch hẹn tư vấn, khách hàng. Admin thấy thêm "Về trang quản trị" và nhãn "Quản trị viên"; `AdminSidebar` có "Đơn hàng" (/staff/orders) và "Khu nhân viên" (/staff). |
 | `components/staff/StaffStatCard.tsx` | Thẻ số liệu của trang tổng quan staff. |
 | `components/staff/StaffOrderStatusBadge.tsx` | Bọc mỏng quanh `OrderStatusBadge`. |
+| `components/staff/StaffOrderPaymentSection.tsx` | Khối thanh toán chuyển khoản ở chi tiết đơn nhân viên: mã thanh toán `LB…`, phải trả / đã nhận / còn thiếu (hoặc chuyển thừa) / hạn, từng khoản tiền (mã tham chiếu ngân hàng, mã bên cổng thanh toán = `sepayId`, ngân hàng, thời gian, trạng thái). |
+| `components/staff/StaffMarkRefundedDialog.tsx` | Hộp "Đã hoàn tiền": mã tham chiếu lệnh chuyển (3–64 ký tự) + ghi chú → `PATCH /staff/orders/:id/mark-refunded`. |
+| `components/admin/payments/reconcile.ts`, `ReconcileTransferList.tsx`, `ResolveTransferDialog.tsx` | Trang Đối soát: tab, nhãn, gợi ý mã DH/LB điền sẵn; bảng (≥ md) / thẻ (mobile) với cột mã tham chiếu có nút chép, "Đơn liên quan" kèm trạng thái; hộp xử lý chỉ hiện `actions[]` backend trả, 409 `INVALID_TRANSFER_ACTION` thì nạp lại. |
 | `components/staff/StaffOrderReasonDialog.tsx` | Từ chối (`/reject`) / hủy (`/cancel`) đơn, bắt buộc lý do. |
 
 ## API, hook, store và dữ liệu liên quan

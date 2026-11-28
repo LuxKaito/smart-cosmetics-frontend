@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Ban, CheckCircle2, PackageCheck, Truck, XCircle } from "lucide-react";
+import { ArrowLeft, Ban, CheckCircle2, HandCoins, PackageCheck, Truck, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import OrderCancelNotice from "../../../../components/orders/OrderCancelNotice";
 import OrderStatusBadge from "../../../../components/orders/OrderStatusBadge";
 import OrderStatusTimeline from "../../../../components/orders/OrderStatusTimeline";
+import StaffMarkRefundedDialog from "../../../../components/staff/StaffMarkRefundedDialog";
+import StaffOrderPaymentSection from "../../../../components/staff/StaffOrderPaymentSection";
 import StaffOrderReasonDialog, { type StaffReasonAction } from "../../../../components/staff/StaffOrderReasonDialog";
 import { staffOrderService } from "../../../../services/staffOrderService";
 import type { StaffOrder } from "../../../../types/staff";
@@ -19,7 +21,11 @@ import {
     staffActionNeedsReason,
     type StaffOrderAction,
 } from "../../../../components/orders/orderStatus";
-import { getErrorMessage } from "../../../../lib/errors";
+import { getApiErrorInfo, getErrorMessage } from "../../../../lib/errors";
+import { useAuthStore } from "../../../../stores/authStore";
+
+// Quyền ghi nhận "Đã hoàn tiền" (mặc định chỉ quản trị viên có).
+const RECONCILE_PERMISSION = "payment.reconcile";
 
 const money = (value?: number) => `${Number(value || 0).toLocaleString("vi-VN")}đ`;
 
@@ -40,6 +46,11 @@ export default function StaffOrderDetailPage() {
     const [error, setError] = useState("");
     const [reasonAction, setReasonAction] = useState<StaffReasonAction | null>(null);
     const [reasonError, setReasonError] = useState("");
+    const [refundOpen, setRefundOpen] = useState(false);
+    const [refundSaving, setRefundSaving] = useState(false);
+    const [refundError, setRefundError] = useState("");
+    const [notice, setNotice] = useState("");
+    const canReconcile = useAuthStore((state) => Boolean(state.user?.permissions?.includes(RECONCILE_PERMISSION)));
 
     const loadOrder = useCallback(async () => {
         try {
@@ -76,10 +87,42 @@ export default function StaffOrderDetailPage() {
         }
     };
 
+    const markRefunded = async (payload: { bankReference: string; note?: string }) => {
+        if (!order) return;
+        try {
+            setRefundSaving(true);
+            setRefundError("");
+            await staffOrderService.markRefunded(order._id, payload);
+            setRefundOpen(false);
+            setNotice("Đã ghi nhận hoàn tiền cho đơn.");
+            await loadOrder();
+        } catch (requestError) {
+            const { code, status } = getApiErrorInfo(requestError);
+            if (code === "ORDER_ALREADY_REFUNDED" || code === "ORDER_REFUND_NOT_REQUIRED") {
+                // Người khác vừa ghi nhận, hoặc đơn không còn cần hoàn: đóng hộp và nạp lại để thấy trạng thái mới.
+                setRefundOpen(false);
+                setError(
+                    code === "ORDER_ALREADY_REFUNDED"
+                        ? "Đơn này đã được ghi nhận hoàn tiền trước đó."
+                        : "Đơn này không còn cần hoàn tiền.",
+                );
+                await loadOrder();
+            } else if (status === 403) {
+                setRefundError("Tài khoản của bạn không có quyền đối soát thanh toán.");
+            } else {
+                setRefundError(getErrorMessage(requestError, "Không ghi nhận được hoàn tiền."));
+            }
+        } finally {
+            setRefundSaving(false);
+        }
+    };
+
     if (loading) return <p className="text-sm text-[#7A6A70]">Đang tải chi tiết đơn hàng...</p>;
     if (!order) return <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error || "Không tìm thấy đơn hàng."}</p>;
 
     const actions = getStaffOrderActions(order.orderStatus);
+    const paidAmount = Number(order.payment?.paidAmount || 0);
+    const refundAmount = order.orderStatus === "CANCELLED" ? paidAmount : paidAmount - order.totalAmount;
 
     return (
         <div className="space-y-6">
@@ -100,7 +143,29 @@ export default function StaffOrderDetailPage() {
                 </div>
             </div>
             {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
-            <OrderCancelNotice order={order} viewer="staff" />
+            {notice ? (
+                <p role="status" className="rounded-2xl border border-[#BBF7D0] bg-white p-4 text-sm text-[#168A42]">
+                    {notice}
+                </p>
+            ) : null}
+            <OrderCancelNotice
+                order={order}
+                viewer="staff"
+                action={
+                    order.refundRequired && canReconcile ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setRefundError("");
+                                setNotice("");
+                                setRefundOpen(true);
+                            }}
+                            className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#168A42] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#127436]">
+                            <HandCoins size={17} aria-hidden="true" /> Đã hoàn tiền
+                        </button>
+                    ) : null
+                }
+            />
             {actions.length ? (
                 <section className="flex flex-wrap gap-3 rounded-[20px] border border-[#FFE3EC] bg-white p-4">
                     {actions.map((action) => {
@@ -146,6 +211,7 @@ export default function StaffOrderDetailPage() {
                             ))}
                         </div>
                     </section>
+                    {order.payment ? <StaffOrderPaymentSection payment={order.payment} /> : null}
                     <section className="rounded-[20px] border border-[#FFE3EC] bg-white p-5">
                         <OrderStatusTimeline order={order} viewer="staff" title="Lịch sử trạng thái" />
                     </section>
@@ -180,6 +246,15 @@ export default function StaffOrderDetailPage() {
                     </div>
                 </section>
             </div>
+            <StaffMarkRefundedDialog
+                open={refundOpen}
+                orderCode={order.orderCode || order._id}
+                refundAmountText={refundAmount > 0 ? money(refundAmount) : undefined}
+                submitting={refundSaving}
+                error={refundError}
+                onClose={() => setRefundOpen(false)}
+                onSubmit={(payload) => void markRefunded(payload)}
+            />
             <StaffOrderReasonDialog
                 action={reasonAction}
                 orderCode={order.orderCode || order._id}

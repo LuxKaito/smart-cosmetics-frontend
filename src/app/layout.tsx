@@ -12,22 +12,28 @@ import AppProviders from "../providers/AppProviders";
 import SiteMotion from "../components/layout/SiteMotion";
 import ChatbotWidget from "../app/chatbot/ChatbotWidget";
 
+// Chỉ tải sẵn (preload) font của chữ nội dung — chữ màn hình đầu. `subsets` của next/font chỉ quyết định file nào
+// được preload (CSS vẫn khai báo mọi bảng chữ); tiếng Việt cần cả "latin" (a–z) lẫn "vietnamese" (dấu).
 const siteFont = Nunito({
     subsets: ["latin", "vietnamese"],
     display: "swap",
     variable: "--font-site",
 });
 
+// Font tiêu đề (h1, h2) và font chiến dịch: không preload để nhường băng thông cho ảnh LCP; trình duyệt tải khi cần,
+// trong lúc chờ hiện font dự phòng (display: swap).
 const headingFont = Vollkorn({
-    subsets: ["latin", "vietnamese"],
+    subsets: ["vietnamese"],
     display: "swap",
+    preload: false,
     variable: "--font-editorial",
 });
 
 const displayFont = Barlow_Condensed({
-    subsets: ["latin", "vietnamese"],
+    subsets: ["vietnamese"],
     weight: ["400", "600", "700"],
     display: "swap",
+    preload: false,
     variable: "--font-display",
 });
 

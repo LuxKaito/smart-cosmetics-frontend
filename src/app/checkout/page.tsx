@@ -24,7 +24,23 @@ import {
 } from "../../services/orderService";
 import { getCurrentUser } from "../../utils/user";
 import { useAuthStore } from "../../stores/authStore";
-import { getErrorMessage } from "../../lib/errors";
+import { getApiErrorInfo, getErrorMessage } from "../../lib/errors";
+import { useShopInfo } from "../../hooks/useShopInfo";
+
+const CHECKOUT_METHODS: CheckoutPaymentMethod[] = ["COD", "SEPAY"];
+
+const PAYMENT_METHOD_OPTIONS: Record<CheckoutPaymentMethod, { title: string; description: string }> = {
+    COD: { title: "COD - Thanh toán khi nhận hàng", description: "Trả tiền mặt khi nhận hàng." },
+    SEPAY: {
+        title: "Chuyển khoản ngân hàng (quét mã QR)",
+        description: "Quét mã QR bằng ứng dụng ngân hàng, đơn được xác nhận tự động khi tiền về.",
+    },
+};
+
+const toCheckoutMethods = (raw: unknown): CheckoutPaymentMethod[] | null =>
+    Array.isArray(raw)
+        ? CHECKOUT_METHODS.filter((method) => raw.includes(method))
+        : null;
 
 type CheckoutForm = {
     fullName: string;
@@ -155,6 +171,24 @@ export default function CheckoutPage() {
     const [isApplyingVoucher, setIsApplyingVoucher] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [bootstrapped, setBootstrapped] = useState(false);
+    const { data: shopInfo } = useShopInfo();
+
+    // Chỉ hiện phương thức đang bật: ưu tiên `availablePaymentMethods` của /checkout/summary (backend đã lọc theo
+    // Cài đặt), thiếu thì theo `payment.methods` của GET /shop; cả hai chưa có thì giữ hai phương thức như trước.
+    const availableMethods = useMemo<CheckoutPaymentMethod[]>(() => {
+        const fromSummary = toCheckoutMethods(summary?.availablePaymentMethods);
+        if (fromSummary) return fromSummary;
+        const fromShop = shopInfo?.payment?.methods;
+        if (fromShop) return CHECKOUT_METHODS.filter((method) => (method === "COD" ? fromShop.cod : fromShop.sepay));
+        return CHECKOUT_METHODS;
+    }, [summary?.availablePaymentMethods, shopInfo?.payment?.methods]);
+
+    // Phương thức đang chọn vừa bị tắt (tóm tắt đơn tải lại, hoặc đặt hàng báo PAYMENT_METHOD_DISABLED): chọn cái còn bật.
+    useEffect(() => {
+        if (availableMethods.length && !availableMethods.includes(paymentMethod)) {
+            setPaymentMethod(availableMethods[0]);
+        }
+    }, [availableMethods, paymentMethod]);
 
     const [streetQuery, setStreetQuery] = useState("");
     const [streetSuggestions, setStreetSuggestions] = useState<AddressSuggestion[]>(
@@ -567,8 +601,25 @@ export default function CheckoutPage() {
 
             router.push("/checkout/success");
         } catch (error) {
-            const message = getErrorMessage(error, "Đặt hàng thất bại.");
-            setStatus({ type: "error", message });
+            const { code, details } = getApiErrorInfo(error);
+            if (code === "PAYMENT_METHOD_DISABLED") {
+                // Cửa hàng vừa tắt phương thức này: cập nhật danh sách theo backend để ô chọn tự đổi sang cái còn bật.
+                const remaining = toCheckoutMethods(details.availablePaymentMethods);
+                if (remaining) {
+                    setSummary((prev) => (prev ? { ...prev, availablePaymentMethods: remaining } : prev));
+                }
+                const label = paymentMethod === "SEPAY" ? "chuyển khoản (quét mã QR)" : "thanh toán khi nhận hàng (COD)";
+                setStatus({
+                    type: "error",
+                    message:
+                        remaining && remaining.length === 0
+                            ? "Cửa hàng đang tạm ngừng nhận thanh toán trực tuyến. Bạn vui lòng thử lại sau."
+                            : `Cửa hàng vừa tạm ngừng nhận ${label}. Bạn hãy kiểm tra phương thức thanh toán rồi bấm đặt hàng lại.`,
+                });
+            } else {
+                const message = getErrorMessage(error, "Đặt hàng thất bại.");
+                setStatus({ type: "error", message });
+            }
         } finally {
             setIsSubmitting(false);
         }
@@ -816,39 +867,37 @@ export default function CheckoutPage() {
                             </Field>
 
                             <h2 className="mt-6 text-xl font-bold">Phương thức thanh toán</h2>
-                            <div className="mt-4 space-y-3">
-                                <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#FFD4E1] p-4">
-                                    <input
-                                        type="radio"
-                                        checked={paymentMethod === "COD"}
-                                        onChange={() => setPaymentMethod("COD")}
-                                    />
-                                    <div>
-                                        <p className="font-semibold">
-                                            COD - Thanh toán khi nhận hàng
-                                        </p>
-                                        <p className="text-sm text-[#7A6A70]">
-                                            Trả tiền mặt khi nhận hàng.
-                                        </p>
-                                    </div>
-                                </label>
-                                <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#FFD4E1] p-4">
-                                    <input
-                                        type="radio"
-                                        checked={paymentMethod === "SEPAY"}
-                                        onChange={() => setPaymentMethod("SEPAY")}
-                                    />
-                                    <div>
-                                        <p className="font-semibold">
-                                            Chuyển khoản ngân hàng (quét mã QR)
-                                        </p>
-                                        <p className="text-sm text-[#7A6A70]">
-                                            Quét mã QR bằng ứng dụng ngân hàng, đơn
-                                            được xác nhận tự động khi tiền về.
-                                        </p>
-                                    </div>
-                                </label>
-                            </div>
+                            {availableMethods.length ? (
+                                <div className="mt-4 space-y-3" role="radiogroup" aria-label="Phương thức thanh toán">
+                                    {availableMethods.map((method) => (
+                                        <label
+                                            key={method}
+                                            className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition-colors ${
+                                                paymentMethod === method
+                                                    ? "border-[#F999B7] bg-[#FFF7FA]"
+                                                    : "border-[#FFD4E1]"
+                                            }`}>
+                                            <input
+                                                type="radio"
+                                                name="payment-method"
+                                                className="accent-[#D84478]"
+                                                checked={paymentMethod === method}
+                                                onChange={() => setPaymentMethod(method)}
+                                            />
+                                            <div>
+                                                <p className="font-semibold">{PAYMENT_METHOD_OPTIONS[method].title}</p>
+                                                <p className="text-sm text-[#7A6A70]">
+                                                    {PAYMENT_METHOD_OPTIONS[method].description}
+                                                </p>
+                                            </div>
+                                        </label>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="mt-4 rounded-2xl border border-[#f0a3b6] bg-[#fff3f7] px-4 py-3 text-sm text-[#b14063]">
+                                    Cửa hàng đang tạm ngừng nhận thanh toán. Bạn vui lòng quay lại sau hoặc liên hệ cửa hàng.
+                                </p>
+                            )}
                         </article>
                     </section>
 
@@ -1012,7 +1061,7 @@ export default function CheckoutPage() {
 
                         <TactileButton
                             type="submit"
-                            disabled={!summary || isSubmitting}
+                            disabled={!summary || isSubmitting || !availableMethods.length}
                             fullWidth
                             wrapperClassName="mt-5"
                             className="h-12">

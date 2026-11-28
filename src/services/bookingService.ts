@@ -1,5 +1,5 @@
 import { apiRequest } from "../lib/apiClient";
-import { ApiError } from "../lib/errors";
+import { ApiError, getApiErrorInfo } from "../lib/errors";
 import {
     APPOINTMENT_STATUSES,
     type Appointment,
@@ -150,15 +150,8 @@ export const staffBookingService = {
 
 /** Mã lỗi nghiệp vụ và lý do cụ thể: thân lỗi BFF `{ success: false, data: { code, details: { reason } } }`. */
 export function bookingErrorOf(error: unknown): { code: string; reason: string; status?: number } {
-    if (!(error instanceof ApiError)) return { code: "", reason: "" };
-    const body = isRecord(error.data) ? error.data : {};
-    const data = isRecord(body.data) ? body.data : {};
-    const details = isRecord(data.details) ? data.details : {};
-    return {
-        code: text(data.code) || text(body.code),
-        reason: text(details.reason),
-        status: error.status,
-    };
+    const { code, details, status } = getApiErrorInfo(error);
+    return { code, reason: text(details.reason), status };
 }
 
 const SLOT_REASON_MESSAGE: Record<string, string> = {

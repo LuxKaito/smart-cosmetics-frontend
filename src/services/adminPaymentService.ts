@@ -1,5 +1,6 @@
 import { apiRequest } from "../lib/apiClient";
 import type {
+    UnmatchedResolveAction,
     UnmatchedResolvePayload,
     UnmatchedTransfer,
     UnmatchedTransferListResult,
@@ -27,6 +28,16 @@ const text = (...values: unknown[]): string => {
     return "";
 };
 
+const RESOLVE_ACTIONS: readonly UnmatchedResolveAction[] = ["MATCH", "IGNORE", "REFUNDED"];
+
+// Chỉ nhận thao tác backend đã biết; BFF cũ không có `actions` thì danh sách rỗng (không tự suy từ status/issue).
+const normalizeActions = (raw: unknown): UnmatchedResolveAction[] =>
+    Array.isArray(raw)
+        ? raw.filter((value): value is UnmatchedResolveAction =>
+              RESOLVE_ACTIONS.includes(value as UnmatchedResolveAction),
+          )
+        : [];
+
 // Một khoản tiền SePay báo về (BankTransferResponseDto của BFF, tên trường camelCase).
 const normalizeTransfer = (raw: unknown): UnmatchedTransfer | null => {
     if (!isRecord(raw)) return null;
@@ -47,6 +58,11 @@ const normalizeTransfer = (raw: unknown): UnmatchedTransfer | null => {
         issueLabel: text(raw.issueLabel) || undefined,
         excessAmount: Number(raw.excessAmount ?? 0) || 0,
         orderCode: text(raw.orderCode) || undefined,
+        orderStatus: text(raw.orderStatus) || undefined,
+        orderRefundRequired: raw.orderRefundRequired === true,
+        canResolve: raw.canResolve === true,
+        actions: raw.canResolve === true ? normalizeActions(raw.actions) : [],
+        refundAtOrder: raw.refundAtOrder === true,
         resolvedBy: text(raw.resolvedBy) || undefined,
         resolvedNote: text(raw.resolvedNote) || undefined,
         resolvedAt: text(raw.resolvedAt) || undefined,

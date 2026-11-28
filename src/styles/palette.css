@@ -2271,13 +2271,14 @@ main,
     pointer-events: none;
 }
 
-.product-card--catalog:not(.empty):hover .product-image-primary,
-.product-card--catalog:not(.empty):focus-within .product-image-primary {
+/* Ảnh thứ hai chỉ được tải khi rê chuột (ProductCard): chỉ đổi ảnh khi ảnh đó đã tải xong, tránh khung trống. */
+.product-card--catalog.has-alternate-image:not(.empty):hover .product-image-primary,
+.product-card--catalog.has-alternate-image:not(.empty):focus-within .product-image-primary {
     opacity: 0;
 }
 
-.product-card--catalog:not(.empty):hover .product-image-alternate,
-.product-card--catalog:not(.empty):focus-within .product-image-alternate {
+.product-card--catalog.has-alternate-image:not(.empty):hover .product-image-alternate,
+.product-card--catalog.has-alternate-image:not(.empty):focus-within .product-image-alternate {
     opacity: 1;
 }
 
@@ -3347,25 +3348,35 @@ main,
     }
 }
 
-/* Nút "Đặt lịch tư vấn" trên thanh điều hướng của Header: viên thuốc viền trắng, cùng cỡ chữ các link khác. */
+/* Nút "Đặt lịch tư vấn" trên thanh điều hướng hồng của Header: viên thuốc nền trắng chữ hồng đậm để nổi bật
+   (#B14063 trên trắng ≈ 5,5:1, đạt WCAG AA); rê chuột thì đảo màu (chữ trắng trên #B14063 cũng ≈ 5,5:1). */
 .header-nav > a.header-booking-link {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
     padding: 6px 14px;
-    border: 1.5px solid rgba(255, 255, 255, 0.85);
+    border: 1.5px solid #FFFFFF;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.16);
+    background: #FFFFFF;
+    color: #B14063;
+    box-shadow: 0 2px 8px rgba(168, 45, 95, 0.18);
     white-space: nowrap;
     text-shadow: none;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
 .header-nav > a.header-booking-link:hover,
 .header-nav > a.header-booking-link:focus-visible {
-    background: #FFFFFF;
-    color: #D84478;
+    border-color: #B14063;
+    background: #B14063;
+    color: #FFFFFF;
     text-shadow: none;
+}
+
+.header-nav > a.header-booking-link:focus-visible {
+    outline: 2px solid #FFFFFF;
+    outline-offset: 2px;
 }
 
 /* Khối "Đặt lịch tư vấn" trên trang chủ (dưới hàng voucher). */

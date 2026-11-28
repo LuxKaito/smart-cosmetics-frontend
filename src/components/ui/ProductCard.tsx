@@ -94,6 +94,9 @@ export default function ProductCard({
     const addCartItem = useCartStore((state) => state.addItem);
     const [isUpdatingFavorite, setIsUpdatingFavorite] = useState(false);
     const [isAddingToCart, setIsAddingToCart] = useState(false);
+    // Ảnh thứ hai (hiện khi rê chuột) chỉ tải khi có chuột rê vào thẻ: điện thoại / máy cảm ứng không tải thêm ảnh.
+    const [wantsAlternate, setWantsAlternate] = useState(false);
+    const [alternateReady, setAlternateReady] = useState(false);
     const isFavorite = Boolean(
         productId && user?.savedProductIds?.includes(productId),
     );
@@ -191,7 +194,22 @@ export default function ProductCard({
 
     return (
         <article
-            className={`product-card product-card--catalog${realDataOnly ? " product-card--real-data" : ""}${isSoldOut ? " product-card--sold-out" : ""}`}>
+            className={`product-card product-card--catalog${realDataOnly ? " product-card--real-data" : ""}${isSoldOut ? " product-card--sold-out" : ""}${alternateReady ? " has-alternate-image" : ""}`}
+            onPointerEnter={
+                alternateImageUrl && !wantsAlternate
+                    ? (event) => {
+                          if (event.pointerType === "mouse") setWantsAlternate(true);
+                      }
+                    : undefined
+            }
+            onFocus={
+                alternateImageUrl && !wantsAlternate
+                    ? () => {
+                          // Tab bằng bàn phím trên máy có chuột; chạm trên điện thoại không tính.
+                          if (window.matchMedia("(hover: hover)").matches) setWantsAlternate(true);
+                      }
+                    : undefined
+            }>
             <div className="product-top-row">
                 {!realDataOnly || showOfficialBadge ? (
                     <div className="official-badge">
@@ -238,17 +256,20 @@ export default function ProductCard({
                                 fill
                                 sizes={sizes}
                                 priority={priority}
+                                fetchPriority={priority ? "high" : undefined}
                                 className="hot-product-image product-image-primary"
                                 unoptimized={!canOptimizeImage(imageUrl)}
                             />
                         ) : null}
-                        {alternateImageUrl ? (
+                        {alternateImageUrl && wantsAlternate ? (
                             <Image
                                 src={alternateImageUrl}
                                 alt=""
                                 aria-hidden="true"
                                 fill
                                 sizes={sizes}
+                                loading="eager"
+                                onLoad={() => setAlternateReady(true)}
                                 className="hot-product-image product-image-alternate"
                                 unoptimized={!canOptimizeImage(alternateImageUrl)}
                             />

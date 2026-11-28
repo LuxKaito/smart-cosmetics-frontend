@@ -21,7 +21,7 @@ export default function Header() {
     const refreshCart = useCartStore((state) => state.refresh);
     const [searchText, setSearchText] = useState("");
     // Hotline, dòng chữ chạy (kèm ngưỡng miễn phí giao thật) lấy từ GET /shop; API lỗi hoặc chưa có câu nào thì ẩn.
-    const { data: shopInfo } = useShopInfo();
+    const { data: shopInfo, isPending: shopPending } = useShopInfo();
     const hotline = shopInfo?.shop.hotline;
     const announcements = useMemo(
         () =>
@@ -87,6 +87,8 @@ export default function Header() {
 
     return (
         <header className="site-header">
+            {/* Đang tải GET /shop: giữ chỗ thanh thông báo và ô hotline để trang không bị đẩy xuống khi dữ liệu về (CLS). */}
+            {shopPending ? <div className="sale-topbar" aria-hidden="true" /> : null}
             {announcements.length > 0 ? (
                 <div className="sale-topbar">
                     <div className="sale-marquee" aria-label="Thông báo của cửa hàng">
@@ -133,6 +135,15 @@ export default function Header() {
                 </form>
 
                 <div className="header-meta">
+                    {shopPending ? (
+                        <div className="meta-item invisible" aria-hidden="true">
+                            <span className="meta-icon">☎</span>
+                            <div className="meta-box">
+                                <strong>Hỗ trợ khách hàng</strong>
+                                <span className="meta-phone">0000000000</span>
+                            </div>
+                        </div>
+                    ) : null}
                     {hotline ? (
                         <div className="meta-item">
                             <span className="meta-icon" aria-hidden="true">

@@ -77,6 +77,8 @@ export default function StaffOrdersPage() {
             search: searchText.trim() || undefined,
             paymentMethod: paymentMethod ? (paymentMethod as PaymentMethod) : undefined,
             orderStatus: status || undefined,
+            // Chọn một trạng thái cụ thể thì thôi lọc "Cần hoàn tiền" (hai bộ lọc dùng chung thanh tab).
+            refundRequired: status ? undefined : prev.refundRequired,
         }));
     };
 
@@ -188,14 +190,26 @@ export default function StaffOrdersPage() {
                             type="button"
                             onClick={() => {
                                 setStatus(tab.value);
-                                setQuery((prev) => ({ ...prev, page: 1, orderStatus: tab.value || undefined }));
+                                setQuery((prev) => ({ ...prev, page: 1, orderStatus: tab.value || undefined, refundRequired: undefined }));
                             }}
                             className={`whitespace-nowrap py-4 ${
-                                (query.orderStatus || "") === tab.value ? "border-b-2 border-[#F999B7] text-[#F999B7]" : "text-[#2B1B24]"
+                                !query.refundRequired && (query.orderStatus || "") === tab.value ? "border-b-2 border-[#F999B7] text-[#F999B7]" : "text-[#2B1B24]"
                             }`}>
                             {tab.label}
                         </button>
                     ))}
+                    {/* Đơn đang cần hoàn tiền tay (đơn huỷ đã nhận tiền, hoặc khách chuyển thừa), mọi trạng thái. */}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setStatus("");
+                            setQuery((prev) => ({ ...prev, page: 1, orderStatus: undefined, refundRequired: true }));
+                        }}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap py-4 ${
+                            query.refundRequired ? "border-b-2 border-amber-500 text-amber-700" : "text-amber-700"
+                        }`}>
+                        <AlertTriangle size={14} aria-hidden="true" /> Cần hoàn tiền
+                    </button>
                 </div>
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[1160px] table-fixed text-left text-sm">
@@ -239,7 +253,7 @@ export default function StaffOrdersPage() {
                                             <OrderStatusSelect status={order.orderStatus} disabled={saving} onAction={(action) => void handleAction(order, action)} />
                                             {order.refundRequired ? (
                                                 <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
-                                                    <AlertTriangle size={12} aria-hidden="true" /> Cần hoàn tiền tay
+                                                    <AlertTriangle size={12} aria-hidden="true" /> Cần hoàn tiền
                                                 </p>
                                             ) : null}
                                         </td>

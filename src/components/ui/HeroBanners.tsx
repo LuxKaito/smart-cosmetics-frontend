@@ -77,6 +77,7 @@ export default function HeroBanners() {
                                     alt={banner.label}
                                     fill
                                     priority={index === 0}
+                                    fetchPriority={index === 0 ? "high" : undefined}
                                     unoptimized={isRemoteImage(banner.image)}
                                     sizes="(max-width: 960px) 100vw, 76vw"
                                 />

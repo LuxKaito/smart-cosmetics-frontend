@@ -106,8 +106,11 @@ export interface OrderItem {
     voucherCode?: string;
     // FAILED kèm PAYMENT_EXPIRED là hết hạn chuyển khoản.
     paymentFailureReason?: string | null;
-    // Đơn đã nhận tiền (đủ hoặc một phần) rồi bị huỷ: cửa hàng phải hoàn tiền tay.
+    // Cửa hàng phải hoàn tiền tay: đơn đã nhận tiền rồi bị huỷ, hoặc khách chuyển thừa (hoàn phần thừa).
     refundRequired?: boolean;
+    // Cửa hàng đã hoàn tiền: giờ ghi nhận và mã tham chiếu lệnh chuyển.
+    refundedAt?: string | null;
+    refundReference?: string | null;
     // Hoá đơn PDF, có sau khi nhân viên xác nhận đơn.
     invoiceUrl?: string | null;
     paidAt?: string | null;
@@ -117,6 +120,24 @@ export interface OrderItem {
     updatedAt?: string;
     // Chỉ có ở API chi tiết.
     statusHistory?: OrderStatusHistoryEntry[];
+    // Khối thanh toán ở API chi tiết (`GET /orders/:id`); null khi đơn không có bản ghi thanh toán.
+    payment?: OrderPaymentSummary | null;
+}
+
+/** Một khoản tiền đã ghi vào đơn, phần khách được xem. */
+export interface OrderTransfer {
+    // Mã tham chiếu của ngân hàng (FT…): khách dùng khi cần đối chiếu với cửa hàng.
+    referenceCode: string | null;
+    amount: number;
+    transactionDate: string | null;
+}
+
+export interface OrderPaymentSummary {
+    // Mã thanh toán in trên QR (LB…); null với COD.
+    transferContent: string | null;
+    paidAmount: number;
+    remaining: number;
+    transfers: OrderTransfer[];
 }
 
 export interface OrderLineItem {
@@ -206,6 +227,19 @@ export async function fetchOrderPayment(
 ): Promise<OrderPaymentInfo> {
     return apiRequest<OrderPaymentInfo>({
         url: `/payments/orders/${encodeURIComponent(orderCode)}`,
+    });
+}
+
+/**
+ * "Huỷ thanh toán" ở trang mã QR: huỷ đơn chuyển khoản khi cửa hàng chưa nhận đồng nào (qua saga huỷ có sẵn).
+ * 409 PAYMENT_CANNOT_BE_CANCELLED khi đã nhận tiền; 404 khi không phải đơn của khách.
+ */
+export async function cancelOrderPayment(
+    orderCode: string,
+): Promise<OrderPaymentInfo> {
+    return apiRequest<OrderPaymentInfo>({
+        url: `/payments/orders/${encodeURIComponent(orderCode)}/cancel`,
+        method: "POST",
     });
 }
 

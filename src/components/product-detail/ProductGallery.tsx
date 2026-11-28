@@ -104,6 +104,7 @@ export default function ProductGallery({
                                     fill
                                     sizes={MAIN_SIZES}
                                     priority={index === 0}
+                                    fetchPriority={index === 0 ? "high" : undefined}
                                     loading={index === 0 ? undefined : "lazy"}
                                     unoptimized={!canOptimizeImage(src)}
                                     className="object-contain p-2"

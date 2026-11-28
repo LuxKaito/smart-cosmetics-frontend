@@ -3,6 +3,7 @@ import type { OrderItem } from "../../services/orderService";
 import OrderCancelNotice from "./OrderCancelNotice";
 import OrderStatusBadge from "./OrderStatusBadge";
 import OrderStatusTimeline from "./OrderStatusTimeline";
+import CopyButton from "../ui/CopyButton";
 import {
     canCancelOrder,
     canPayOrder,
@@ -182,6 +183,12 @@ export default function OrderDetail({
                                 </dd>
                             </div>
                         </dl>
+                        {order.payment?.transferContent ? (
+                            <OrderTransferSummary
+                                payment={order.payment}
+                                cancelled={order.orderStatus === "CANCELLED"}
+                            />
+                        ) : null}
                         {canPayOrder(order) ? (
                             <Link
                                 href={getPaymentPagePath(
@@ -203,6 +210,81 @@ export default function OrderDetail({
                     </section>
                 </div>
             </section>
+        </div>
+    );
+}
+
+/**
+ * Phần chuyển khoản ở chi tiết đơn của khách: mã thanh toán (nội dung chuyển khoản in trên QR), đã nhận / còn thiếu và
+ * mã tham chiếu ngân hàng của từng khoản (khách dùng khi cần đối chiếu với cửa hàng).
+ */
+function OrderTransferSummary({
+    payment,
+    cancelled,
+}: {
+    payment: NonNullable<OrderItem["payment"]>;
+    // Đơn đã huỷ: không còn "còn thiếu" (khách không phải chuyển thêm), chỉ hiện số đã nhận.
+    cancelled: boolean;
+}) {
+    return (
+        <div className="mt-4 space-y-3 border-t border-[#FFE5ED] pt-4 text-sm">
+            <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                    <p className="text-[#7A6A70]">Mã thanh toán</p>
+                    <p className="font-mono text-base font-bold tracking-wide text-[#B14063]">
+                        {payment.transferContent}
+                    </p>
+                </div>
+                <CopyButton value={payment.transferContent || ""} label="mã thanh toán" compact />
+            </div>
+            <dl className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-[#F3FBF6] px-3 py-2">
+                    <dt className="text-xs text-[#5F5056]">Đã nhận</dt>
+                    <dd className="font-semibold text-emerald-700">{formatCurrency(payment.paidAmount)}</dd>
+                </div>
+                {cancelled ? null : (
+                    <div className="rounded-xl bg-[#FFF7FA] px-3 py-2">
+                        <dt className="text-xs text-[#5F5056]">Còn thiếu</dt>
+                        <dd className={`font-semibold ${payment.remaining > 0 ? "text-[#B14063]" : ""}`}>
+                            {formatCurrency(payment.remaining)}
+                        </dd>
+                    </div>
+                )}
+            </dl>
+            {payment.transfers.length ? (
+                <div>
+                    <p className="text-[#7A6A70]">Khoản đã chuyển</p>
+                    <ul className="mt-2 space-y-2">
+                        {payment.transfers.map((transfer, index) => (
+                            <li
+                                key={`${transfer.referenceCode || "transfer"}-${index}`}
+                                className="rounded-xl border border-[#FFE5ED] px-3 py-2">
+                                <div className="flex items-baseline justify-between gap-2">
+                                    <strong>{formatCurrency(transfer.amount)}</strong>
+                                    <span className="text-xs text-[#7A6A70]">
+                                        {formatDate(transfer.transactionDate || undefined)}
+                                    </span>
+                                </div>
+                                {transfer.referenceCode ? (
+                                    <p className="mt-1 flex items-center justify-between gap-2 text-xs text-[#5F5056]">
+                                        <span className="min-w-0">
+                                            <span className="block">Mã tham chiếu ngân hàng</span>
+                                            <span className="block break-all font-mono text-[#2B1B24]">
+                                                {transfer.referenceCode}
+                                            </span>
+                                        </span>
+                                        <CopyButton
+                                            value={transfer.referenceCode}
+                                            label="mã tham chiếu ngân hàng"
+                                            compact
+                                        />
+                                    </p>
+                                ) : null}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            ) : null}
         </div>
     );
 }
