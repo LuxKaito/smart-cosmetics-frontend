@@ -1,138 +1,97 @@
 "use client";
 
+import { useMemo } from "react";
+import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
-import Image from "next/image";
-import { useHomeData } from "../../hooks/useHomeData";
-import { fetchHomeProducts, fetchProducts } from "../../services/productService";
+import { fetchBanners } from "../../services/contentService";
+import { fetchProductCategories } from "../../services/productService";
 import { fetchPublicVouchers } from "../../services/voucherService";
-import type { Product } from "../../types/product";
 import Header from "./Header";
 import Footer from "./Footer";
 import HeroBanners from "../ui/HeroBanners";
 import CategoryIcons from "../ui/CategoryIcons";
 import CouponRow from "../ui/CouponRow";
-import FlashDeals from "../ui/FlashDeals";
-import HotProductsSection from "../ui/HotProductsSection";
-import BestSellerSection from "../ui/BestSellerSection";
-import BrandStrip from "../ui/BrandStrip";
-import ComprehensiveCareSection from "../ui/ComprehensiveCareSection";
-import EditorialSection from "../editorial/EditorialSection";
-import { fetchPostArticles } from "../../services/contentService";
+import LazySection from "../home/LazySection";
+import {
+    fetchHomeBestSellers,
+    HOME_STALE_TIME_MS,
+    homeQueryKeys,
+    productsHref,
+    rankSubcategories,
+} from "../home/homeQueries";
 
-const serviceItems: Array<{ title: string; text: string }> = [];
+// Khu dưới màn hình đầu: tách mã bằng dynamic() và chỉ dựng khi sắp cuộn tới (LazySection).
+const HomeHotDeals = dynamic(() => import("../home/HomeSections").then((module) => module.HomeHotDeals));
+const HomeNewArrivals = dynamic(() => import("../home/HomeSections").then((module) => module.HomeNewArrivals));
+const HomeEditorial = dynamic(() => import("../home/HomeSections").then((module) => module.HomeEditorial));
+const HotProductsSection = dynamic(() => import("../ui/HotProductsSection"));
+const BestSellerSection = dynamic(() => import("../ui/BestSellerSection"));
+const BrandStrip = dynamic(() => import("../ui/BrandStrip"));
+const ComprehensiveCareSection = dynamic(() => import("../ui/ComprehensiveCareSection"));
 
-function productsHref(filters: {
-    category?: string;
-    subcategory?: string;
-    search?: string;
-}) {
-    const params = new URLSearchParams({ page: "1" });
-    Object.entries(filters).forEach(([key, value]) => {
-        if (value) params.set(key, value);
-    });
-    return `/products?${params.toString()}`;
-}
+/** Số ô "Danh mục nổi bật". */
+const FEATURED_CATEGORY_COUNT = 8;
 
-function isAvailableProduct(product: Product) {
-    if (product.stock === undefined || product.stock === null) return true;
-    const stock = Number(product.stock);
-    return !Number.isFinite(stock) || stock > 0;
-}
-
-const cleanFeatureIcons = [
-    {
-        label: "Chăm sóc da",
-        image: "/category-icons/Ch%C4%83m%20s%C3%B3c%20da.png",
-        href: productsHref({ category: "Chăm Sóc Da Mặt" }),
-    },
-    {
-        label: "Trang điểm",
-        image: "/category-icons/Trang%20%C4%91i%E1%BB%83m.png",
-        href: productsHref({ category: "Trang Điểm" }),
-    },
-    {
-        label: "Dưỡng trắng",
-        image: "/category-icons/D%C6%B0%E1%BB%A1ng%20tr%E1%BA%AFng.png",
-        href: productsHref({
-            category: "Chăm Sóc Da Mặt",
-            search: "Dưỡng trắng",
-        }),
-    },
-    {
-        label: "Dưỡng ẩm",
-        image: "/category-icons/D%C6%B0%E1%BB%A1ng%20%E1%BA%A9m.png",
-        href: productsHref({
-            category: "Chăm Sóc Da Mặt",
-            search: "Dưỡng ẩm",
-        }),
-    },
-    {
-        label: "Son môi",
-        image: "/category-icons/Son%20m%C3%B4i.png",
-        href: productsHref({ category: "Trang Điểm", search: "Son" }),
-    },
-    {
-        label: "Chăm sóc tóc",
-        image: "/category-icons/Ch%C4%83m%20s%C3%B3c%20t%C3%B3c.png",
-        href: productsHref({ category: "Chăm Sóc Tóc Và Da Đầu" }),
-    },
-    {
-        label: "Bộ làm đẹp",
-        image: "/category-icons/B%E1%BB%99%20l%C3%A0m%20%C4%91%E1%BA%B9p.png",
-        highlight: true,
-        href: productsHref({ category: "Trang Điểm", search: "Bộ" }),
-    },
-    {
-        label: "Tẩy tế bào chết",
-        image: "/category-icons/T%E1%BA%A9y%20t%E1%BA%BF%20b%C3%A0o%20ch%E1%BA%BFt.png",
-        href: productsHref({
-            category: "Chăm Sóc Da Mặt",
-            subcategory: "Tẩy Tế Bào Chết Da Mặt",
-        }),
-    },
-];
-
+/**
+ * Trang chủ. Dữ liệu màn hình đầu đã được `app/page.tsx` tải trên server và chuyển vào cache React Query, nên các
+ * useQuery dưới đây có dữ liệu ngay lúc render (không gọi lại trong 5 phút); chỉ gọi API từ trình duyệt khi server
+ * không lấy được phần đó.
+ */
 export default function HomePage() {
-    const {
-        featureIcons,
-        flashDeals,
-        brandShowcase,
-        bestSellers,
-    } = useHomeData();
-
-    const { data: remoteProducts = [] } = useQuery<Product[]>({
-        queryKey: ["home-products", 100, "in-stock"],
-        queryFn: () => fetchHomeProducts(100),
+    const { data: categoryTree } = useQuery({
+        queryKey: homeQueryKeys.categories,
+        queryFn: fetchProductCategories,
+        staleTime: HOME_STALE_TIME_MS,
     });
-    const { data: bestSellerProducts = [] } = useQuery<Product[]>({
-        queryKey: ["home-best-sellers", 100, "sold-count", "in-stock"],
-        queryFn: () => fetchHomeProducts(100, "-soldCount"),
+    const { data: bestSellers = [] } = useQuery({
+        queryKey: homeQueryKeys.bestSellers,
+        queryFn: fetchHomeBestSellers,
+        staleTime: HOME_STALE_TIME_MS,
     });
-    const hotProducts = remoteProducts;
-    const { data: newArrivalResult } = useQuery({
-        queryKey: ["home-new-arrivals", 20, "in-stock"],
-        queryFn: () =>
-            fetchProducts({ page: 1, limit: 20, sort: "-createdAt", inStock: true }),
-    });
-    // Bài viết chỉ lấy từ API nội dung (không dùng dữ liệu tĩnh dự phòng); lỗi hoặc chưa có bài thì ẩn mục.
-    const { data: reviewArticles = [] } = useQuery({
-        queryKey: ["content-posts", "REVIEW"],
-        queryFn: () => fetchPostArticles("REVIEW", [], 8),
-        staleTime: 5 * 60 * 1000,
+    const { data: banners = [] } = useQuery({
+        queryKey: homeQueryKeys.banners,
+        queryFn: () => fetchBanners(),
+        staleTime: HOME_STALE_TIME_MS,
     });
     const { data: publicVouchers = [] } = useQuery({
-        queryKey: ["public-vouchers"],
+        queryKey: homeQueryKeys.vouchers,
         queryFn: () => fetchPublicVouchers(12),
+        staleTime: HOME_STALE_TIME_MS,
     });
 
-    const flashDealsData =
-        remoteProducts.length > 0
-            ? remoteProducts.slice(0, 20)
-            : flashDeals.filter(isAvailableProduct);
-    const bestSellerData =
-        bestSellerProducts.length > 0
-            ? bestSellerProducts
-            : bestSellers.filter(isAvailableProduct);
+    // Danh mục con xếp theo lượt bán (trong 100 sản phẩm bán chạy nhất), chỉ giữ cặp có trong cây danh mục.
+    const subcategoryGroups = useMemo(
+        () => rankSubcategories(bestSellers, categoryTree),
+        [bestSellers, categoryTree],
+    );
+    // "Danh mục nổi bật": 8 danh mục con bán chạy nhất, ảnh là sản phẩm bán chạy nhất của danh mục. Chưa có số liệu bán
+    // thì dùng danh mục gốc (không ảnh).
+    const featuredCategories = useMemo(
+        () =>
+            subcategoryGroups.length
+                ? subcategoryGroups.slice(0, FEATURED_CATEGORY_COUNT).map((group) => ({
+                      label: group.subcategory,
+                      image: group.image,
+                      href: group.href,
+                  }))
+                : (categoryTree?.categories ?? []).slice(0, FEATURED_CATEGORY_COUNT).map((category) => ({
+                      label: category,
+                      href: productsHref({ category }),
+                  })),
+        [subcategoryGroups, categoryTree],
+    );
+    // Ảnh bên trái "Top bán chạy": banner vị trí BESTSELLER (admin đổi được); chưa có thì dùng ảnh trang trí mặc định.
+    const bestSellerBanner = useMemo(() => {
+        const banner = banners.find((item) => item.position === "BESTSELLER");
+        return banner
+            ? {
+                  image: banner.imageUrl,
+                  href: banner.linkUrl || productsHref({ sort: "-soldCount" }),
+                  label: banner.title || "Top sản phẩm bán chạy",
+              }
+            : null;
+    }, [banners]);
+
     return (
         <div className="page-shell beauty-storefront">
             <Header />
@@ -142,88 +101,51 @@ export default function HomePage() {
                     <HeroBanners />
                 </section>
 
-                <section
-                    className="container service-strip"
-                    aria-label="Cam kết dịch vụ">
-                    {serviceItems.map((item) => (
-                        <article key={item.title}>
-                            <strong>{item.title}</strong>
-                            <span>{item.text}</span>
-                        </article>
-                    ))}
-                </section>
-
-                <section className="container category-icons-container">
-                    <CategoryIcons
-                        items={
-                            cleanFeatureIcons.length
-                                ? cleanFeatureIcons
-                                : featureIcons
-                        }
-                    />
-                </section>
+                {featuredCategories.length ? (
+                    <section className="container category-icons-container">
+                        <CategoryIcons items={featuredCategories} />
+                    </section>
+                ) : null}
 
                 <section className="container">
                     <CouponRow coupons={publicVouchers} />
                 </section>
 
-                <section className="container flash-sale-cat-section" aria-hidden="true">
-                    <div className="flash-sale-cat-stage">
-                        <span className="flash-sale-sparkle flash-sale-sparkle--one">✦</span>
-                        <span className="flash-sale-sparkle flash-sale-sparkle--two">✧</span>
-                        <span className="flash-sale-sparkle flash-sale-sparkle--three">✦</span>
-                        <span className="flash-sale-sparkle flash-sale-sparkle--four">✧</span>
-                        <Image
-                            src="/mascots/flash-sale-cat.png"
-                            alt=""
-                            width={1312}
-                            height={1199}
-                            sizes="(max-width: 480px) 160px, (max-width: 980px) 200px, 230px"
-                            className="flash-sale-cat-image"
-                        />
-                    </div>
-                </section>
+                <LazySection className="home-lazy-block" minHeight={560} label="Deal hot">
+                    <HomeHotDeals />
+                </LazySection>
 
-                <section className="container">
-                    <FlashDeals deals={flashDealsData} title="FLASH SALE" />
-                </section>
-
-                <section className="container hot-products-container">
-                    <HotProductsSection products={hotProducts} />
-                </section>
-
-                <section className="container">
-                    <FlashDeals
-                        deals={newArrivalResult?.items ?? []}
-                        title="Sản phẩm mới về"
-                        showTimer={false}
-                        variant="plain"
-                    />
-                </section>
-
-                <section className="container">
-                    <BestSellerSection products={bestSellerData} />
-                </section>
-
-                <section className="container">
-                    <BrandStrip brandShowcase={brandShowcase} />
-                </section>
-
-                <section className="container">
-                    <ComprehensiveCareSection />
-                </section>
-
-                {reviewArticles.length > 0 ? (
-                    <section className="container">
-                        <EditorialSection
-                            title="GÓC LÀM ĐẸP LUXBERRY"
-                            articles={reviewArticles}
-                            viewAllHref="/review-my-pham"
-                            articleBaseHref="/review-my-pham"
-                        />
-                    </section>
+                {subcategoryGroups.length ? (
+                    <LazySection className="container hot-products-container" minHeight={720} label="LuxBerry có gì HOT?">
+                        <HotProductsSection groups={subcategoryGroups} />
+                    </LazySection>
                 ) : null}
 
+                <LazySection className="home-lazy-block" minHeight={480} label="Sản phẩm mới về">
+                    <HomeNewArrivals />
+                </LazySection>
+
+                <LazySection minHeight={720} label="Top sản phẩm bán chạy">
+                    <BestSellerSection
+                        products={bestSellers}
+                        categories={categoryTree?.categories ?? []}
+                        banner={bestSellerBanner}
+                    />
+                </LazySection>
+
+                <LazySection minHeight={420} label="Top thương hiệu nổi bật">
+                    <BrandStrip />
+                </LazySection>
+
+                {categoryTree?.categories.length ? (
+                    <LazySection minHeight={760} label="Chăm sóc toàn diện">
+                        <ComprehensiveCareSection tree={categoryTree} />
+                    </LazySection>
+                ) : null}
+
+                <LazySection className="home-lazy-block" minHeight={480} label="Góc làm đẹp LuxBerry">
+                    <HomeEditorial />
+                </LazySection>
             </main>
 
             <Footer />

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { canOptimizeImage } from "../../lib/images";
 
 interface CategoryIconItem {
     label: string;
@@ -31,10 +32,11 @@ export default function CategoryIcons({ items }: CategoryIconsProps) {
                                 {iconItem.image ? (
                                     <Image
                                         src={iconItem.image}
-                                        alt={iconItem.label}
-                                        width={72}
-                                        height={72}
-                                        loading="lazy"
+                                        alt=""
+                                        width={86}
+                                        height={86}
+                                        sizes="86px"
+                                        unoptimized={!canOptimizeImage(iconItem.image)}
                                     />
                                 ) : (
                                     <span>✦</span>

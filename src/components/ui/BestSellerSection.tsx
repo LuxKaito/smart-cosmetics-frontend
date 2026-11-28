@@ -2,80 +2,78 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import ProductCard from "./ProductCard";
+import { canOptimizeImage } from "../../lib/images";
+import { fetchProducts } from "../../services/productService";
 import type { Product } from "../../types/product";
 
-type BestSellerCategory = {
-    id: string;
-    label: string;
-    keywords: string[];
+const ALL_TAB = "all";
+const PAGE_SIZE = 6;
+/** Mỗi tab danh mục lấy 3 trang sản phẩm bán chạy. */
+const TAB_LIMIT = PAGE_SIZE * 3;
+
+/** Ảnh trang trí mặc định của LuxBerry khi admin chưa đặt banner vị trí BESTSELLER. */
+const DEFAULT_BANNER = {
+    image: "/banner/top-selling-luxberry.png",
+    href: "/products?sort=-soldCount",
+    label: "Top sản phẩm bán chạy LuxBerry — Không thể bỏ lỡ",
 };
 
-const categories: BestSellerCategory[] = [
-    { id: "masks", label: "MẶT NẠ", keywords: ["mat na", "mask"] },
-    { id: "lips", label: "SON MÔI", keywords: ["son moi", "son kem", "son tint", "son duong", "lipstick", "lip tint"] },
-    { id: "makeup", label: "TRANG ĐIỂM", keywords: ["trang diem", "makeup", "phan mat", "phan ma", "mascara", "eyeliner", "kem nen"] },
-    { id: "cleansing", label: "TẨY TRANG", keywords: ["tay trang", "micellar", "cleansing water"] },
-    { id: "sunscreen", label: "CHỐNG NẮNG", keywords: ["chong nang", "sunscreen", "spf"] },
-    { id: "face-care", label: "CHĂM SÓC DA MẶT", keywords: ["cham soc da mat", "serum", "sua rua mat", "duong am", "duong trang", "kem duong", "toner"] },
-    { id: "body-care", label: "CHĂM SÓC CƠ THỂ", keywords: ["cham soc co the", "body"] },
-    { id: "hair-care", label: "CHĂM SÓC TÓC", keywords: ["cham soc toc", "dau goi", "duong toc", "hair"] },
-];
+export type BestSellerBanner = { image: string; href: string; label: string };
 
-function normalizeText(value: string) {
-    return value
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLocaleLowerCase("vi")
-        .trim();
+function sortBySold(products: Product[]) {
+    return products
+        .map((product, index) => ({ product, index }))
+        .sort((left, right) => {
+            const soldDifference = Number(right.product.soldCount ?? 0) - Number(left.product.soldCount ?? 0);
+            return soldDifference || left.index - right.index;
+        })
+        .map(({ product }) => product);
 }
 
-function productSearchText(product: Product) {
-    return [
-        product.name,
-        product.brand,
-        product.category,
-        product.category_level_1,
-        product.category_level_2,
-        product.subcategory,
-        product.product_type,
-        ...(Array.isArray(product.categories) ? product.categories : []),
-    ]
-        .filter((value): value is string => typeof value === "string" && value.length > 0)
-        .map(normalizeText)
-        .join(" ");
-}
-
-function matchesCategory(product: Product, category: BestSellerCategory) {
-    const searchText = productSearchText(product);
-    return category.keywords.some((keyword) => searchText.includes(normalizeText(keyword)));
-}
-
-export default function BestSellerSection({ products }: { products: Product[] }) {
-    const [activeCategory, setActiveCategory] = useState("all");
+/**
+ * "Top sản phẩm bán chạy": tab là danh mục gốc (`GET /products/categories`), sản phẩm lấy `sort=-soldCount`.
+ * Tab "Toàn bộ" dùng danh sách bán chạy trang chủ đã có; tab danh mục tải khi được chọn.
+ */
+export default function BestSellerSection({
+    products,
+    categories,
+    banner,
+}: {
+    products: Product[];
+    categories: string[];
+    banner?: BestSellerBanner | null;
+}) {
+    const [activeCategory, setActiveCategory] = useState(ALL_TAB);
     const [activePage, setActivePage] = useState(0);
-    const sortedProducts = useMemo(
-        () =>
-            products
-                .map((product, index) => ({ product, index }))
-                .sort((left, right) => {
-                    const soldDifference = Number(right.product.soldCount ?? 0) - Number(left.product.soldCount ?? 0);
-                    return soldDifference || left.index - right.index;
-                })
-                .map(({ product }) => product),
-        [products],
-    );
-    const filteredProducts = useMemo(() => {
-        const selectedCategory = categories.find((category) => category.id === activeCategory);
-        return selectedCategory
-            ? sortedProducts.filter((product) => matchesCategory(product, selectedCategory))
-            : sortedProducts;
-    }, [activeCategory, sortedProducts]);
-    const pageCount = Math.ceil(filteredProducts.length / 6);
+    const isAllTab = activeCategory === ALL_TAB;
+    const sortedProducts = useMemo(() => sortBySold(products), [products]);
+    const { data: categoryProducts, isPending, isError } = useQuery({
+        queryKey: ["home-best-sellers", "category", activeCategory, TAB_LIMIT],
+        queryFn: () =>
+            fetchProducts({
+                page: 1,
+                limit: TAB_LIMIT,
+                category: activeCategory,
+                sort: "-soldCount",
+                inStock: true,
+            }),
+        enabled: !isAllTab,
+        staleTime: 5 * 60 * 1000,
+    });
+    const filteredProducts = isAllTab ? sortedProducts : (categoryProducts?.items ?? []);
+    const isLoadingTab = !isAllTab && isPending;
+    const bannerData = banner ?? DEFAULT_BANNER;
+    const pageCount = Math.ceil(filteredProducts.length / PAGE_SIZE);
     const pageIndex = pageCount > 0 ? Math.min(activePage, pageCount - 1) : 0;
-    const displayedProducts = filteredProducts.slice(pageIndex * 6, pageIndex * 6 + 6);
-    const showBanner = activeCategory === "all";
+    const displayedProducts = filteredProducts.slice(pageIndex * PAGE_SIZE, pageIndex * PAGE_SIZE + PAGE_SIZE);
+    const showBanner = isAllTab;
+    const selectTab = (tab: string) => {
+        setActiveCategory(tab);
+        setActivePage(0);
+    };
 
     const changePage = (direction: number) => {
         if (pageCount < 2) return;
@@ -91,27 +89,21 @@ export default function BestSellerSection({ products }: { products: Product[] })
             <nav className="top-selling-tabs" aria-label="Lọc sản phẩm bán chạy" role="tablist">
                 {categories.map((category) => (
                     <button
-                        key={category.id}
+                        key={category}
                         type="button"
                         role="tab"
-                        aria-selected={activeCategory === category.id}
-                        className={`top-selling-tab${activeCategory === category.id ? " is-active" : ""}`}
-                        onClick={() => {
-                            setActiveCategory(category.id);
-                            setActivePage(0);
-                        }}>
-                        {category.label}
+                        aria-selected={activeCategory === category}
+                        className={`top-selling-tab${activeCategory === category ? " is-active" : ""}`}
+                        onClick={() => selectTab(category)}>
+                        {category.toLocaleUpperCase("vi")}
                     </button>
                 ))}
                 <button
                     type="button"
                     role="tab"
-                    aria-selected={activeCategory === "all"}
-                    className={`top-selling-tab${activeCategory === "all" ? " is-active" : ""}`}
-                    onClick={() => {
-                        setActiveCategory("all");
-                        setActivePage(0);
-                    }}>
+                    aria-selected={isAllTab}
+                    className={`top-selling-tab${isAllTab ? " is-active" : ""}`}
+                    onClick={() => selectTab(ALL_TAB)}>
                     TOÀN BỘ
                 </button>
             </nav>
@@ -120,15 +112,15 @@ export default function BestSellerSection({ products }: { products: Product[] })
                 {showBanner ? (
                     <Link
                         className="top-selling-banner"
-                        href="/products"
+                        href={bannerData.href}
                         aria-label="Xem toàn bộ sản phẩm bán chạy">
                         <Image
-                            src="/banner/top-selling-luxberry.png"
-                            alt="Top sản phẩm bán chạy LuxBerry — Không thể bỏ lỡ"
+                            src={bannerData.image}
+                            alt={bannerData.label}
                             fill
                             sizes="(max-width: 700px) 100vw, (max-width: 1100px) 34vw, 390px"
                             className="top-selling-banner-image"
-                            priority={false}
+                            unoptimized={!canOptimizeImage(bannerData.image)}
                         />
                     </Link>
                 ) : null}
@@ -168,7 +160,11 @@ export default function BestSellerSection({ products }: { products: Product[] })
                     </div>
                 ) : (
                     <p className="top-selling-empty" role="tabpanel" aria-live="polite">
-                        Chưa có sản phẩm trong danh mục này.
+                        {isLoadingTab
+                            ? "Đang tải sản phẩm…"
+                            : isError && !isAllTab
+                              ? "Không tải được sản phẩm lúc này."
+                              : "Chưa có sản phẩm trong danh mục này."}
                     </p>
                 )}
             </div>

@@ -1,249 +1,72 @@
+"use client";
+
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { fetchProductCategories } from "../../services/productService";
 
-interface CategoryItem {
-    label: string;
-    section?: boolean;
-    submenu?: string;
-    href?: string;
-    queryCategory?: string;
-}
-
-interface MegaMenuGroup {
-    title: string;
-    items: string[];
-}
-
-type MegaMenuColumn = MegaMenuGroup[];
-
-interface MegaMenuProps {
-    columns: MegaMenuColumn[];
-    label: string;
-    parentCategory: string;
-}
+/** Số mục tối đa mỗi cột của mega menu. */
+const ITEMS_PER_COLUMN = 10;
+/** Cây danh mục ít đổi: dùng lại trong 5 phút (cùng khoá với trang /products và trang chủ). */
+const CATEGORIES_STALE_TIME_MS = 5 * 60_000;
 
 interface CategorySidebarProps {
-    categories?: CategoryItem[];
     showHeader?: boolean;
 }
 
-function productsHref(filters: {
-    category?: string;
-    subcategory?: string;
-    search?: string;
-    sort?: string;
-}) {
-    const params = new URLSearchParams({ page: "1" });
+function productsHref(filters: { category?: string; subcategory?: string; sort?: string }) {
+    const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
         if (value) params.set(key, value);
     });
-    return `/products?${params.toString()}`;
+    const query = params.toString();
+    return query ? `/products?${query}` : "/products";
 }
 
-const defaultCategories: CategoryItem[] = [
-    {
-        label: "Chăm Sóc Da Mặt",
-        submenu: "faceCare",
-        href: productsHref({ category: "Chăm Sóc Da Mặt" }),
-    },
-    {
-        label: "Chăm Sóc Cơ Thể",
-        submenu: "bodyCare",
-        href: productsHref({ category: "Chăm Sóc Cơ Thể" }),
-    },
-    {
-        label: "Chăm Sóc Tóc Và Da Đầu",
-        submenu: "hairCare",
-        href: productsHref({ category: "Chăm Sóc Tóc Và Da Đầu" }),
-    },
-    {
-        label: "Chăm Sóc Cá Nhân",
-        submenu: "personalCare",
-        href: productsHref({ category: "Chăm Sóc Cá Nhân" }),
-    },
-    {
-        label: "Trang Điểm",
-        submenu: "makeup",
-        href: productsHref({ category: "Trang Điểm" }),
-    },
-    { label: "Nước Hoa", href: productsHref({ category: "Nước Hoa" }) },
-    {
-        label: "Sản Phẩm Bán Chạy",
-        href: productsHref({ sort: "-soldCount" }),
-    },
-];
+function toColumns(items: string[]): string[][] {
+    const columns: string[][] = [];
+    for (let index = 0; index < items.length; index += ITEMS_PER_COLUMN) {
+        columns.push(items.slice(index, index + ITEMS_PER_COLUMN));
+    }
+    return columns;
+}
 
-const faceCareColumns: MegaMenuColumn[] = [
-    [
-        {
-            title: "",
-            items: [
-                "Bông Tẩy Trang",
-                "Dụng Cụ / Máy Rửa Mặt",
-                "Dụng Cụ Chăm Sóc Khác",
-                "Hỗ Trợ Trị Mụn",
-                "Kem / Gel / Dầu Dưỡng",
-                "Lotion / Sữa Dưỡng",
-                "Mặt Nạ Giấy",
-                "Mặt Nạ Lột",
-                "Mặt Nạ Mắt",
-                "Mặt Nạ Môi",
-                "Mặt Nạ Ngủ",
-            ],
-        },
-    ],
-    [
-        {
-            title: "",
-            items: [
-                "Mặt Nạ Rửa",
-                "Sản Phẩm Đặc Trị Khác",
-                "Serum / Kem Dưỡng Mắt",
-                "Serum / Tinh Chất",
-                "Sữa Rửa Mặt",
-                "Tẩy Tế Bào Chết Da Mặt",
-                "Tẩy Tế Bào Chết Môi",
-                "Tẩy Trang Mặt",
-                "Toner / Nước Cân Bằng Da",
-                "Xịt Khoáng",
-            ],
-        },
-    ],
-];
-
-const bodyCareColumns: MegaMenuColumn[] = [
-    [{ title: "", items: ["Dụng Cụ Tẩy Lông", "Kem Tẩy Lông"] }],
-];
-
-const hairCareColumns: MegaMenuColumn[] = [
-    [
-        {
-            title: "",
-            items: ["Dầu Gội", "Dầu Gội Khô", "Dầu Gội Xả 2in1", "Dầu Xả", "Lược"],
-        },
-    ],
-    [
-        {
-            title: "",
-            items: [
-                "Máy Tạo Kiểu Tóc",
-                "Mặt Nạ / Kem Ủ Tóc",
-                "Serum / Dầu Dưỡng Tóc",
-                "Xịt Dưỡng Tóc",
-            ],
-        },
-    ],
-];
-
-const personalCareColumns: MegaMenuColumn[] = [
-    [
-        {
-            title: "",
-            items: [
-                "Băng Vệ Sinh",
-                "Dao Cạo Râu",
-                "Dung Dịch Vệ Sinh",
-                "Dưỡng Vùng Kín",
-                "Hỗ Trợ Trắng Răng",
-                "Kem Đánh Răng",
-                "Khẩu Trang",
-            ],
-        },
-    ],
-    [
-        {
-            title: "",
-            items: [
-                "Miếng Dán Ngực",
-                "Nước Rửa Tay / Diệt Khuẩn",
-                "Nước Súc Miệng",
-                "Sản Phẩm Chăm Sóc Khác",
-                "Xịt Thơm Miệng",
-            ],
-        },
-    ],
-];
-
-const makeupColumns: MegaMenuColumn[] = [
-    [
-        {
-            title: "",
-            items: [
-                "Bấm Mi",
-                "BB / CC Cream",
-                "Bông / Mút Trang Điểm",
-                "Che Khuyết Điểm",
-                "Cọ Trang Điểm",
-                "Dụng Cụ / Phụ Kiện Làm Móng",
-                "Dụng Cụ Trang Điểm Khác",
-                "Giấy Thấm Dầu",
-                "Kẻ Mày",
-                "Kẻ Mắt",
-                "Kem Lót",
-                "Kem Nền",
-                "Má Hồng",
-                "Mascara",
-            ],
-        },
-    ],
-    [
-        {
-            title: "",
-            items: [
-                "Mi Giả",
-                "Miếng Dán Kích Mí",
-                "Nhíp / Dao Cạo",
-                "Phấn Mắt",
-                "Phấn Nền",
-                "Phấn Nước Cushion",
-                "Phấn Phủ",
-                "Son Bóng",
-                "Son Dưỡng Môi",
-                "Son Kem / Tint",
-                "Son Thỏi",
-                "Tạo Khối / Highlight",
-                "Xịt Khoá Makeup",
-            ],
-        },
-    ],
-];
-
-function MegaMenu({ columns, label, parentCategory }: MegaMenuProps) {
+function MegaMenu({ category, subcategories }: { category: string; subcategories: string[] }) {
     return (
-        <div className="category-mega-menu" aria-label={label}>
-            {columns.map((column, columnIndex) => (
-                <div
-                    key={`mega-column-${columnIndex}`}
-                    className="mega-menu-column">
-                    {column.map((group, groupIndex) => (
-                        <section
-                            key={`${columnIndex}-${groupIndex}-${group.title}`}
-                            className="mega-menu-group">
-                            <h4>{group.title}</h4>
-                            {group.items.length > 0 ? (
-                                <ul>
-                                    {group.items.map((subItem) => (
-                                        <li key={subItem}>
-                                            <Link
-                                                className="mega-menu-link"
-                                                href={productsHref({ category: parentCategory, subcategory: subItem })}>
-                                                {subItem}
-                                            </Link>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : null}
-                        </section>
-                    ))}
+        <div className="category-mega-menu" aria-label={`Danh mục con của ${category}`}>
+            {toColumns(subcategories).map((column, columnIndex) => (
+                <div key={`mega-column-${columnIndex}`} className="mega-menu-column">
+                    <section className="mega-menu-group">
+                        <ul>
+                            {column.map((subcategory) => (
+                                <li key={subcategory}>
+                                    <Link
+                                        className="mega-menu-link"
+                                        href={productsHref({ category, subcategory })}>
+                                        {subcategory}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
                 </div>
             ))}
         </div>
     );
 }
 
-export default function CategorySidebar({
-    categories = defaultCategories as CategoryItem[],
-    showHeader = true,
-}: CategorySidebarProps) {
+/**
+ * Menu "Danh mục sản phẩm" trong Header: danh mục gốc và mega menu danh mục con lấy từ `GET /products/categories`.
+ * Header là client component nên menu tải bằng React Query (staleTime 5 phút); trang chủ tải sẵn trên server nên
+ * không gọi lại. Đang tải hoặc API lỗi thì chỉ còn link "Sản Phẩm Bán Chạy".
+ */
+export default function CategorySidebar({ showHeader = true }: CategorySidebarProps) {
+    const { data } = useQuery({
+        queryKey: ["product-categories"],
+        queryFn: fetchProductCategories,
+        staleTime: CATEGORIES_STALE_TIME_MS,
+    });
+    const categories = data?.categories ?? [];
+
     return (
         <aside className="category-sidebar">
             {showHeader ? (
@@ -257,62 +80,32 @@ export default function CategorySidebar({
                 </div>
             ) : null}
             <ul>
-                {categories.map((item) => {
+                {categories.map((category) => {
+                    const subcategories = data?.subcategoriesByCategory[category] ?? [];
+                    const hasSubmenu = subcategories.length > 0;
                     return (
-                        <li
-                            key={item.label}
-                            className={`${item.section ? "is-section-title" : ""}${item.submenu ? " has-submenu" : ""}`.trim()}>
+                        <li key={category} className={hasSubmenu ? "has-submenu" : undefined}>
                             <span className="category-item-left">
-                                {item.href ? (
-                                    <Link className="category-link" href={item.href}>
-                                        {item.label}
-                                    </Link>
-                                ) : (
-                                    <span>{item.label}</span>
-                                )}
+                                <Link className="category-link" href={productsHref({ category })}>
+                                    {category}
+                                </Link>
                             </span>
-                            {item.submenu ? (
-                                <span className="category-arrow">›</span>
+                            {hasSubmenu ? (
+                                <>
+                                    <span className="category-arrow" aria-hidden="true">›</span>
+                                    <MegaMenu category={category} subcategories={subcategories} />
+                                </>
                             ) : null}
-                            {/* Mega menu stays attached to its parent row. */}
-                            {item.submenu === "faceCare" && (
-                                <MegaMenu
-                                    columns={faceCareColumns}
-                                    label="Danh mục con chăm sóc da mặt"
-                                    parentCategory={item.queryCategory ?? item.label}
-                                />
-                            )}
-                            {item.submenu === "makeup" && (
-                                <MegaMenu
-                                    columns={makeupColumns}
-                                    label="Danh mục con trang điểm"
-                                    parentCategory={item.queryCategory ?? item.label}
-                                />
-                            )}
-                            {item.submenu === "hairCare" && (
-                                <MegaMenu
-                                    columns={hairCareColumns}
-                                    label="Danh mục con chăm sóc tóc"
-                                    parentCategory={item.queryCategory ?? item.label}
-                                />
-                            )}
-                            {item.submenu === "bodyCare" && (
-                                <MegaMenu
-                                    columns={bodyCareColumns}
-                                    label="Danh mục con chăm sóc cơ thể"
-                                    parentCategory={item.queryCategory ?? item.label}
-                                />
-                            )}
-                            {item.submenu === "personalCare" && (
-                                <MegaMenu
-                                    columns={personalCareColumns}
-                                    label="Danh mục con chăm sóc cá nhân"
-                                    parentCategory={item.queryCategory ?? item.label}
-                                />
-                            )}
                         </li>
                     );
                 })}
+                <li>
+                    <span className="category-item-left">
+                        <Link className="category-link" href={productsHref({ sort: "-soldCount" })}>
+                            Sản Phẩm Bán Chạy
+                        </Link>
+                    </span>
+                </li>
             </ul>
         </aside>
     );

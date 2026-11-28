@@ -3,135 +3,66 @@
 import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { fetchProducts } from "../../services/productService";
 import type { ProductListResult } from "../../types/product";
+import type { CategoryTree } from "../home/homeQueries";
 import ProductCard from "./ProductCard";
 
-type ProductFilter = {
-    id: string;
-    label: string;
-    category?: string | null;
-    subcategory?: string;
-    search?: string;
-};
+const ALL_TAB = "";
+const PAGE_SIZE = 8;
+/** Danh mục có nhiều tab hơn mức này thì tab nằm một hàng, cuộn ngang. */
+const SINGLE_ROW_TAB_THRESHOLD = 8;
 
-type CareGroup = {
-    id: string;
-    label: string;
-    category: string;
-    mascot: string;
-    mascotSide: "left" | "right";
-    tabs: ProductFilter[];
-};
+type CareTheme = { theme: string; mascot: string };
 
-const allProductsTab: ProductFilter = {
-    id: "all",
-    label: "DANH MỤC SẢN PHẨM",
-};
-
-const careGroups: CareGroup[] = [
-    {
-        id: "face-care",
-        label: "CHĂM SÓC DA MẶT",
-        category: "Chăm Sóc Da Mặt",
-        mascot: "/category-mascots/face-care.png",
-        mascotSide: "left",
-        tabs: [
-            allProductsTab,
-            { id: "mask", label: "MẶT NẠ", search: "Mặt Nạ" },
-            { id: "sunscreen", label: "CHỐNG NẮNG", search: "Chống nắng" },
-            { id: "cleanser", label: "TẨY TRANG", subcategory: "Tẩy Trang Mặt" },
-            { id: "face-wash", label: "SỮA RỬA MẶT", subcategory: "Sữa Rửa Mặt" },
-            { id: "toner", label: "TONER", subcategory: "Toner / Nước Cân Bằng Da" },
-            { id: "serum", label: "TINH CHẤT", subcategory: "Serum / Tinh Chất" },
-            { id: "moisturizer", label: "KEM DƯỠNG", subcategory: "Kem / Gel / Dầu Dưỡng" },
-            { id: "clay-mask", label: "MẶT NẠ ĐẤT SÉT", search: "Mặt Nạ Đất Sét" },
-        ],
-    },
-    {
-        id: "makeup",
-        label: "TRANG ĐIỂM",
-        category: "Trang Điểm",
-        mascot: "/category-mascots/makeup.png",
-        mascotSide: "right",
-        tabs: [
-            allProductsTab,
-            { id: "lips", label: "SON MÔI", search: "Son" },
-            { id: "foundation", label: "KEM NỀN", subcategory: "Kem Nền" },
-            { id: "primer", label: "KEM LÓT", subcategory: "Kem Lót" },
-            { id: "blush", label: "MÁ HỒNG", subcategory: "Má Hồng" },
-            { id: "concealer", label: "CHE KHUYẾT ĐIỂM", subcategory: "Che Khuyết Điểm" },
-            { id: "powder", label: "PHẤN PHỦ", subcategory: "Phấn Phủ" },
-            { id: "mascara", label: "MASCARA", subcategory: "Mascara" },
-            { id: "eyeliner", label: "KẺ MẮT", subcategory: "Kẻ Mắt" },
-            { id: "eyeshadow", label: "PHẤN MẮT", subcategory: "Phấn Mắt" },
-            { id: "brows", label: "KẺ CHÂN MÀY", subcategory: "Kẻ Mày" },
-            { id: "contour", label: "TẠO KHỐI / HIGHLIGHT", subcategory: "Tạo Khối / Highlight" },
-        ],
-    },
-    {
-        id: "body-care",
-        label: "CHĂM SÓC CƠ THỂ",
-        category: "Chăm Sóc Cơ Thể",
-        mascot: "/category-mascots/body-care.png",
-        mascotSide: "left",
-        tabs: [
-            allProductsTab,
-            { id: "body-wash", label: "SỮA TẮM", search: "Sữa tắm" },
-            { id: "body-exfoliator", label: "TẨY TẾ BÀO CHẾT BODY", search: "Tẩy tế bào chết body" },
-            { id: "body-mist", label: "XỊT THƠM TOÀN THÂN", search: "Xịt thơm" },
-            { id: "body-lotion", label: "DƯỠNG THỂ", search: "Dưỡng thể" },
-            { id: "perfume", label: "NƯỚC HOA", category: "Nước Hoa" },
-            { id: "deodorant", label: "KHỬ MÙI CƠ THỂ", search: "Khử mùi" },
-            { id: "intimate-care", label: "CHĂM SÓC VÙNG KÍN", category: "Chăm Sóc Cá Nhân", subcategory: "Dưỡng Vùng Kín" },
-        ],
-    },
-    {
-        id: "hair-care",
-        label: "CHĂM SÓC TÓC",
-        category: "Chăm Sóc Tóc Và Da Đầu",
-        mascot: "/category-mascots/hair-care.png",
-        mascotSide: "right",
-        tabs: [
-            allProductsTab,
-            { id: "shampoo-conditioner", label: "DẦU GỘI - DẦU XẢ", search: "Dầu" },
-            { id: "scalp-exfoliator", label: "TẨY TẾ BÀO CHẾT DA ĐẦU", search: "Tẩy tế bào chết da đầu" },
-            { id: "hair-treatment", label: "DƯỠNG TÓC - Ủ TÓC", search: "Dưỡng tóc" },
-            { id: "hair-color", label: "NHUỘM TÓC", search: "Nhuộm tóc" },
-            { id: "hair-setting", label: "XỊT CỐ ĐỊNH TÓC", search: "Xịt cố định tóc" },
-            { id: "hair-wax", label: "SÁP VUỐT TÓC", search: "Sáp vuốt tóc" },
-        ],
-    },
-    {
-        id: "beauty-tools",
-        label: "PHỤ KIỆN LÀM ĐẸP",
-        category: "Trang Điểm",
-        mascot: "/category-mascots/beauty-tools.png",
-        mascotSide: "left",
-        tabs: [
-            allProductsTab,
-            { id: "beauty-accessories", label: "PHỤ KIỆN LÀM ĐẸP", category: null, search: "Phụ kiện" },
-            { id: "makeup-accessories", label: "PHỤ KIỆN TRANG ĐIỂM", search: "Dụng cụ trang điểm" },
-            { id: "hair-accessories", label: "PHỤ KIỆN TÓC", category: "Chăm Sóc Tóc Và Da Đầu", search: "Lược" },
-            { id: "beauty-devices", label: "THIẾT BỊ LÀM ĐẸP", category: null, search: "Máy" },
-        ],
-    },
+// Chỉ là trang trí (màu dải và linh vật), không phải dữ liệu: tìm theo từ khoá trong tên danh mục gốc; danh mục mới
+// không khớp từ khoá nào thì xoay vòng theo thứ tự.
+const CARE_THEMES: Array<CareTheme & { keyword: string }> = [
+    { keyword: "da mat", theme: "face-care", mascot: "/category-mascots/face-care.png" },
+    { keyword: "trang diem", theme: "makeup", mascot: "/category-mascots/makeup.png" },
+    { keyword: "co the", theme: "body-care", mascot: "/category-mascots/body-care.png" },
+    { keyword: "toc", theme: "hair-care", mascot: "/category-mascots/hair-care.png" },
+    { keyword: "", theme: "beauty-tools", mascot: "/category-mascots/beauty-tools.png" },
 ];
 
-const PAGE_SIZE = 8;
+const foldText = (value: string) =>
+    value
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .toLowerCase();
 
-export default function ComprehensiveCareSection() {
-    const [activeGroupId, setActiveGroupId] = useState(careGroups[0].id);
-    const [activeTabId, setActiveTabId] = useState("mask");
+function themeFor(category: string, index: number): CareTheme {
+    const folded = foldText(category);
+    return (
+        CARE_THEMES.find((item) => item.keyword && folded.includes(item.keyword)) ??
+        CARE_THEMES[index % CARE_THEMES.length]
+    );
+}
+
+/** "Chăm sóc toàn diện": nhóm = danh mục gốc, tab = danh mục con, cùng lấy từ `GET /products/categories`. */
+export default function ComprehensiveCareSection({ tree }: { tree: CategoryTree }) {
+    const groups = useMemo(
+        () =>
+            tree.categories.map((category, index) => ({
+                category,
+                subcategories: tree.subcategoriesByCategory[category] ?? [],
+                mascotSide: index % 2 === 0 ? ("left" as const) : ("right" as const),
+                ...themeFor(category, index),
+            })),
+        [tree],
+    );
+    const [activeCategory, setActiveCategory] = useState(groups[0]?.category ?? "");
+    const [activeSubcategory, setActiveSubcategory] = useState(ALL_TAB);
     const [page, setPage] = useState(1);
-    const activeGroup = careGroups.find((group) => group.id === activeGroupId) ?? careGroups[0];
-    const activeTab = activeGroup.tabs.find((tab) => tab.id === activeTabId) ?? allProductsTab;
-    const productCategory = activeTab.category === null ? undefined : activeTab.category ?? activeGroup.category;
-    const productsParams = new URLSearchParams({ page: "1" });
+    const activeGroup = groups.find((group) => group.category === activeCategory) ?? groups[0];
+    const productCategory = activeGroup?.category;
+    const productSubcategory = activeSubcategory || undefined;
+    const productsParams = new URLSearchParams();
     if (productCategory) productsParams.set("category", productCategory);
-    if (activeTab.subcategory) productsParams.set("subcategory", activeTab.subcategory);
-    if (activeTab.search) productsParams.set("search", activeTab.search);
+    if (productSubcategory) productsParams.set("subcategory", productSubcategory);
 
     const {
         data,
@@ -139,29 +70,37 @@ export default function ComprehensiveCareSection() {
         isError,
         refetch,
     } = useQuery<ProductListResult>({
-        queryKey: ["comprehensive-care-products", activeGroup.id, activeTab.id, page, "in-stock"],
+        queryKey: ["comprehensive-care-products", productCategory, productSubcategory ?? "all", page, "in-stock"],
         queryFn: () =>
             fetchProducts({
                 page,
                 limit: PAGE_SIZE,
                 category: productCategory,
-                subcategory: activeTab.subcategory,
-                search: activeTab.search,
+                subcategory: productSubcategory,
                 inStock: true,
             }),
+        enabled: Boolean(productCategory),
         staleTime: 5 * 60 * 1000,
     });
 
+    if (!activeGroup) return null;
+
     const pageCount = Math.max(1, data?.pagination.pages ?? 1);
-    const changeGroup = (group: CareGroup) => {
-        setActiveGroupId(group.id);
-        setActiveTabId(allProductsTab.id);
+    const changeGroup = (category: string) => {
+        setActiveCategory(category);
+        setActiveSubcategory(ALL_TAB);
         setPage(1);
     };
-    const changeTab = (tab: ProductFilter) => {
-        setActiveTabId(tab.id);
+    const changeTab = (subcategory: string) => {
+        setActiveSubcategory(subcategory);
         setPage(1);
     };
+    const tabs = [{ value: ALL_TAB, label: "TẤT CẢ" }].concat(
+        activeGroup.subcategories.map((subcategory) => ({
+            value: subcategory,
+            label: subcategory.toLocaleUpperCase("vi"),
+        })),
+    );
 
     return (
         <section className="comprehensive-care-section" aria-labelledby="comprehensive-care-title">
@@ -175,28 +114,28 @@ export default function ComprehensiveCareSection() {
             <div className="comprehensive-care-layout">
                 <nav className="comprehensive-care-groups" aria-label="Danh mục chăm sóc">
                     <h3 className="comprehensive-care-groups-title">DANH MỤC SẢN PHẨM</h3>
-                    {careGroups.map((group) => (
+                    {groups.map((group) => (
                         <button
-                            key={group.id}
+                            key={group.category}
                             type="button"
-                            className={`comprehensive-care-group comprehensive-care-group--${group.id} has-mascot-${group.mascotSide}${group.id === activeGroup.id ? " is-active" : ""}`}
-                            aria-pressed={group.id === activeGroup.id}
-                            onClick={() => changeGroup(group)}>
-                            <Image className="comprehensive-care-group-mascot" src={group.mascot} alt="" width={96} height={96} />
-                            <span>{group.label}</span>
+                            className={`comprehensive-care-group comprehensive-care-group--${group.theme} has-mascot-${group.mascotSide}${group.category === activeGroup.category ? " is-active" : ""}`}
+                            aria-pressed={group.category === activeGroup.category}
+                            onClick={() => changeGroup(group.category)}>
+                            <Image className="comprehensive-care-group-mascot" src={group.mascot} alt="" width={96} height={96} sizes="68px" />
+                            <span>{group.category.toLocaleUpperCase("vi")}</span>
                         </button>
                     ))}
                 </nav>
 
                 <div className="comprehensive-care-main">
-                    <nav className={`comprehensive-care-tabs${activeGroup.id === "makeup" ? " comprehensive-care-tabs--single-row" : ""}`} aria-label={`Lọc ${activeGroup.label}`}>
-                        {activeGroup.tabs.filter((tab) => tab.id !== allProductsTab.id).map((tab) => (
+                    <nav className={`comprehensive-care-tabs${tabs.length > SINGLE_ROW_TAB_THRESHOLD ? " comprehensive-care-tabs--single-row" : ""}`} aria-label={`Lọc ${activeGroup.category}`}>
+                        {tabs.map((tab) => (
                             <button
-                                key={tab.id}
+                                key={tab.value || "all"}
                                 type="button"
-                                className={`comprehensive-care-tab${tab.id === activeTab.id ? " is-active" : ""}`}
-                                aria-pressed={tab.id === activeTab.id}
-                                onClick={() => changeTab(tab)}>
+                                className={`comprehensive-care-tab${tab.value === activeSubcategory ? " is-active" : ""}`}
+                                aria-pressed={tab.value === activeSubcategory}
+                                onClick={() => changeTab(tab.value)}>
                                 {tab.label}
                             </button>
                         ))}

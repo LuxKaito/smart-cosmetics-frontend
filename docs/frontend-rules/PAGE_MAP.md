@@ -6,7 +6,7 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 
 | Route | File | Điểm vào chính |
 | --- | --- | --- |
-| `/` | `src/app/page.tsx` | `HomePage` → Header, banner, danh mục, voucher, FlashDeals, HotProductsSection, brand, `ComprehensiveCareSection`, editorial "Góc làm đẹp" (chỉ hiện khi API bài REVIEW có bài), Footer. |
+| `/` | `src/app/page.tsx` | Server component: `connection()` rồi tải sẵn danh mục, 100 SP bán chạy, banner, voucher, `/shop` (fetch có `revalidate`) vào `HydrationBoundary`. `HomePage` → Header, HeroBanners, Danh mục nổi bật, voucher; các khu dưới màn hình đầu (Deal hot, HOT, Sản phẩm mới về, Top bán chạy, thương hiệu, Chăm sóc toàn diện, Góc làm đẹp) tải lười qua `LazySection` + `dynamic()`; Footer. |
 | `/products` | `src/app/products/page.tsx` | Client; Header/Footer + `ProductSection`. Bộ lọc nằm hết trên URL (`components/catalog/catalogQuery.ts`: `search`, `category`, `subcategory`, `brands` lặp lại, `skin_type`, `minPrice`, `maxPrice`, `sort`, `limit` 20/40/60, `page`; đọc cả `?brand=` cũ), đổi lọc bằng `history.pushState` nên Back được. React Query `placeholderData: keepPreviousData`; thương hiệu (kèm số lượng), loại da, `priceRange` từ `GET /products/filters`, danh mục từ `/products/categories`. |
 | `/products/[id]` | `src/app/products/[id]/page.tsx`, `not-found.tsx` | Server component `force-dynamic` + `generateMetadata` (tên, mô tả, ảnh OG) qua `components/product-detail/productDetailData.ts` (`loadProduct`, React `cache`); 404 → `notFound()`. Phần tương tác ở `components/product-detail/*`: `ProductOverview` (gallery, voucher, giá, biến thể, giỏ hàng, yêu thích, thanh mua dính đáy mobile), `ProductDetailTabs` (thông tin / đánh giá), `RelatedProducts` (server, trong Suspense), `RecentlyViewed` (localStorage). |
 | `/favorites` | `src/app/favorites/page.tsx` | Inline; Header/Footer, `ProductCard`, `favoriteService`, auth store. |
@@ -14,9 +14,9 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | `/checkout` | `src/app/checkout/page.tsx` | Checkout inline; Header/Footer, cart/auth/order helpers. |
 | `/checkout/payment` | `src/app/checkout/payment/page.tsx` | Mã VietQR của đơn SEPAY (`?orderId=DH…`), đếm ngược hạn thanh toán; hết hạn = FAILED + PAYMENT_EXPIRED (đọc lý do từ chi tiết đơn). |
 | `/checkout/success` | `src/app/checkout/success/page.tsx` | Kết quả thành công; tra đơn qua `orderService`. |
-| `/orders` | `src/app/orders/page.tsx` | Render trực tiếp `OrderHistoryPage`, cùng component với `/account/orders`. |
+| `/orders` | `src/app/orders/page.tsx` | Trang cũ: `redirect('/account/orders')`. |
 | `/address` | `src/app/address/page.tsx` | Alias chuyển hướng tới `/account/address`. |
-| `/chinh-sach-doi-tra` | `src/app/chinh-sach-doi-tra/page.tsx` | Trang chính sách inline; Header/Footer. Server component `force-dynamic`: mục "Liên hệ hỗ trợ" lấy hotline/email/giờ mở cửa từ `fetchShopInfo` (`GET /shop`), API lỗi thì ẩn mục. |
+| `/chinh-sach-doi-tra` | `src/app/chinh-sach-doi-tra/page.tsx` | Server component `force-dynamic`: nội dung là bài POLICY slug `chinh-sach-doi-tra` (`GET /content/posts/chinh-sach-doi-tra`, render bằng `EditorialArticleBody`); chưa có bài hoặc API lỗi thì hiện thông báo trung tính, không có nội dung viết sẵn. Mục "Liên hệ hỗ trợ" lấy hotline/email/giờ mở cửa từ `fetchShopInfo` (`GET /shop`), API lỗi thì ẩn mục. |
 | `/he-thong-cua-hang` | `src/app/he-thong-cua-hang/page.tsx` | Trang hệ thống cửa hàng inline; Header/Footer. Server component `force-dynamic`: tên, địa chỉ, hotline, email, giờ mở cửa từ `fetchShopInfo`; "Xem chỉ đường" dùng `shop.mapsUrl`, bản đồ nhúng dựng theo địa chỉ; API lỗi thì ẩn các dòng liên hệ và bản đồ. |
 | `/chatbot` | `src/app/chatbot/page.tsx` | Header/Footer + `ChatbotWidget` chế độ page (bố cục rộng có thanh bên); widget nổi từ root layout tự ẩn trên route này. |
 | `/appointments/[id]` | `src/app/appointments/[id]/page.tsx` | Chi tiết một lịch hẹn tư vấn trong `AccountLayout`; là đường dẫn trong email xác nhận lịch hẹn chatbot gửi. |
@@ -35,8 +35,7 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | `/login` | `src/app/login/page.tsx` | Form inline, `GoogleSignInButton`, auth/cart services và stores. |
 | `/register` | `src/app/register/page.tsx` | Form inline, `GoogleSignInButton`, `authService`. |
 | `/verify-email` | `src/app/verify-email/page.tsx` | Xác minh email inline, dùng `authService`. |
-| `/verify-otp` | `src/app/verify-otp/page.tsx` | Xác minh OTP inline. |
-| `/change-password` | `src/app/change-password/page.tsx` | Wrapper `ChangePasswordPage`. |
+| `/change-password` | `src/app/change-password/page.tsx` | Trang cũ: `redirect('/account/change-password')`. |
 | `/account` | `src/app/account/page.tsx` | `ProfilePage` trong `AccountLayout`. |
 | `/account/address` | `src/app/account/address/page.tsx` | `AddressBookPage` trong luồng account. |
 | `/account/change-password` | `src/app/account/change-password/page.tsx` | `ChangePasswordPage` trong luồng account. |

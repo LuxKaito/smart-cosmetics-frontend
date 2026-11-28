@@ -24,8 +24,7 @@ smart-cosmetics-frontend/
 │  │  ├─ orders/            # Lịch sử/chi tiết đơn, trạng thái và timeline
 │  │  ├─ staff/             # Khung nhân viên và thành phần vận hành
 │  │  └─ ui/                 # Thành phần storefront dùng chung
-│  ├─ data/                 # Dữ liệu tĩnh: trang chủ, nội dung editorial, bộ lọc, JSON
-│  ├─ hooks/                # useHomeData, useChatbot
+│  ├─ hooks/                # useChatbot, useShopInfo, useModalDialog
 │  ├─ lib/                  # API client, cấu hình URL, lỗi, giá
 │  ├─ providers/            # React Query provider, đồng bộ trạng thái auth/cart
 │  ├─ services/             # Adapter API theo miền nghiệp vụ
@@ -43,7 +42,7 @@ smart-cosmetics-frontend/
 ## Luồng dữ liệu và state
 
 - `src/app/layout.tsx` nạp font và CSS toàn cục, rồi bọc trang bằng `AppProviders`, `SiteMotion` và `ChatbotWidget`.
-- `AppProviders` cung cấp TanStack Query, `AuthHydrator` và Toaster. `useHomeData` đọc dữ liệu tĩnh; `HomePage` lấy thêm sản phẩm/voucher qua React Query.
+- `AppProviders` cung cấp TanStack Query, `AuthHydrator` và Toaster. Trang chủ: `app/page.tsx` tải sẵn dữ liệu trên server và chuyển vào React Query qua `HydrationBoundary`; `HomePage` đọc cùng khoá (`components/home/homeQueries.ts`).
 - Phần lớn request REST của browser đi qua `src/lib/apiClient.ts` từ các module `src/services/`. Ngoại lệ dùng Axios/fetch trực tiếp: `blogService.ts`, các service trợ lý AI (`chatbotService.ts`, `chatAccountService.ts`, `visionService.ts`, `skinService.ts` gọi `/ai/*` của BFF), server layout admin/staff và luồng địa chỉ.
 - Trợ lý AI: giao diện ở `src/components/chatbot/` (`ChatShell` 3 trạng thái), mở từ trang khác bằng `openChat()` trong `src/lib/chatEvents.ts`. Trình duyệt không gọi thẳng chatbot; danh tính là tài khoản cửa hàng.
 - `locationService.ts` gọi route nội bộ `/api/address`; `src/app/api/address/route.ts` proxy tới Vietmap. URL public/internal và chatbot nằm trong `src/lib/config.ts`.

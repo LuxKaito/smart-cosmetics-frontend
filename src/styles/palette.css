@@ -457,6 +457,47 @@ main,
     object-fit: cover;
 }
 
+/* Ảnh nhóm là ảnh sản phẩm bán chạy nhất (nền trắng, vuông): đặt gọn bên phải, tên nhóm bên trái. */
+.hot-products-banner--product {
+    display: block;
+    background: linear-gradient(120deg, #FFF0F5 0%, #FFE1EA 100%);
+    color: inherit;
+    text-decoration: none;
+}
+
+.hot-products-banner--product .hot-products-banner-image {
+    object-fit: contain;
+    object-position: right center;
+    padding: 10px 18px;
+    mix-blend-mode: multiply;
+}
+
+.hot-products-banner-caption {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: clamp(14px, 2vw, 24px);
+    display: flex;
+    max-width: 58%;
+    flex-direction: column;
+    gap: 4px;
+    transform: translateY(-50%);
+}
+
+.hot-products-banner-caption small {
+    color: #B14063;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.hot-products-banner-caption strong {
+    color: #2B1B24;
+    font-size: clamp(16px, 1.6vw, 22px);
+    line-height: 1.2;
+}
+
 .hot-products-group-heading {
     display: flex;
     width: 100%;

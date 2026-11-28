@@ -11,6 +11,7 @@ import {
 } from "../../lib/pricing";
 import type { Product } from "../../types/product";
 import { useShopInfo } from "../../hooks/useShopInfo";
+import { canOptimizeImage } from "../../lib/images";
 import { formatShopMoney } from "../../services/shopService";
 import { useAuthStore } from "../../stores/authStore";
 import { useCartStore } from "../../stores/cartStore";
@@ -70,14 +71,23 @@ function formatPrice(value: string | number | undefined | null) {
     return `${new Intl.NumberFormat("vi-VN").format(numeric)} đ`;
 }
 
+// Ảnh trong thẻ: rộng tối đa ~280px trên điện thoại (băng chuyền 78vw), ~240px trên màn hình lớn.
+const CARD_IMAGE_SIZES = "(max-width: 640px) 78vw, 240px";
+
 export default function ProductCard({
     item,
     realDataOnly = false,
     showOfficialBadge = false,
+    priority = false,
+    sizes = CARD_IMAGE_SIZES,
 }: {
     item: Product;
     realDataOnly?: boolean;
     showOfficialBadge?: boolean;
+    /** Ảnh nằm trong màn hình đầu (ứng viên LCP): tải sớm, không lazy. */
+    priority?: boolean;
+    /** Thuộc tính `sizes` của ảnh; mặc định theo băng chuyền trang chủ. Lưới trang danh sách truyền giá trị riêng. */
+    sizes?: string;
 }) {
     const productId = item._id || item.id;
     const user = useAuthStore((state) => state.user);
@@ -219,21 +229,17 @@ export default function ProductCard({
                 className="product-link"
                 aria-label={item.name}>
                 <div className={`product-hero${realDataOnly ? " product-hero--real-data" : ""}`}>
-                    <div
-                        className="thumb"
-                        style={
-                            imageUrl && !realDataOnly && !alternateImageUrl
-                                ? { backgroundImage: `url(${imageUrl})` }
-                                : undefined
-                        }>
-                        {imageUrl && (realDataOnly || alternateImageUrl) ? (
+                    {/* Luôn dùng next/image (không dùng ảnh nền CSS): được tối ưu theo `sizes` và tải sớm khi `priority`. */}
+                    <div className="thumb">
+                        {imageUrl ? (
                             <Image
                                 src={imageUrl}
                                 alt={item.name}
                                 fill
-                                sizes="(max-width: 480px) 90vw, 194px"
+                                sizes={sizes}
+                                priority={priority}
                                 className="hot-product-image product-image-primary"
-                                unoptimized
+                                unoptimized={!canOptimizeImage(imageUrl)}
                             />
                         ) : null}
                         {alternateImageUrl ? (
@@ -242,9 +248,9 @@ export default function ProductCard({
                                 alt=""
                                 aria-hidden="true"
                                 fill
-                                sizes="(max-width: 480px) 90vw, 194px"
+                                sizes={sizes}
                                 className="hot-product-image product-image-alternate"
-                                unoptimized
+                                unoptimized={!canOptimizeImage(alternateImageUrl)}
                             />
                         ) : null}
                     </div>

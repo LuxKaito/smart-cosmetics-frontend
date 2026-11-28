@@ -105,7 +105,7 @@ export default function CheckoutSuccessPage() {
                             href={
                                 orderId
                                     ? `/account/orders/${encodeURIComponent(orderId)}`
-                                    : "/orders"
+                                    : "/account/orders"
                             }
                             className="rounded-2xl bg-[#F999B7] px-5 py-3 text-sm font-semibold text-white">
                             Xem chi tiết đơn hàng

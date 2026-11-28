@@ -1,5 +1,6 @@
-import ChangePasswordPage from "../../components/account/ChangePasswordPage";
+import { redirect } from "next/navigation";
 
+// Trang cũ: đổi mật khẩu nằm ở /account/change-password.
 export default function LegacyChangePasswordPage() {
-    return <ChangePasswordPage />;
+    redirect("/account/change-password");
 }

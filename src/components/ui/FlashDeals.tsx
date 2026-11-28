@@ -1,27 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import Link from "next/link";
 import type { Product } from "../../types/product";
 import ProductCard, { enrichProducts } from "./ProductCard";
 
 interface FlashDealsProps {
     deals: Product[];
-    title?: string;
-    showTimer?: boolean;
+    title: string;
+    /** Link "Xem tất cả" (danh sách sản phẩm cùng cách sắp xếp). */
+    viewAllHref?: string;
     showTitle?: boolean;
     variant?: "hot" | "plain";
 }
 
+// Băng chuyền thẻ sản phẩm của trang chủ ("Deal hot", "Sản phẩm mới về"). Không có đồng hồ đếm ngược: cửa hàng chưa
+// có chương trình khuyến mãi giới hạn thời gian thật.
 export default function FlashDeals({
     deals,
-    title = "Flash Sale",
-    showTimer = true,
+    title,
+    viewAllHref = "/products",
     showTitle = true,
     variant = "hot",
 }: FlashDealsProps) {
     const trackRef = useRef<HTMLDivElement | null>(null);
-    const [remainingMs, setRemainingMs] = useState(0);
     const enrichedDeals = useMemo(
         () =>
             enrichProducts(
@@ -30,21 +32,6 @@ export default function FlashDeals({
             ),
         [deals, title],
     );
-
-    useEffect(() => {
-        if (!showTimer) return;
-
-        const resolveRemaining = () => {
-            const now = new Date();
-            const endOfDay = new Date(now);
-            endOfDay.setHours(23, 59, 59, 999);
-            setRemainingMs(Math.max(0, endOfDay.getTime() - now.getTime()));
-        };
-
-        resolveRemaining();
-        const timer = window.setInterval(resolveRemaining, 1000);
-        return () => window.clearInterval(timer);
-    }, [showTimer]);
 
     if (enrichedDeals.length === 0) {
         return null;
@@ -71,24 +58,6 @@ export default function FlashDeals({
     };
 
     const sectionClassName = `flash-deals${variant === "plain" ? " is-plain" : ""}`;
-    const hours = Math.floor(remainingMs / 3600000);
-    const minutes = Math.floor((remainingMs % 3600000) / 60000);
-    const seconds = Math.floor((remainingMs % 60000) / 1000);
-    const timerParts = [hours, minutes, seconds].map((value) =>
-        String(value).padStart(2, "0"),
-    );
-    const countdown = showTimer ? (
-        <div className="flash-deals-countdown">
-            <span className="flash-deals-countdown-label">Kết thúc sau</span>
-            <div className="flash-deals-timer" aria-label="Thời gian đếm ngược">
-                <span>{timerParts[0]}</span>
-                <span>:</span>
-                <span>{timerParts[1]}</span>
-                <span>:</span>
-                <span>{timerParts[2]}</span>
-            </div>
-        </div>
-    ) : null;
 
     const content = (
         <section className={sectionClassName} aria-label={title}>
@@ -98,8 +67,7 @@ export default function FlashDeals({
                         {title}
                     </h2>
                 </div>
-                {countdown}
-                <Link href="/products" className="flash-deals-all">
+                <Link href={viewAllHref} className="flash-deals-all">
                     Xem tất cả
                 </Link>
             </div>

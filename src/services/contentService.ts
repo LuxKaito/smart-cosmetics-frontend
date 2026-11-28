@@ -9,8 +9,9 @@ import type {
     PostContentFormat,
 } from "../types/content";
 
-export type PostType = "NEWS" | "REVIEW";
-export type BannerPosition = "HERO" | "BRAND" | "PROMO";
+export type PostType = "NEWS" | "REVIEW" | "POLICY";
+/** BESTSELLER: ảnh bên trái mục "Top bán chạy" của trang chủ. */
+export type BannerPosition = "HERO" | "BRAND" | "PROMO" | "BESTSELLER";
 
 export interface ContentBanner {
     id: string;
@@ -35,6 +36,7 @@ export class ContentRequestError extends Error {
 export const POST_TYPE_LABELS: Record<PostType, string> = {
     NEWS: "Tin tức LuxBerry",
     REVIEW: "Review mỹ phẩm",
+    POLICY: "Chính sách",
 };
 
 // Màu nền của thẻ bài khi bài không có ảnh bìa.
@@ -68,6 +70,7 @@ const prefix = () =>
 async function getData(
     path: string,
     params: Record<string, string | number | undefined> = {},
+    revalidate?: number,
 ): Promise<unknown> {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
@@ -78,8 +81,10 @@ async function getData(
     try {
         response = await fetch(`${prefix()}${path}${suffix}`, {
             headers: { Accept: "application/json" },
-            // Trang bài viết render động: admin gỡ hay sửa bài thì lần mở sau thấy ngay, không qua cache của Next.
-            cache: "no-store",
+            ...(revalidate !== undefined
+                ? { next: { revalidate } }
+                : // Trang bài viết render động: admin gỡ hay sửa bài thì lần mở sau thấy ngay, không qua cache của Next.
+                  { cache: "no-store" as const }),
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
     } catch {
@@ -145,7 +150,7 @@ function toPlainContent(content: string): { content: string; images: string[] } 
 
 const readPostType = (raw: RawRecord): PostType | "" => {
     const value = text(raw.type).toUpperCase();
-    return value === "NEWS" || value === "REVIEW" ? value : "";
+    return value === "NEWS" || value === "REVIEW" || value === "POLICY" ? value : "";
 };
 
 const readFormat = (raw: RawRecord): PostContentFormat =>
@@ -264,12 +269,16 @@ export async function fetchPostArticle(
     return toArticle(raw, 0, type);
 }
 
-/** Banner đang bật, đã sắp theo thứ tự; trả mảng rỗng khi API lỗi (vị trí đó không hiện banner). */
+/**
+ * Banner đang bật, đã sắp theo thứ tự; trả mảng rỗng khi API lỗi (vị trí đó không hiện banner).
+ * `revalidate` (giây) chỉ dùng ở server component: cho phép giữ kết quả trong Data Cache của Next.
+ */
 export async function fetchBanners(
     position?: BannerPosition,
+    revalidate?: number,
 ): Promise<ContentBanner[]> {
     try {
-        const data = await getData("/content/banners", { position });
+        const data = await getData("/content/banners", { position }, revalidate);
         return readItems(data)
             .filter(isRecord)
             .filter((item) => item.isActive !== false)

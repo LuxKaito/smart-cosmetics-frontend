@@ -7,7 +7,7 @@ Bộ tài liệu này là bản đồ nhanh cho Frontend của dự án. Mã ngu
 | Tác vụ | Đọc trước |
 | --- | --- |
 | Xác định framework, thư mục, API/state/style | `PROJECT_STRUCTURE.md` |
-| Tìm Header, Category Menu, Mega Menu, banner, Flash Sale, card, footer | `COMPONENT_MAP.md` |
+| Tìm Header, Category Menu, Mega Menu, banner, Deal hot, card, footer | `COMPONENT_MAP.md` |
 | Tìm route hoặc trang đang render component nào | `PAGE_MAP.md` |
 | Chỉnh CSS, Tailwind, responsive, màu, animation | `STYLING_RULES.md` |
 | Thêm/sửa component, hook, service hoặc state | `CODING_RULES.md` |

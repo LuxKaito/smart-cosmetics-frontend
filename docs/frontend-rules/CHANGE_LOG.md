@@ -1,5 +1,6 @@
 # Frontend documentation change log
 
+- 2026-11-29 — Trang chủ bỏ dữ liệu viết cứng: "FLASH SALE" + đồng hồ giả → "Deal hot" (`sort=-discountPercent`, lọc/sắp % giảm phía trình duyệt là phương án tạm); mega menu, "Chăm sóc toàn diện", tab "Top bán chạy" dựng từ `GET /products/categories`; "LuxBerry có gì HOT?" và "Danh mục nổi bật" = danh mục con bán chạy nhất (ảnh = SP bán chạy nhất); ảnh trái "Top bán chạy" = banner `BESTSELLER`. `app/page.tsx` tải sẵn dữ liệu trên server (HydrationBoundary), khu dưới màn hình đầu tải lười (`components/home/*`). `/chinh-sach-doi-tra` đọc bài POLICY. Xoá `src/data/*`, `useHomeData`, `NewsSection`, `QuickSection`, route `/verify-otp`, 2 file xlsx trong `public/`; `/orders`, `/change-password` chuyển hướng sang `/account/*`. `ProductCard` luôn dùng `next/image` (tối ưu ảnh CDN, `priority` cho 4 thẻ đầu trang danh sách).
 - 2026-11-06 — Tạo bản đồ cấu trúc, component, route, styling và quy trình chỉnh sửa dựa trên source `frontend_v2`; thêm hướng dẫn sử dụng tài liệu tại root `AGENTS.md`. Không thay đổi source Frontend.
 - 2026-11-06 — Thêm `HotProductsSection` vào trang chủ; nhóm theo danh mục sản phẩm API với cấu hình banner/link riêng và cập nhật component/page map.
 - 2026-11-06 — Dùng `ProductCard` chung cho “LUXBERRY CÓ GÌ HOT?” ở chế độ chỉ dữ liệu thật, đồng bộ style thẻ với khu “Bán chạy”.

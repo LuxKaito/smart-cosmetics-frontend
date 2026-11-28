@@ -230,14 +230,18 @@ const htmlBodyClass = [
     "[&_hr]:border-[#F4DEE6] [&_strong]:text-[#2B1B24]",
 ].join(" ");
 
-export default function EditorialDetailPage({
+/**
+ * Thân bài viết: bài HTML (đã lọc lại bằng `sanitizePostHtml`) hoặc bài TEXT dựng thành tiêu đề, danh sách, ảnh.
+ * Dùng chung cho trang bài viết và trang chính sách (`/chinh-sach-doi-tra`). Chỉ gọi trong server component.
+ */
+export function EditorialArticleBody({
     article,
-    listingHref,
     listingLabel,
+    className = "mt-8",
 }: {
     article: EditorialArticle;
-    listingHref: string;
     listingLabel: string;
+    className?: string;
 }) {
     const isHtml = article.contentFormat === "HTML";
     // Bài HTML đã được catalog lọc khi ghi; lọc lần nữa ở đây (server component) với cùng danh sách cho phép.
@@ -347,6 +351,27 @@ export default function EditorialDetailPage({
         );
     });
 
+    return isHtml ? (
+        <div
+            className={`${className} ${htmlBodyClass}`}
+            dangerouslySetInnerHTML={{ __html: html }}
+        />
+    ) : (
+        <div className={`${className} space-y-6 text-[15px] leading-7 text-[#5A4850]`}>
+            {contentNodes}
+        </div>
+    );
+}
+
+export default function EditorialDetailPage({
+    article,
+    listingHref,
+    listingLabel,
+}: {
+    article: EditorialArticle;
+    listingHref: string;
+    listingLabel: string;
+}) {
     return (
         <div className="min-h-screen bg-[#FFF9FB] text-[#2B1B24]">
             <Header />
@@ -400,16 +425,7 @@ export default function EditorialDetailPage({
                             </p>
                         ) : null}
 
-                        {isHtml ? (
-                            <div
-                                className={`mt-8 ${htmlBodyClass}`}
-                                dangerouslySetInnerHTML={{ __html: html }}
-                            />
-                        ) : (
-                            <div className="mt-8 space-y-6 text-[15px] leading-7 text-[#5A4850]">
-                                {contentNodes}
-                            </div>
-                        )}
+                        <EditorialArticleBody article={article} listingLabel={listingLabel} />
                     </div>
                 </article>
             </main>

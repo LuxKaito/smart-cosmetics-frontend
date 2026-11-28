@@ -12,11 +12,11 @@
 | Yêu cầu | Điểm bắt đầu |
 | --- | --- |
 | Header, navigation, danh mục, Mega Menu | `components/layout/Header.tsx`, `components/ui/CategorySidebar.tsx`, styles tương ứng |
-| Banner, Flash Sale, danh mục nổi bật trang chủ | `components/layout/HomePage.tsx`, component `components/ui/*`, `data/homeData.ts` |
+| Banner, Deal hot, danh mục nổi bật trang chủ | `app/page.tsx` (tải sẵn), `components/layout/HomePage.tsx`, `components/home/*`, component `components/ui/*` |
 | Danh sách/chi tiết sản phẩm | `app/products/*`, `components/ui/ProductSection.tsx`, `ProductCard.tsx`, `services/productService.ts` |
 | Tài khoản/đăng nhập | route tương ứng trong `app/`, `components/account/*`, `components/auth/*`, `services/authService.ts`, auth store |
 | Giỏ hàng/checkout/đơn | `app/cart`, `app/checkout`, `components/orders/*`, service/store/type tương ứng |
-| Review/tin | `app/review-my-pham`, `app/tin-tuc-luxberry`, `components/editorial/*`, `data/editorialContent.ts` |
+| Review/tin/chính sách | `app/review-my-pham`, `app/tin-tuc-luxberry`, `app/chinh-sach-doi-tra`, `components/editorial/*` |
 | Admin/staff | `app/admin/*` hoặc `app/staff/*`, route `layout.tsx`, component/service cùng domain |
 | Chatbot | `app/chatbot/ChatbotWidget.tsx`, `hooks/useChatbot.ts`, `services/chatbotService.ts` |
 

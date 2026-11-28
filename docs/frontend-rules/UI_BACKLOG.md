@@ -42,7 +42,7 @@ Cách đọc:
 | M10 | Vừa | Giá viết `1.000đ`, `1.000 đ`, hoặc "Liên hệ" | `cart`, `checkout`, `ProductCard`, các trang admin, chatbot | Một hàm định dạng giá chung: `1.000 ₫` hoặc `1.000đ` (bạn chọn một) | |
 | M11 | Vừa | Định dạng ngày giờ khác nhau, chỉ một chỗ đặt múi giờ Việt Nam | đơn hàng, admin, chatbot, phân tích da | Một hàm định dạng ngày chung, múi giờ Asia/Ho_Chi_Minh | |
 | M12 | Vừa | Route trùng không chuyển hướng: `/orders` và `/account/orders`; `/change-password` và `/account/change-password` | `app/orders`, `app/change-password` | Giữ bản trong `/account`, bản cũ chuyển hướng | |
-| M13 | Vừa | Trang `verify-otp` còn ghi "SMART COSMETICS" (các trang khác là LuxBerry) | `app/verify-otp/page.tsx` | Đổi thành LuxBerry, hoặc bỏ trang nếu không còn dùng | |
+| M13 | Vừa | Trang `verify-otp` còn ghi "SMART COSMETICS" (các trang khác là LuxBerry) | `app/verify-otp/page.tsx` | Đổi thành LuxBerry, hoặc bỏ trang nếu không còn dùng | Đã xoá route (29/11) |
 | M16 (phần còn lại) | Vừa | Các form khác (địa chỉ, đổi mật khẩu…) vẫn dùng `useState` tự kiểm tra | `components/account/*` | Chuyển dần sang react-hook-form + zod | |
 | M17 | Vừa | Điểm ngắt responsive rời rạc (~20 giá trị trong CSS cũ, Tailwind dùng 640/768/1024/1280). Chưa kiểm tra trên máy thật | `styles/legacy.css`, `styles/palette.css` | Kiểm tra trên điện thoại trước, rồi gom về điểm ngắt của Tailwind | |
 
@@ -68,7 +68,7 @@ Cách đọc:
 
 | Vấn đề | Các hướng | Chốt |
 |---|---|---|
-| Mục "Flash sale" ở trang chủ có đồng hồ đếm ngược nhưng backend không có khái niệm flash sale | (1) giữ như trang trí; (2) đổi tên thành "Ưu đãi nổi bật", bỏ đồng hồ; (3) làm flash sale thật (giá theo khung giờ, giới hạn số lượng) | |
+| Mục "Flash sale" ở trang chủ có đồng hồ đếm ngược nhưng backend không có khái niệm flash sale | (1) giữ như trang trí; (2) đổi tên thành "Ưu đãi nổi bật", bỏ đồng hồ; (3) làm flash sale thật (giá theo khung giờ, giới hạn số lượng) | Đổi thành "Deal hot" (giảm giá thật, bỏ đồng hồ) — 29/11 |
 | Thư viện ảnh: ảnh đã tải lên không có chỗ xem lại hay xoá | (1) để nguyên; (2) thêm trang liệt kê ảnh, xoá ảnh không còn dùng | |
 | Khách đăng ký trước khi nối chatbot chưa có email nhận lịch hẹn bên chatbot (API `/ai/account/email` đã có) | (1) đồng bộ lại một lần toàn bộ khách cũ; (2) để khách tự xác nhận email khi đặt lịch | |
 | Đổi vai trò và phòng ban người dùng đang là hai lần gọi riêng | (1) để nguyên; (2) gộp một lần gọi để không lệch khi một bên lỗi | |

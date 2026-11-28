@@ -230,7 +230,7 @@ export default function LoginPage() {
 
                             <div className="flex items-center justify-between text-sm text-[#7A6A70]">
                                 <Link
-                                    href="/change-password"
+                                    href="/account/change-password"
                                     className="hover:text-[#F999B7]">
                                     Quên mật khẩu?
                                 </Link>

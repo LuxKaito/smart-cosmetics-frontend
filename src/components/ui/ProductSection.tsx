@@ -34,6 +34,8 @@ function buildPagination(currentPage: number, totalPages: number): Array<number 
     return [1, "ellipsis", currentPage - 1, currentPage, currentPage + 1, "ellipsis", totalPages];
 }
 
+// Ảnh thẻ trong lưới: 2 cột (< 640px), 3 cột (< 1280px), 4 cột cạnh cột lọc.
+const GRID_IMAGE_SIZES = "(max-width: 639px) 48vw, (max-width: 1279px) 30vw, 240px";
 const GRID_CLASS = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 xl:grid-cols-4";
 
 export interface ProductSectionProps {
@@ -248,7 +250,7 @@ export default function ProductSection({
                         className={`${GRID_CLASS} transition-opacity ${isFetching ? "opacity-60" : ""}`}
                         aria-busy={isFetching}>
                         {displayedProducts.map((item, index) => (
-                            <ProductCard key={`${item._id || item.id}-${index}`} item={item} />
+                            <ProductCard key={`${item._id || item.id}-${index}`} item={item} priority={index < 4} sizes={GRID_IMAGE_SIZES} />
                         ))}
                     </div>
                 )}

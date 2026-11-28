@@ -3,59 +3,36 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { Product } from "../../types/product";
-import { hotProductGroups } from "../../data/hotProductGroups";
+import { canOptimizeImage } from "../../lib/images";
+import type { SubcategoryGroup } from "../home/homeQueries";
 import ProductCard from "./ProductCard";
 
-const normalizeCategory = (value: string) =>
-    value
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .trim()
-        .toLocaleLowerCase("vi");
+/** Số nhóm tối đa (2 nhóm mỗi trang) và số sản phẩm hiện trong mỗi nhóm. */
+const MAX_GROUPS = 12;
+const PRODUCTS_PER_GROUP = 2;
 
-function productMatchesGroup(
-    product: Product,
-    category: string,
-    subcategory: string,
-) {
-    const categoryValues = [product.category, product.category_level_1].filter(
-        (value): value is string => Boolean(value),
-    );
-    const subcategoryValues = [
-        product.subcategory,
-        product.category_level_2,
-        product.product_type,
-    ].filter((value): value is string => Boolean(value));
-    const targetCategory = normalizeCategory(category);
-    const targetSubcategory = normalizeCategory(subcategory);
-
-    return (
-        categoryValues.some((value) => normalizeCategory(value) === targetCategory) &&
-        subcategoryValues.some((value) => normalizeCategory(value) === targetSubcategory)
-    );
-}
-
+/**
+ * "LuxBerry có gì HOT?": mỗi nhóm là một danh mục con (cây `GET /products/categories`), xếp theo lượt bán; sản phẩm
+ * là các sản phẩm bán chạy nhất của nhóm (`sort=-soldCount`), ảnh nhóm là ảnh sản phẩm bán chạy nhất.
+ * Chỉ lấy nhóm có đủ 2 sản phẩm để hai thẻ trong nhóm luôn cân nhau.
+ */
 export default function HotProductsSection({
-    products,
+    groups,
 }: {
-    products: Product[];
+    groups: SubcategoryGroup[];
 }) {
     const [activePage, setActivePage] = useState(0);
 
     const populatedGroups = useMemo(
         () =>
-            hotProductGroups
+            groups
+                .filter((group) => group.products.length >= PRODUCTS_PER_GROUP)
+                .slice(0, MAX_GROUPS)
                 .map((group) => ({
                     ...group,
-                    products: products
-                        .filter((product) =>
-                            productMatchesGroup(product, group.category, group.subcategory),
-                        )
-                        .slice(0, 2),
-                }))
-                .filter((group) => group.products.length > 0),
-        [products],
+                    products: group.products.slice(0, PRODUCTS_PER_GROUP),
+                })),
+        [groups],
     );
 
     const pages = useMemo(() => {
@@ -110,22 +87,29 @@ export default function HotProductsSection({
                         className={`hot-products-slide${visibleGroups.length === 1 ? " is-single" : ""}`}
                         aria-live="polite">
                         {visibleGroups.map((group) => (
-                            <article className="hot-products-group" key={group.id}>
-                                <div className="hot-products-banner">
-                                    {group.bannerImage ? (
+                            <article className="hot-products-group" key={group.key}>
+                                <Link
+                                    href={group.href}
+                                    className="hot-products-banner hot-products-banner--product"
+                                    aria-label={`Xem ${group.subcategory}`}>
+                                    {group.image ? (
                                         <Image
-                                            src={group.bannerImage}
+                                            src={group.image}
                                             alt=""
                                             fill
-                                            sizes="(max-width: 720px) 100vw, 50vw"
+                                            sizes="(max-width: 720px) 45vw, 280px"
                                             className="hot-products-banner-image"
-                                            unoptimized
+                                            unoptimized={!canOptimizeImage(group.image)}
                                         />
                                     ) : null}
-                                </div>
+                                    <span className="hot-products-banner-caption">
+                                        <small>{group.category}</small>
+                                        <strong>{group.subcategory}</strong>
+                                    </span>
+                                </Link>
 
                                 <div className="hot-products-group-heading">
-                                    <h3>{group.title}</h3>
+                                    <h3>{group.subcategory}</h3>
                                     <Link href={group.href} className="view-more-action">Xem thêm</Link>
                                 </div>
 

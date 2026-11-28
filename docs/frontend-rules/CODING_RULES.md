@@ -12,7 +12,7 @@
 - State chỉ dùng trong một UI: React state trong component/hook. State auth/cart dùng các Zustand store đã có (`authStore`, `cartStore`).
 - Server data/cache: dùng TanStack Query theo convention `AppProviders`; tránh tạo cache/store song song cho cùng dữ liệu.
 - Đặt request theo domain trong `src/services/`; sử dụng `src/lib/apiClient.ts` và `src/lib/config.ts` theo luồng hiện hữu. Dùng `SERVER_API_PREFIX` cho server-side request cần URL nội bộ.
-- Dữ liệu editorial/trang chủ cố định nằm ở `src/data/`; API response và domain types ở `src/types/`.
+- Dữ liệu trang chủ, bài viết, chính sách lấy từ API (không giữ bản sao tĩnh); API response và domain types ở `src/types/`.
 - Lỗi API qua `src/lib/errors.ts`; kiểm tra service/type/store liên quan trước khi thay đổi luồng dữ liệu.
 
 ## Tổ chức và tái sử dụng

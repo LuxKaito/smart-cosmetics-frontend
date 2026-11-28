@@ -18,23 +18,19 @@ interface BrandShowcaseItem {
     href: string;
 }
 
-interface BrandStripProps {
-    // Không còn dùng: danh sách thương hiệu lấy từ banner BRAND của API. Giữ để HomePage.tsx cũ vẫn biên dịch;
-    // HomePage bỏ prop này thì xoá luôn.
-    brandShowcase?: unknown;
-}
-
 // Ảnh từ máy chủ khác (CDN, tệp do BFF phát) không đi qua bộ tối ưu ảnh của Next.
 const isRemoteImage = (src: string) => /^https?:\/\//i.test(src);
 
 // "Top thương hiệu nổi bật": banner vị trí BRAND do quản trị viên cấu hình (ảnh, tên ở tiêu đề, liên kết).
 // API là nguồn duy nhất; chưa có banner BRAND đang bật (hoặc API lỗi) thì không hiện khu này.
-export default function BrandStrip(_props: BrandStripProps) {
-    const { data: banners = [] } = useQuery({
-        queryKey: ["content-banners", "BRAND"],
-        queryFn: () => fetchBanners("BRAND"),
+// Dùng chung khoá ["content-banners"] (mọi vị trí) với HeroBanners: trang chủ đã tải sẵn trên server.
+export default function BrandStrip() {
+    const { data: allBanners = [] } = useQuery({
+        queryKey: ["content-banners"],
+        queryFn: () => fetchBanners(),
         staleTime: 5 * 60 * 1000,
     });
+    const banners = allBanners.filter((banner) => banner.position === "BRAND");
     const items: BrandShowcaseItem[] = banners.map((banner) => ({
         id: banner.id,
         name: banner.title,

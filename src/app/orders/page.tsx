@@ -1,3 +1,6 @@
-import OrderHistoryPage from "../../components/orders/OrderHistoryPage";
+import { redirect } from "next/navigation";
 
-export default OrderHistoryPage;
+// Trang cũ: lịch sử đơn hàng nằm ở /account/orders.
+export default function LegacyOrdersPage() {
+    redirect("/account/orders");
+}

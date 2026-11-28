@@ -296,14 +296,24 @@ export class ProductRequestError extends Error {
     }
 }
 
-async function getProductJson(path: string, params?: URLSearchParams): Promise<unknown> {
+/**
+ * `revalidate` (giây): cho phép server giữ kết quả trong Data Cache của Next (trang chủ, danh mục). Không truyền thì
+ * gọi thẳng mỗi lần (trang chi tiết: giá, tồn kho phải mới).
+ */
+async function getProductJson(
+    path: string,
+    params?: URLSearchParams,
+    revalidate?: number,
+): Promise<unknown> {
     const suffix = params && params.toString() ? `?${params.toString()}` : "";
     let response: Response;
     try {
         response = await fetch(`${fetchPrefix()}${path}${suffix}`, {
             headers: { Accept: "application/json" },
-            // Giá, tồn kho đổi liên tục: không qua cache của Next.
-            cache: "no-store",
+            ...(revalidate !== undefined
+                ? { next: { revalidate } }
+                : // Giá, tồn kho đổi liên tục: không qua cache của Next.
+                  { cache: "no-store" as const }),
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
     } catch {
@@ -331,17 +341,37 @@ export async function requestProductDetail(id: string): Promise<Product | null> 
     }
 }
 
-/** Danh sách sản phẩm còn hàng theo danh mục / thương hiệu (khối "Sản phẩm liên quan"). */
+/** Danh sách sản phẩm còn hàng theo danh mục / thương hiệu (khối "Sản phẩm liên quan", trang chủ). */
 export async function requestProductList(query: {
     category?: string;
     brand?: string;
     limit?: number;
     sort?: string;
+    /** Giây giữ kết quả trong Data Cache của Next; không truyền thì không cache. */
+    revalidate?: number;
 }): Promise<Product[]> {
     const params = new URLSearchParams({ inStock: "true", limit: String(query.limit ?? 12) });
     if (query.category) params.set("category", query.category);
     if (query.brand) params.set("brand", query.brand);
     if (query.sort) params.set("sort", query.sort);
-    const data = await getProductJson("/products", params);
+    const data = await getProductJson("/products", params, query.revalidate);
     return normalizeList(data as { items?: Product[] } | null).filter(isAvailableProduct);
+}
+
+/**
+ * Cây danh mục (`GET /products/categories`) gọi bằng fetch cho server component; cùng dạng với
+ * `fetchProductCategories` để dùng chung khoá React Query `["product-categories"]`. Lỗi thì ném `ProductRequestError`.
+ */
+export async function requestProductCategories(revalidate?: number): Promise<{
+    categories: string[];
+    subcategoriesByCategory: Record<string, string[]>;
+}> {
+    const data = (await getProductJson("/products/categories", undefined, revalidate)) as {
+        categories?: string[];
+        subcategoriesByCategory?: Record<string, string[]>;
+    } | null;
+    return {
+        categories: data?.categories || [],
+        subcategoriesByCategory: data?.subcategoriesByCategory || {},
+    };
 }
