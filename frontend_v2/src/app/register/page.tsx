@@ -3,7 +3,6 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -15,7 +14,6 @@ import TactileButton from "../../components/ui/TactileButton";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { registerUser } from "../../services/authService";
 import { getErrorMessage } from "../../lib/errors";
-import { useCartStore } from "../../stores/cartStore";
 
 const registerSchema = z
     .object({
@@ -30,8 +28,6 @@ const registerSchema = z
     });
 
 export default function RegisterPage() {
-    const router = useRouter();
-    const refreshCart = useCartStore((state) => state.refresh);
     const [redirect, setRedirect] = useState("/");
     const [statusMessage, setStatusMessage] = useState("");
     const [isRegistered, setIsRegistered] = useState(false);
@@ -79,11 +75,6 @@ export default function RegisterPage() {
         }
     };
 
-    const handleGoogleSuccess = async () => {
-        await refreshCart();
-        router.push(redirect);
-    };
-
     return (
         <div className="min-h-screen bg-[#FFF7FA] text-[#2B1B24]">
             <Header />
@@ -106,11 +97,7 @@ export default function RegisterPage() {
                             onSubmit={handleSubmit(onSubmit)}>
                             <GoogleSignInButton
                                 text="signup_with"
-                                onLoginSuccess={handleGoogleSuccess}
-                                onLoginError={(message) => {
-                                    setStatusMessage(message);
-                                    setIsRegistered(false);
-                                }}
+                                redirect={redirect}
                             />
 
                             <button

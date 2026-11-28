@@ -260,11 +260,8 @@ export async function GET(request: NextRequest) {
         );
     }
 
-    const apiKey =
-        process.env.VIETMAP_API_KEY ||
-        process.env.VIETMAP_AUTOCOMPLETE_API_KEY ||
-        process.env.NEXT_PUBLIC_VIETMAP_API_KEY ||
-        "";
+    // Khoá chỉ dùng phía server (route này), không đặt tiền tố NEXT_PUBLIC_ để không bị nhúng vào mã gửi trình duyệt.
+    const apiKey = process.env.VIETMAP_API_KEY || "";
     if (!apiKey) {
         return NextResponse.json(
             {
