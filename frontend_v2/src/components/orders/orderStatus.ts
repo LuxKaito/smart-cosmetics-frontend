@@ -1,144 +1,235 @@
-import type { OrderItem } from "../../services/orderService";
+// Nguồn duy nhất cho nhãn, màu và quy tắc chuyển trạng thái đơn hàng; khách, nhân viên và quản trị dùng chung.
+// Quy tắc nghiệp vụ là của backend: bảng dưới đây chép lại `TRANSITIONS`, `checkCustomerCancel` và
+// `ORDER_STATUS_LABELS` trong `apps/order/src/app/modules/order/utils/order-state.util.ts`, và
+// `PAYMENT_METHOD` / `PAYMENT_STATUS` trong `libs/constants/src/lib/enum/order.enum.ts`. Đổi bên đó thì đổi ở đây.
 
-export type TimelineState = "done" | "current" | "pending" | "failed";
+import type { OrderStatusHistoryEntry } from "../../services/orderService";
+
+export type StatusTone = "amber" | "blue" | "violet" | "emerald" | "rose" | "slate";
+
+/** Lớp Tailwind theo tông màu, dùng cho mọi badge và ô chọn trạng thái. */
+export const STATUS_TONE_CLASS: Record<StatusTone, string> = {
+    amber: "border-amber-200 bg-amber-50 text-amber-700",
+    blue: "border-blue-200 bg-blue-50 text-blue-700",
+    violet: "border-violet-200 bg-violet-50 text-violet-700",
+    emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    rose: "border-rose-200 bg-rose-50 text-rose-700",
+    slate: "border-slate-200 bg-slate-50 text-slate-600",
+};
+
+interface StatusMeta {
+    label: string;
+    tone: StatusTone;
+}
+
+interface OrderStatusMeta extends StatusMeta {
+    // Mã màu cho biểu đồ (SVG cần mã màu), cùng tông với badge; hai trạng thái chờ khác sắc độ để tách lát.
+    chartColor: string;
+}
+
+/** Trạng thái đơn hiển thị ra ngoài, theo thứ tự vòng đời (`VISIBLE_ORDER_STATUSES` của backend). */
+export const ORDER_STATUSES = [
+    "PENDING_PAYMENT",
+    "PENDING_CONFIRMATION",
+    "CONFIRMED",
+    "SHIPPING",
+    "DELIVERED",
+    "CANCELLED",
+    "RETURNED",
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/** Nhãn khớp `ORDER_STATUS_LABELS` của backend (cũng là nhãn API thống kê trả về). */
+export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
+    PENDING_PAYMENT: { label: "Chờ thanh toán", tone: "amber", chartColor: "#FCD34D" },
+    PENDING_CONFIRMATION: { label: "Chờ xác nhận", tone: "amber", chartColor: "#F59E0B" },
+    CONFIRMED: { label: "Đang xử lý", tone: "blue", chartColor: "#3B82F6" },
+    SHIPPING: { label: "Đang giao", tone: "violet", chartColor: "#8B5CF6" },
+    DELIVERED: { label: "Hoàn thành", tone: "emerald", chartColor: "#10B981" },
+    CANCELLED: { label: "Đã hủy", tone: "rose", chartColor: "#F43F5E" },
+    // RETURNED chỉ có ở đơn lịch sử nhập từ dữ liệu chatbot; hệ thống chưa có luồng trả hàng.
+    RETURNED: { label: "Đã trả hàng", tone: "slate", chartColor: "#94A3B8" },
+};
+
+const isOrderStatus = (status?: string): status is OrderStatus =>
+    Boolean(status && Object.prototype.hasOwnProperty.call(ORDER_STATUS_META, status));
+
+/** Trạng thái kết thúc: không còn thao tác nào. */
+export const FINAL_ORDER_STATUSES: OrderStatus[] = ["DELIVERED", "CANCELLED", "RETURNED"];
+
+export const isFinalOrderStatus = (status?: string) =>
+    FINAL_ORDER_STATUSES.includes(status as OrderStatus);
+
+export const formatOrderStatus = (status?: string) =>
+    isOrderStatus(status) ? ORDER_STATUS_META[status].label : status || "Chưa cập nhật";
+
+export const getOrderStatusTone = (status?: string): StatusTone =>
+    isOrderStatus(status) ? ORDER_STATUS_META[status].tone : "slate";
+
+export const getOrderStatusChartColor = (status?: string) =>
+    isOrderStatus(status) ? ORDER_STATUS_META[status].chartColor : "#CBD5E1";
+
+/** Thứ tự vòng đời của trạng thái (để sắp xếp số liệu thống kê); trạng thái lạ xếp cuối. */
+export const orderStatusRank = (status?: string) => {
+    const index = ORDER_STATUSES.indexOf(status as OrderStatus);
+    return index === -1 ? ORDER_STATUSES.length : index;
+};
+
+// ---------- Phương thức thanh toán ----------
+
+/** Phương thức theo thứ tự hiển thị (bộ lọc, thống kê). */
+export const PAYMENT_METHODS = ["COD", "SEPAY", "CASH", "BANK_TRANSFER", "MOMO", "ZALOPAY", "CARD"] as const;
+
+// Khi đặt hàng chỉ có COD và SEPAY; các phương thức còn lại chỉ có ở đơn cũ nhập từ dữ liệu chatbot.
+// Nhãn khớp `PAYMENT_METHOD_LABELS` của backend, trừ COD và SEPAY được ghi rõ hơn cho khách
+// (backend ghi "COD" và "Chuyển khoản"; SEPAY cần phân biệt với BANK_TRANSFER của đơn cũ).
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+    COD: "Thanh toán khi nhận hàng (COD)",
+    SEPAY: "Chuyển khoản (quét mã QR)",
+    CASH: "Tiền mặt",
+    BANK_TRANSFER: "Chuyển khoản",
+    MOMO: "Ví MoMo",
+    ZALOPAY: "ZaloPay",
+    CARD: "Thẻ tín dụng",
+};
+
+export const formatPaymentMethod = (method?: string) =>
+    PAYMENT_METHOD_LABELS[method || ""] || method || "Chưa cập nhật";
+
+// ---------- Trạng thái thanh toán ----------
+
+/** Lý do backend ghi khi đơn chuyển khoản quá hạn: thanh toán thành FAILED kèm lý do này (không có trạng thái EXPIRED). */
+export const PAYMENT_EXPIRED_REASON = "PAYMENT_EXPIRED";
+
+export const PAYMENT_STATUS_META: Record<string, StatusMeta> = {
+    UNPAID: { label: "Chưa thanh toán", tone: "amber" },
+    PENDING: { label: "Chờ thanh toán", tone: "amber" },
+    PAID: { label: "Đã thanh toán", tone: "emerald" },
+    FAILED: { label: "Thanh toán thất bại", tone: "rose" },
+    CANCELLED: { label: "Đã hủy thanh toán", tone: "rose" },
+};
+
+export const isPaymentExpired = (status?: string, failureReason?: string | null) =>
+    status === "FAILED" && failureReason === PAYMENT_EXPIRED_REASON;
+
+export const formatPaymentStatus = (status?: string, failureReason?: string | null) => {
+    if (isPaymentExpired(status, failureReason)) return "Hết hạn thanh toán";
+    return PAYMENT_STATUS_META[status || ""]?.label || status || "Chưa cập nhật";
+};
+
+export const getPaymentStatusTone = (status?: string): StatusTone =>
+    PAYMENT_STATUS_META[status || ""]?.tone || "slate";
+
+// ---------- Thao tác của khách ----------
+
+/** Khách tự huỷ được đơn chờ thanh toán hoặc chờ xác nhận, và chưa thanh toán (`checkCustomerCancel`). */
+export const canCancelOrder = (order: { orderStatus: string; paymentStatus: string }) =>
+    ["PENDING_PAYMENT", "PENDING_CONFIRMATION"].includes(order.orderStatus) &&
+    order.paymentStatus !== "PAID";
+
+// Đơn chuyển khoản còn chờ tiền thì khách quay lại trang mã QR để trả.
+export const canPayOrder = (order: { paymentMethod: string; paymentStatus: string; orderStatus: string }) =>
+    order.paymentMethod === "SEPAY" &&
+    order.orderStatus === "PENDING_PAYMENT" &&
+    ["UNPAID", "PENDING"].includes(order.paymentStatus);
+
+export const getPaymentPagePath = (orderCode: string) =>
+    `/checkout/payment?orderId=${encodeURIComponent(orderCode)}`;
+
+// ---------- Thao tác của nhân viên (và quản trị viên, có đủ quyền nhân viên) ----------
+
+/**
+ * Thao tác nhân viên làm được theo bảng chuyển trạng thái của backend:
+ * - PENDING_PAYMENT: không có (chỉ hệ thống khi nhận đủ tiền / hết hạn, hoặc khách tự huỷ).
+ * - PENDING_CONFIRMATION: xác nhận (`/confirm`) hoặc từ chối (`/reject`, quyền `order.reject`, bắt buộc lý do).
+ * - CONFIRMED: chuyển sang đang giao (`/status`) hoặc huỷ (`/cancel`, bắt buộc lý do).
+ * - SHIPPING: giao xong (`/status`) hoặc huỷ (`/cancel`, bắt buộc lý do).
+ * Backend cũng nhận `/cancel` cho đơn chờ xác nhận (cùng saga huỷ); giao diện dùng "Từ chối" cho trường hợp đó.
+ */
+export type StaffOrderAction = "confirm" | "reject" | "ship" | "deliver" | "cancel";
+
+export const STAFF_ORDER_ACTION_LABELS: Record<StaffOrderAction, string> = {
+    confirm: "Xác nhận đơn",
+    reject: "Từ chối đơn",
+    ship: "Chuyển sang đang giao",
+    deliver: "Đã giao xong",
+    cancel: "Hủy đơn",
+};
+
+const STAFF_ACTIONS_BY_STATUS: Partial<Record<OrderStatus, StaffOrderAction[]>> = {
+    PENDING_CONFIRMATION: ["confirm", "reject"],
+    CONFIRMED: ["ship", "cancel"],
+    SHIPPING: ["deliver", "cancel"],
+};
+
+export const getStaffOrderActions = (status?: string): StaffOrderAction[] =>
+    isOrderStatus(status) ? STAFF_ACTIONS_BY_STATUS[status] || [] : [];
+
+/** Thao tác cần lý do (mở hộp thoại nhập lý do). */
+export const staffActionNeedsReason = (action: StaffOrderAction) =>
+    action === "reject" || action === "cancel";
+
+// ---------- Dòng thời gian ----------
+
+export type TimelineState = "done" | "current" | "failed";
 
 export interface OrderTimelineStep {
     key: string;
+    status: string;
     label: string;
     state: TimelineState;
-    icon?: "truck";
+    at?: string;
+    actor?: string;
+    reason?: string | null;
 }
 
-const orderStatusRank: Record<string, number> = {
-    PENDING_PAYMENT: 0,
-    PENDING_CONFIRMATION: 1,
-    CONFIRMED: 2,
-    SHIPPING: 3,
-    DELIVERED: 4,
+export interface TimelineOrder {
+    orderStatus: string;
+    createdAt?: string;
+    user?: { _id?: string };
+    statusHistory?: OrderStatusHistoryEntry[];
+}
+
+export type TimelineViewer = "customer" | "staff";
+
+/** Người đổi trạng thái là hệ thống (webhook SePay, tác vụ hết hạn), như `SYSTEM_ACTOR` của backend. */
+const SYSTEM_ACTOR = "SYSTEM";
+
+const actorLabel = (changedBy: string, order: TimelineOrder, viewer: TimelineViewer) => {
+    if (changedBy === SYSTEM_ACTOR) return "Hệ thống";
+    if (order.user?._id && changedBy === order.user._id) return viewer === "customer" ? "Bạn" : "Khách hàng";
+    return viewer === "customer" ? "Cửa hàng" : "Nhân viên";
 };
 
-export const canCancelOrder = (order: OrderItem) =>
-    !["CANCELLED", "DELIVERED"].includes(order.orderStatus) &&
-    order.paymentStatus !== "PAID";
-
-export const formatOrderStatus = (status?: string) => {
-    const labels: Record<string, string> = {
-        PENDING_PAYMENT: "Chờ thanh toán",
-        PENDING_CONFIRMATION: "Chờ xác nhận",
-        CONFIRMED: "Đang chuẩn bị hàng",
-        SHIPPING: "Đang giao hàng",
-        DELIVERED: "Giao hàng thành công",
-        CANCELLED: "Đã hủy",
-    };
-    return labels[status || ""] || status || "Chưa cập nhật";
+const stepState = (status: string, isLast: boolean): TimelineState => {
+    if (status === "CANCELLED" || status === "RETURNED") return "failed";
+    return isLast && !isFinalOrderStatus(status) ? "current" : "done";
 };
 
-export const formatPaymentStatus = (status?: string) => {
-    const labels: Record<string, string> = {
-        UNPAID: "Chưa thanh toán",
-        PENDING: "Chờ thanh toán",
-        PAID: "Đã thanh toán",
-        FAILED: "Thanh toán thất bại",
-        CANCELLED: "Đã hủy thanh toán",
-    };
-    return labels[status || ""] || status || "Chưa cập nhật";
-};
-
-export const getOrderTimeline = (order: OrderItem): OrderTimelineStep[] => {
-    const placed: OrderTimelineStep = {
-        key: "placed",
-        label: "Đã đặt hàng",
-        state: "done",
-    };
-
-    if (order.paymentStatus === "FAILED") {
+/**
+ * Dòng thời gian dựng từ `statusHistory` của API chi tiết (mỗi lần đổi trạng thái một dòng: giờ, người đổi, lý do).
+ * Đơn cũ nhập từ dữ liệu có sẵn có thể không có lịch sử: khi đó chỉ hiện trạng thái hiện tại, không đoán thêm bước.
+ */
+export const getOrderTimeline = (order: TimelineOrder, viewer: TimelineViewer): OrderTimelineStep[] => {
+    const history = (order.statusHistory || []).filter((entry) => isOrderStatus(entry.status));
+    if (!history.length) {
         return [
-            placed,
             {
-                key: "payment-failed",
-                label: "Thanh toán thất bại",
-                state: "failed",
+                key: `current-${order.orderStatus}`,
+                status: order.orderStatus,
+                label: formatOrderStatus(order.orderStatus),
+                state: stepState(order.orderStatus, true),
             },
         ];
     }
-
-    if (order.orderStatus === "CANCELLED" || order.paymentStatus === "CANCELLED") {
-        return [
-            placed,
-            {
-                key: "cancelled",
-                label: "Đã hủy",
-                state: "failed",
-            },
-        ];
-    }
-
-    if (order.orderStatus === "PENDING_PAYMENT") {
-        return [
-            placed,
-            {
-                key: "payment",
-                label: "Chờ thanh toán",
-                state: "current",
-            },
-            {
-                key: "confirmation",
-                label: "Chờ xác nhận",
-                state: "pending",
-            },
-            {
-                key: "preparing",
-                label: "Đang chuẩn bị hàng",
-                state: "pending",
-            },
-            {
-                key: "shipping",
-                label: "Đang giao hàng",
-                state: "pending",
-                icon: "truck",
-            },
-            {
-                key: "delivered",
-                label: "Giao hàng thành công",
-                state: "pending",
-            },
-        ];
-    }
-
-    const rank = orderStatusRank[order.orderStatus] ?? 1;
-    const steps: OrderTimelineStep[] = [placed];
-
-    if (order.paymentStatus === "PAID") {
-        steps.push({
-            key: "paid",
-            label: "Đã thanh toán",
-            state: "done",
-        });
-    }
-
-    steps.push(
-        {
-            key: "confirmation",
-            label: rank > 1 ? "Đã xác nhận" : "Chờ xác nhận",
-            state: rank > 1 ? "done" : "current",
-        },
-        {
-            key: "preparing",
-            label: "Đang chuẩn bị hàng",
-            state: rank > 2 ? "done" : rank === 2 ? "current" : "pending",
-        },
-        {
-            key: "shipping",
-            label: "Đang giao hàng",
-            state: rank > 3 ? "done" : rank === 3 ? "current" : "pending",
-            icon: "truck",
-        },
-        {
-            key: "delivered",
-            label: "Giao hàng thành công",
-            state: rank === 4 ? "done" : "pending",
-        },
-    );
-
-    return steps;
+    return history.map((entry, index) => ({
+        key: `${entry.status}-${entry.createdAt}-${index}`,
+        status: entry.status,
+        label: formatOrderStatus(entry.status),
+        state: stepState(entry.status, index === history.length - 1),
+        at: entry.createdAt,
+        actor: actorLabel(entry.changedBy, order, viewer),
+        reason: entry.reason,
+    }));
 };

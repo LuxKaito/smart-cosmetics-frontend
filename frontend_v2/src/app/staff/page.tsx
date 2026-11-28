@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { ClipboardList, Clock, ContactRound, PackageCheck, Truck, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
+import { formatOrderStatus } from "../../components/orders/orderStatus";
+import { formatUnavailableSources } from "../../services/adminShared";
 import StaffStatCard from "../../components/staff/StaffStatCard";
 import { staffService } from "../../services/staffService";
 import type { StaffOverview } from "../../types/staff";
@@ -15,6 +17,7 @@ const emptyOverview: StaffOverview = {
         shipping: 0,
         completed: 0,
         cancelled: 0,
+        returned: 0,
     },
     customers: {
         total: 0,
@@ -23,16 +26,21 @@ const emptyOverview: StaffOverview = {
         verified: 0,
         unverified: 0,
     },
+    unavailable: [],
 };
 
 export default function StaffDashboardPage() {
     const [overview, setOverview] = useState(emptyOverview);
+    const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState("");
 
     useEffect(() => {
         void staffService
             .overview()
-            .then(setOverview)
+            .then((data) => {
+                setOverview(data);
+                setLoaded(true);
+            })
             .catch((requestError) => {
                 setError(
                     requestError instanceof Error
@@ -41,6 +49,12 @@ export default function StaffDashboardPage() {
                 );
             });
     }, []);
+
+    // Chưa tải xong, tải lỗi, hoặc nguồn khách hàng không trả lời: hiện "--" thay vì số 0 giả.
+    const customersUnavailable = (overview.unavailable || []).includes("user-access");
+    const unavailableText = formatUnavailableSources(overview.unavailable);
+    const orderValue = (value: number) => (loaded ? String(value ?? 0) : "--");
+    const customerValue = (value: number) => (loaded && !customersUnavailable ? String(value ?? 0) : "--");
 
     return (
         <div className="space-y-6">
@@ -55,13 +69,18 @@ export default function StaffDashboardPage() {
                     {error}
                 </p>
             ) : null}
+            {unavailableText ? (
+                <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                    Không lấy được {unavailableText}; các ô tương ứng tạm để trống, vui lòng tải lại sau.
+                </p>
+            ) : null}
             <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <StaffStatCard label="Tổng đơn hàng" value={String(overview.orders.total)} icon={ClipboardList} />
-                <StaffStatCard label="Chờ xác nhận" value={String(overview.orders.pending)} icon={Clock} />
-                <StaffStatCard label="Đang giao" value={String(overview.orders.shipping)} icon={Truck} />
-                <StaffStatCard label="Hoàn thành" value={String(overview.orders.completed)} icon={PackageCheck} />
-                <StaffStatCard label="Tổng khách hàng" value={String(overview.customers.total)} icon={UsersRound} />
-                <StaffStatCard label="Khách đang hoạt động" value={String(overview.customers.active)} icon={ContactRound} />
+                <StaffStatCard label="Tổng đơn hàng" value={orderValue(overview.orders.total)} icon={ClipboardList} />
+                <StaffStatCard label="Chờ thanh toán / xác nhận" value={orderValue(overview.orders.pending)} icon={Clock} />
+                <StaffStatCard label={formatOrderStatus("SHIPPING")} value={orderValue(overview.orders.shipping)} icon={Truck} />
+                <StaffStatCard label={formatOrderStatus("DELIVERED")} value={orderValue(overview.orders.completed)} icon={PackageCheck} />
+                <StaffStatCard label="Tổng khách hàng" value={customerValue(overview.customers.total)} icon={UsersRound} />
+                <StaffStatCard label="Khách đang hoạt động" value={customerValue(overview.customers.active)} icon={ContactRound} />
             </section>
             <section className="grid gap-4 md:grid-cols-2">
                 <Link

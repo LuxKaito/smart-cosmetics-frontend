@@ -1,36 +1,32 @@
-import { formatOrderStatus, formatPaymentStatus } from "./orderStatus";
+import {
+    STATUS_TONE_CLASS,
+    formatOrderStatus,
+    formatPaymentStatus,
+    getOrderStatusTone,
+    getPaymentStatusTone,
+} from "./orderStatus";
 
-const colorByStatus: Record<string, string> = {
-    PENDING_PAYMENT: "border-amber-200 bg-amber-50 text-amber-700",
-    PENDING_CONFIRMATION: "border-amber-200 bg-amber-50 text-amber-700",
-    UNPAID: "border-amber-200 bg-amber-50 text-amber-700",
-    PENDING: "border-amber-200 bg-amber-50 text-amber-700",
-    CONFIRMED: "border-blue-200 bg-blue-50 text-blue-700",
-    SHIPPING: "border-violet-200 bg-violet-50 text-violet-700",
-    PAID: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    DELIVERED: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    CANCELLED: "border-rose-200 bg-rose-50 text-rose-700",
-    FAILED: "border-rose-200 bg-rose-50 text-rose-700",
-};
-
+// Badge trạng thái đơn / thanh toán dùng chung cho trang khách, nhân viên và quản trị (nhãn, màu lấy từ orderStatus.ts).
 export default function OrderStatusBadge({
     status,
     type = "order",
+    failureReason,
 }: {
     status?: string;
     type?: "order" | "payment";
+    // Chỉ với type="payment": FAILED kèm PAYMENT_EXPIRED hiện "Hết hạn thanh toán".
+    failureReason?: string | null;
 }) {
     const label =
         type === "payment"
-            ? formatPaymentStatus(status)
+            ? formatPaymentStatus(status, failureReason)
             : formatOrderStatus(status);
+    const tone =
+        type === "payment" ? getPaymentStatusTone(status) : getOrderStatusTone(status);
 
     return (
         <span
-            className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${
-                colorByStatus[status || ""] ||
-                "border-slate-200 bg-slate-50 text-slate-600"
-            }`}>
+            className={`inline-flex whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_TONE_CLASS[tone]}`}>
             {label}
         </span>
     );

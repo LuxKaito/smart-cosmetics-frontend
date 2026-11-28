@@ -18,7 +18,7 @@ const compactCurrency = (value: number) =>
     `${Math.round(Number(value || 0) / 1000000)}M`;
 
 const currency = (value: number) =>
-    `${Number(value || 0).toLocaleString("vi-VN")}d`;
+    `${Number(value || 0).toLocaleString("vi-VN")}đ`;
 
 export default function RevenueChart({ data }: RevenueChartProps) {
     return (

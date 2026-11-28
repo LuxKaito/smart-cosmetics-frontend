@@ -7,6 +7,10 @@ import Header from "../../../components/layout/Header";
 import Footer from "../../../components/layout/Footer";
 import { fetchOrderById, type OrderItem } from "../../../services/orderService";
 import { getErrorMessage } from "../../../lib/errors";
+import {
+    formatPaymentMethod,
+    formatPaymentStatus,
+} from "../../../components/orders/orderStatus";
 
 export default function CheckoutSuccessPage() {
     const [orderId, setOrderId] = useState("");
@@ -80,17 +84,29 @@ export default function CheckoutSuccessPage() {
                         />
                         <InfoCard
                             label="Phương thức thanh toán"
-                            value={order?.paymentMethod || "--"}
+                            value={
+                                order?.paymentMethod
+                                    ? formatPaymentMethod(order.paymentMethod)
+                                    : "--"
+                            }
                         />
                         <InfoCard
                             label="Trạng thái thanh toán"
-                            value={order?.paymentStatus || "--"}
+                            value={
+                                order?.paymentStatus
+                                    ? formatPaymentStatus(order.paymentStatus, order.paymentFailureReason)
+                                    : "--"
+                            }
                         />
                     </div>
 
                     <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                         <Link
-                            href={orderId ? `/orders` : "/orders"}
+                            href={
+                                orderId
+                                    ? `/account/orders/${encodeURIComponent(orderId)}`
+                                    : "/orders"
+                            }
                             className="rounded-2xl bg-[#F999B7] px-5 py-3 text-sm font-semibold text-white">
                             Xem chi tiết đơn hàng
                         </Link>
