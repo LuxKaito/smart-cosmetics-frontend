@@ -26,7 +26,7 @@ LuxBerry is one shop made of three repositories that run together:
 |---|---|---|---|
 | Storefront + Admin/Staff UI | this repo, `frontend_v2` | Next.js 15, React 18, TypeScript, Tailwind CSS, Zustand, React Query | `http://localhost:3000` |
 | Commerce backend | `Smart-Cosmetics-Backend` | NestJS 11 microservices (Nx), PostgreSQL, Keycloak, Kafka, Redis, SePay | BFF `http://localhost:3300/api/v1` |
-| AI assistant service | `Chatbot_V4` | FastAPI, LangGraph, Neo4j, PostgreSQL, Redis | internal only (behind the BFF) |
+| AI assistant service | `smart-cosmetics-chatbot` | FastAPI, LangGraph, Neo4j, PostgreSQL, Redis | internal only (behind the BFF) |
 
 The browser talks **only to the BFF**. The AI assistant has no UI and no accounts of its own: customers chat with the account they are signed in to in the shop (the BFF exchanges the session for a chatbot token keyed by the customer code `KH…`), and guests chat anonymously.
 
@@ -53,7 +53,7 @@ flowchart LR
     KC["Keycloak"]
     K["Kafka"]
     BR["ai-bridge"]
-    AI["Chatbot_V4 API<br/>(FastAPI + LangGraph)"]
+    AI["smart-cosmetics-chatbot API<br/>(FastAPI + LangGraph)"]
     CDB[("Chatbot PostgreSQL + Neo4j")]
 
     UI -->|REST + session cookie| BFF
@@ -84,7 +84,7 @@ The shop services are the source of truth for customers, products and orders; `a
 
 ## 🚀 Quick Start
 
-1. Start the backend first (see the `Smart-Cosmetics-Backend` README: infrastructure, 9 services, seed data) and the assistant (`docker compose up -d` in `Chatbot_V4`).
+1. Start the backend first (see the `Smart-Cosmetics-Backend` README: infrastructure, 9 services, seed data) and the assistant (`docker compose up -d` in `smart-cosmetics-chatbot`).
 2. Configure and start the frontend:
 
 ```bash
