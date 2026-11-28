@@ -16,8 +16,8 @@ Next.js App Router: route tương ứng thư mục dưới `frontend_v2/src/app/
 | `/checkout/success` | `src/app/checkout/success/page.tsx` | Kết quả thành công; tra đơn qua `orderService`. |
 | `/orders` | `src/app/orders/page.tsx` | Render trực tiếp `OrderHistoryPage`, cùng component với `/account/orders`. |
 | `/address` | `src/app/address/page.tsx` | Alias chuyển hướng tới `/account/address`. |
-| `/chinh-sach-doi-tra` | `src/app/chinh-sach-doi-tra/page.tsx` | Trang chính sách inline; Header/Footer. |
-| `/he-thong-cua-hang` | `src/app/he-thong-cua-hang/page.tsx` | Trang hệ thống cửa hàng inline; Header/Footer. |
+| `/chinh-sach-doi-tra` | `src/app/chinh-sach-doi-tra/page.tsx` | Trang chính sách inline; Header/Footer. Server component `force-dynamic`: mục "Liên hệ hỗ trợ" lấy hotline/email/giờ mở cửa từ `fetchShopInfo` (`GET /shop`), API lỗi thì ẩn mục. |
+| `/he-thong-cua-hang` | `src/app/he-thong-cua-hang/page.tsx` | Trang hệ thống cửa hàng inline; Header/Footer. Server component `force-dynamic`: tên, địa chỉ, hotline, email, giờ mở cửa từ `fetchShopInfo`; "Xem chỉ đường" dùng `shop.mapsUrl`, bản đồ nhúng dựng theo địa chỉ; API lỗi thì ẩn các dòng liên hệ và bản đồ. |
 | `/chatbot` | `src/app/chatbot/page.tsx` | Header/Footer + `ChatbotWidget` chế độ page (bố cục rộng có thanh bên); widget nổi từ root layout tự ẩn trên route này. |
 | `/appointments/[id]` | `src/app/appointments/[id]/page.tsx` | Chi tiết một lịch hẹn tư vấn trong `AccountLayout`; là đường dẫn trong email xác nhận lịch hẹn chatbot gửi. |
 | `/news` | `src/app/news/page.tsx` | Alias chuyển hướng tới `/tin-tuc-luxberry`. |
@@ -55,6 +55,7 @@ Next.js App Router: route tương ứng thư mục dưới `frontend_v2/src/app/
 | `/admin/content` | `src/app/admin/content/page.tsx` | Bài viết (tìm theo tiêu đề, lọc loại/trạng thái, "Xem trên trang") và banner; form `ContentPostForm` (Tiptap), `ContentBannerForm`, `adminContentService`. |
 | `/admin/payments` | `src/app/admin/payments/page.tsx` | Khoản chuyển khoản SePay chưa khớp đơn; ghép đơn / bỏ qua / ghi đã hoàn tiền (`adminPaymentService`). |
 | `/admin/overview` | `src/app/admin/overview/page.tsx` | Inline dashboard; `DonutChart`, `RevenueChart`, `StatCard`, `adminOverviewService`; cảnh báo `unavailable` (catalog, user-access); nhãn/màu trạng thái từ `orderStatus.ts`. |
+| `/admin/settings` | `src/app/admin/settings/page.tsx` | Cài đặt cửa hàng; server kiểm quyền `settings.manage` (đọc `/auth/me`), render `components/admin/settings/SettingsForm` (4 nhóm: Thông tin cửa hàng, Giao hàng, Thanh toán, Lịch tư vấn; `GET/PUT /admin/settings` qua `adminSettingsService`). |
 | `/admin/products` | `src/app/admin/products/page.tsx` | Inline; filter, pagination, `ProductForm` (gợi ý từ `GET /admin/products/options`; khi sửa, tồn kho đổi bằng `PATCH /admin/products/:id/stock` với `delta`), dialog, badge, `adminProductService`. |
 | `/admin/users` | `src/app/admin/users/page.tsx` | Inline; account drawer, role form, filter, pagination, dialog, badge. |
 | `/admin/vouchers` | `src/app/admin/vouchers/page.tsx` | Inline; voucher form, filter, pagination, dialog, badge, `adminVoucherService`. |

@@ -2,6 +2,11 @@ import Link from "next/link";
 import { ChevronRight, RefreshCcw, Sparkles } from "lucide-react";
 import Footer from "../../components/layout/Footer";
 import Header from "../../components/layout/Header";
+import { fetchShopInfo } from "../../services/shopService";
+import type { ShopInfo } from "../../types/settings";
+
+// Mục "Liên hệ hỗ trợ" lấy hotline, email, giờ mở cửa từ GET /shop lúc chạy (lúc build image không có BFF).
+export const dynamic = "force-dynamic";
 
 const policySections = [
     {
@@ -24,13 +29,28 @@ const policySections = [
         title: "5. Quy trình đổi trả",
         text: "Liên hệ CSKH, cung cấp mã đơn và hình ảnh sản phẩm. LuxBerry sẽ hướng dẫn bước xử lý phù hợp.",
     },
-    {
-        title: "6. Liên hệ hỗ trợ",
-        text: "Hotline 19006750 hoặc email support@luxberry.vn trong khung giờ 08:00 - 22:00.",
-    },
 ];
 
-export default function ReturnPolicyPage() {
+/** "Hotline … hoặc email … trong khung giờ …" từ phần có dữ liệu; không có gì thì null (ẩn mục). */
+const buildContactText = (shop?: ShopInfo): string | null => {
+    if (!shop) return null;
+    const channels = [
+        shop.hotline ? `Hotline ${shop.hotline}` : "",
+        shop.email ? `email ${shop.email}` : "",
+    ].filter(Boolean);
+    if (!channels.length) return null;
+    const hours = shop.openingHours ? ` (giờ làm việc: ${shop.openingHours})` : "";
+    const joined = channels.join(" hoặc ");
+    return `${joined[0].toUpperCase()}${joined.slice(1)}${hours}.`;
+};
+
+export default async function ReturnPolicyPage() {
+    // API lỗi thì ẩn mục liên hệ, không hiện số cũ.
+    const contactText = buildContactText((await fetchShopInfo())?.shop);
+    const sections = contactText
+        ? [...policySections, { title: `${policySections.length + 1}. Liên hệ hỗ trợ`, text: contactText }]
+        : policySections;
+
     return (
         <div className="min-h-screen bg-[#FFF9FB] text-[#2B1B24]">
             <Header />
@@ -65,7 +85,7 @@ export default function ReturnPolicyPage() {
                 </section>
 
                 <section className="mt-8 grid gap-4 md:grid-cols-2">
-                    {policySections.map((item) => (
+                    {sections.map((item) => (
                         <article
                             key={item.title}
                             className="rounded-2xl border border-[#F4DEE6] bg-white p-5 shadow-[0_8px_20px_rgba(154,88,111,0.05)]">

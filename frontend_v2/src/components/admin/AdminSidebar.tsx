@@ -11,6 +11,7 @@ import {
     Home,
     Newspaper,
     Package,
+    Settings,
     Store,
     TicketPercent,
     UsersRound,
@@ -23,12 +24,15 @@ interface AdminSidebarProps {
     collapsed: boolean;
     onClose: () => void;
     onToggleCollapse: () => void;
+    /** Quyền của người đang đăng nhập (`/auth/me`); mục có `permission` chỉ hiện khi có quyền đó. */
+    permissions?: string[];
 }
 
 interface NavItem {
     label: string;
     href: string;
     icon: LucideIcon;
+    permission?: string;
 }
 
 const navItems: NavItem[] = [
@@ -41,10 +45,12 @@ const navItems: NavItem[] = [
     // Đơn hàng do khu nhân viên quản lý; quản trị viên có đủ quyền nhân viên nên vào thẳng đó.
     { label: "Đơn hàng", href: "/staff/orders", icon: ClipboardList },
     { label: "Khu nhân viên", href: "/staff", icon: Store },
+    { label: "Cài đặt", href: "/admin/settings", icon: Settings, permission: "settings.manage" },
 ];
 
-export default function AdminSidebar({ isOpen, collapsed, onClose, onToggleCollapse }: AdminSidebarProps) {
+export default function AdminSidebar({ isOpen, collapsed, onClose, onToggleCollapse, permissions = [] }: AdminSidebarProps) {
     const pathname = usePathname();
+    const visibleItems = navItems.filter((item) => !item.permission || permissions.includes(item.permission));
 
     return (
         <>
@@ -88,7 +94,7 @@ export default function AdminSidebar({ isOpen, collapsed, onClose, onToggleColla
                 <nav
                     className="flex-1 space-y-1 overflow-y-auto px-3 py-3"
                     aria-label="Admin navigation">
-                    {navItems.map((item) => {
+                    {visibleItems.map((item) => {
                         const Icon = item.icon;
                         const active =
                             pathname === item.href ||

@@ -1,6 +1,14 @@
+"use client";
+
 import Link from "next/link";
+import { useShopInfo } from "../../hooks/useShopInfo";
 
 export default function Footer() {
+    // Địa chỉ, hotline, email lấy từ GET /shop (client component vì Footer nằm trong cả trang client lẫn server);
+    // đang tải hoặc API lỗi thì ẩn các dòng liên hệ, không hiện số cũ.
+    const { data: shopInfo } = useShopInfo();
+    const shop = shopInfo?.shop;
+
     return (
         <footer className="site-footer">
             <div className="container footer-grid">
@@ -10,11 +18,9 @@ export default function Footer() {
                         Mỹ phẩm chính hãng, tư vấn theo tình trạng da và giao
                         nhanh toàn quốc.
                     </p>
-                    <p>
-                        225 Đ. Phạm Văn Chiêu, An Hội Tây, Hồ Chí Minh, Vietnam
-                    </p>
-                    <p>Hotline: 19006750</p>
-                    <p>Email: support@luxberry.vn</p>
+                    {shop?.address ? <p>{shop.address}</p> : null}
+                    {shop?.hotline ? <p>Hotline: {shop.hotline}</p> : null}
+                    {shop?.email ? <p>Email: {shop.email}</p> : null}
                 </section>
 
                 <section>

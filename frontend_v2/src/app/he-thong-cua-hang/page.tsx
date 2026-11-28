@@ -10,13 +10,26 @@ import {
 } from "lucide-react";
 import Footer from "../../components/layout/Footer";
 import Header from "../../components/layout/Header";
+import {
+    buildMapsEmbedUrl,
+    buildMapsSearchUrl,
+    fetchShopInfo,
+    toTelHref,
+} from "../../services/shopService";
 
-const storeAddress =
-    "225 Đ. Phạm Văn Chiêu, An Hội Tây, Hồ Chí Minh, Vietnam";
-const directionsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(storeAddress)}`;
-const mapEmbedUrl = `https://www.google.com/maps?q=${encodeURIComponent(storeAddress)}&output=embed`;
+// Thông tin cửa hàng lấy từ GET /shop lúc chạy (lúc build image không có BFF).
+export const dynamic = "force-dynamic";
 
-export default function StoresPage() {
+export default async function StoresPage() {
+    // API lỗi thì ẩn các dòng liên hệ và bản đồ, không hiện số cũ.
+    const shop = (await fetchShopInfo())?.shop;
+    const address = shop?.address || "";
+    const directionsUrl = shop?.mapsUrl || (address ? buildMapsSearchUrl(address) : "");
+    // Link mapsUrl dạng tìm kiếm không nhúng được vào iframe nên bản đồ nhúng dựng theo địa chỉ.
+    const mapEmbedUrl = address ? buildMapsEmbedUrl(address) : "";
+    const telHref = shop?.hotline ? toTelHref(shop.hotline) : "";
+    const storeName = shop?.name || "LuxBerry";
+
     return (
         <div className="min-h-screen bg-[#FFF9FB] text-[#2B1B24]">
             <Header />
@@ -42,45 +55,67 @@ export default function StoresPage() {
                             <Store className="h-7 w-7" />
                         </div>
                         <h2 className="mt-4 text-2xl font-bold">
-                            LuxBerry Cosmetics
+                            {storeName}
                         </h2>
-                        <div className="mt-5 space-y-4 text-sm leading-6 text-[#6E5962]">
-                            <StoreInfo icon={MapPin} text={storeAddress} />
-                            <StoreInfo icon={Phone} text="Hotline: 19006750" />
-                            <StoreInfo
-                                icon={Mail}
-                                text="Email: support@luxberry.vn"
-                            />
-                            <StoreInfo
-                                icon={Clock3}
-                                text="Giờ mở cửa: 08:00 - 22:00 hằng ngày"
-                            />
-                        </div>
-                        <div className="mt-6 flex flex-wrap gap-3">
-                            <a
-                                href={directionsUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-2 rounded-xl bg-[#F999B7] px-4 py-3 text-sm font-bold text-white">
-                                Xem chỉ đường
-                                <ExternalLink className="h-4 w-4" />
-                            </a>
-                            <a
-                                href="tel:19006750"
-                                className="rounded-xl border border-[#F4C9D7] px-4 py-3 text-sm font-bold text-[#B14063]">
-                                Liên hệ ngay
-                            </a>
-                        </div>
+                        {shop ? (
+                            <div className="mt-5 space-y-4 text-sm leading-6 text-[#6E5962]">
+                                {address ? <StoreInfo icon={MapPin} text={address} /> : null}
+                                {shop.hotline ? (
+                                    <StoreInfo icon={Phone} text={`Hotline: ${shop.hotline}`} />
+                                ) : null}
+                                {shop.email ? (
+                                    <StoreInfo icon={Mail} text={`Email: ${shop.email}`} />
+                                ) : null}
+                                {shop.openingHours ? (
+                                    <StoreInfo
+                                        icon={Clock3}
+                                        text={`Giờ mở cửa: ${shop.openingHours}`}
+                                    />
+                                ) : null}
+                            </div>
+                        ) : (
+                            <p className="mt-5 text-sm leading-6 text-[#6E5962]">
+                                Chưa tải được thông tin cửa hàng. Bạn vui lòng thử lại sau.
+                            </p>
+                        )}
+                        {directionsUrl || telHref ? (
+                            <div className="mt-6 flex flex-wrap gap-3">
+                                {directionsUrl ? (
+                                    <a
+                                        href={directionsUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-2 rounded-xl bg-[#F999B7] px-4 py-3 text-sm font-bold text-white">
+                                        Xem chỉ đường
+                                        <ExternalLink className="h-4 w-4" />
+                                    </a>
+                                ) : null}
+                                {telHref ? (
+                                    <a
+                                        href={telHref}
+                                        className="rounded-xl border border-[#F4C9D7] px-4 py-3 text-sm font-bold text-[#B14063]">
+                                        Liên hệ ngay
+                                    </a>
+                                ) : null}
+                            </div>
+                        ) : null}
                     </div>
 
                     <div className="min-h-[360px] bg-[#FFF0F5]">
-                        <iframe
-                            title="Bản đồ LuxBerry Cosmetics"
-                            src={mapEmbedUrl}
-                            className="h-full min-h-[360px] w-full border-0"
-                            loading="lazy"
-                            referrerPolicy="no-referrer-when-downgrade"
-                        />
+                        {mapEmbedUrl ? (
+                            <iframe
+                                title={`Bản đồ ${storeName}`}
+                                src={mapEmbedUrl}
+                                className="h-full min-h-[360px] w-full border-0"
+                                loading="lazy"
+                                referrerPolicy="no-referrer-when-downgrade"
+                            />
+                        ) : (
+                            <div className="flex h-full min-h-[360px] items-center justify-center p-6 text-center text-sm text-[#8A747D]">
+                                <MapPin className="mr-2 h-5 w-5 shrink-0 text-[#B14063]" />
+                                Bản đồ sẽ hiện khi tải được địa chỉ cửa hàng.
+                            </div>
+                        )}
                     </div>
                 </section>
             </main>

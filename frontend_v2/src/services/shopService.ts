@@ -1,0 +1,116 @@
+// Thông tin cửa hàng công khai lấy từ BFF: GET /shop → { shop, shipping, booking }.
+// API là nguồn duy nhất (admin sửa ở /admin/settings): không giữ bản sao địa chỉ, hotline, phí ship trong code.
+// API lỗi thì trả null; nơi hiển thị ẩn dòng tương ứng, không hiện số cũ.
+import { cache } from "react";
+import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
+import type {
+    BookingSettings,
+    PublicShopInfo,
+    ShippingSettings,
+    ShopInfo,
+} from "../types/settings";
+
+const REQUEST_TIMEOUT_MS = 8000;
+
+type RawRecord = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is RawRecord =>
+    Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+const amount = (value: unknown) => {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) && numeric >= 0 ? numeric : 0;
+};
+
+export const normalizeShopInfo = (raw: unknown): ShopInfo => {
+    const value = isRecord(raw) ? raw : {};
+    return {
+        name: text(value.name),
+        address: text(value.address),
+        hotline: text(value.hotline),
+        email: text(value.email),
+        mapsUrl: text(value.mapsUrl),
+        openingHours: text(value.openingHours),
+        websiteUrl: text(value.websiteUrl),
+    };
+};
+
+export const normalizeShipping = (raw: unknown): ShippingSettings => {
+    const value = isRecord(raw) ? raw : {};
+    return {
+        innerHcmFee: amount(value.innerHcmFee),
+        nationwideFee: amount(value.nationwideFee),
+        freeShippingThreshold: amount(value.freeShippingThreshold),
+    };
+};
+
+export const normalizeBooking = (raw: unknown): BookingSettings => {
+    const value = isRecord(raw) ? raw : {};
+    return {
+        open: text(value.open),
+        close: text(value.close),
+        slotMinutes: amount(value.slotMinutes),
+        consultants: amount(value.consultants),
+        leadMinutes: amount(value.leadMinutes),
+        maxDaysAhead: amount(value.maxDaysAhead),
+        maxActivePerCustomer: amount(value.maxActivePerCustomer),
+    };
+};
+
+// Server component gọi BFF qua địa chỉ nội bộ (Docker: http://bff:3300), trình duyệt gọi địa chỉ công khai.
+const prefix = () =>
+    typeof window === "undefined" ? SERVER_API_PREFIX : API_PREFIX;
+
+/** Gọi GET /shop; ném lỗi khi không gọi được hoặc phản hồi sai dạng (React Query dựa vào đó để biết lỗi). */
+export async function requestShopInfo(): Promise<PublicShopInfo> {
+    const response = await fetch(`${prefix()}/shop`, {
+        headers: { Accept: "application/json" },
+        // Admin đổi cài đặt thì lần mở sau thấy ngay, không qua cache của Next.
+        cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+        throw new Error(`Không tải được thông tin cửa hàng (${response.status}).`);
+    }
+    const body: unknown = await response.json().catch(() => null);
+    if (!isRecord(body) || body.success === false || !isRecord(body.data)) {
+        throw new Error("Phản hồi thông tin cửa hàng không hợp lệ.");
+    }
+    return {
+        shop: normalizeShopInfo(body.data.shop),
+        shipping: normalizeShipping(body.data.shipping),
+        booking: normalizeBooking(body.data.booking),
+    };
+}
+
+/**
+ * Dùng ở server component. `cache` của React gộp các lời gọi trong cùng một request thành một lần gọi API.
+ * Trang dùng hàm này phải `export const dynamic = "force-dynamic"` (lúc build image không có BFF).
+ */
+export const fetchShopInfo = cache(async (): Promise<PublicShopInfo | null> => {
+    try {
+        return await requestShopInfo();
+    } catch {
+        return null;
+    }
+});
+
+/** Link Google Maps tìm theo địa chỉ; dùng khi cài đặt chưa có `mapsUrl`. */
+export const buildMapsSearchUrl = (address: string) =>
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+
+/** Bản đồ nhúng theo địa chỉ (link `mapsUrl` dạng tìm kiếm không nhúng được vào iframe). */
+export const buildMapsEmbedUrl = (address: string) =>
+    `https://www.google.com/maps?q=${encodeURIComponent(address)}&output=embed`;
+
+/** Hotline → giá trị cho `tel:` (chỉ giữ chữ số và dấu +). */
+export const toTelHref = (hotline: string) => {
+    const digits = hotline.replace(/[^\d+]/g, "");
+    return digits ? `tel:${digits}` : "";
+};
+
+/** Tiền đồng kiểu "120.000 đ", giống cách giỏ hàng và thanh toán đang hiển thị. */
+export const formatShopMoney = (value: number) =>
+    `${value.toLocaleString("vi-VN")} đ`;
