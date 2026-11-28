@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, Sparkles } from "lucide-react";
-import type { EditorialArticle } from "../../data/editorialContent";
+import type { EditorialArticle } from "../../types/content";
 
 const toneClasses: Record<EditorialArticle["tone"], string> = {
     rose: "from-[#FFE1EA] via-[#FFF4F7] to-[#F8BFD0]",

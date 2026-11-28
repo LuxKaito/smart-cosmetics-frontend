@@ -32,7 +32,11 @@ const displayFont = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-    title: "Smart Cosmetic CRM",
+    // Trang con chỉ đặt phần đầu tiêu đề (ví dụ "Tin tức"); trang không đặt thì dùng tiêu đề mặc định.
+    title: {
+        default: "LuxBerry Beauty - Mỹ phẩm chính hãng",
+        template: "%s | LuxBerry",
+    },
     description: "Giao diện trang chủ mỹ phẩm",
     metadataBase: new URL("http://localhost:3000"),
 };
