@@ -44,7 +44,8 @@ frontend_v2/
 
 - `src/app/layout.tsx` nạp font và CSS toàn cục, rồi bọc trang bằng `AppProviders`, `SiteMotion` và `ChatbotWidget`.
 - `AppProviders` cung cấp TanStack Query, `AuthHydrator` và Toaster. `useHomeData` đọc dữ liệu tĩnh; `HomePage` lấy thêm sản phẩm/voucher qua React Query.
-- Phần lớn request REST của browser đi qua `src/lib/apiClient.ts` từ các module `src/services/`. Ngoại lệ dùng Axios/fetch trực tiếp: `blogService.ts`, `chatbotService.ts`, server layout admin/staff và luồng địa chỉ.
+- Phần lớn request REST của browser đi qua `src/lib/apiClient.ts` từ các module `src/services/`. Ngoại lệ dùng Axios/fetch trực tiếp: `blogService.ts`, các service trợ lý AI (`chatbotService.ts`, `chatAccountService.ts`, `visionService.ts`, `skinService.ts` gọi `/ai/*` của BFF), server layout admin/staff và luồng địa chỉ.
+- Trợ lý AI: giao diện ở `src/components/chatbot/` (`ChatShell` 3 trạng thái), mở từ trang khác bằng `openChat()` trong `src/lib/chatEvents.ts`. Trình duyệt không gọi thẳng chatbot; danh tính là tài khoản cửa hàng.
 - `locationService.ts` gọi route nội bộ `/api/address`; `src/app/api/address/route.ts` proxy tới Vietmap. URL public/internal và chatbot nằm trong `src/lib/config.ts`.
 - Trạng thái dùng chung auth/cart ở `src/stores/authStore.ts` và `cartStore.ts`. `AuthHydrator` khôi phục trạng thái khi khởi tạo app.
 - Layout admin/staff là Server Component, xác thực cookie qua API rồi mới render khung client `AdminLayout`/`StaffLayout`.
