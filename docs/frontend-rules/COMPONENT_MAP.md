@@ -1,6 +1,6 @@
 # Component map
 
-Đường dẫn bắt đầu bằng `src/` tính từ `frontend_v2/`; tên ngắn `components/...` trong các bảng cũng tương ứng `frontend_v2/src/components/...`. Trong một ô liệt kê nhiều file, tên sau dấu phẩy thuộc cùng thư mục với file đầu. Route gọi component nào được liệt kê trong `PAGE_MAP.md`.
+Đường dẫn bắt đầu bằng `src/` tính từ thư mục gốc của repo; tên ngắn `components/...` trong các bảng cũng tương ứng `src/components/...`. Trong một ô liệt kê nhiều file, tên sau dấu phẩy thuộc cùng thư mục với file đầu. Route gọi component nào được liệt kê trong `PAGE_MAP.md`.
 
 ## Luồng chính
 

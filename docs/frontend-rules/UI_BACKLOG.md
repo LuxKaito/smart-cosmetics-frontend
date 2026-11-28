@@ -1,11 +1,11 @@
 # Giao diện chưa đồng bộ — danh sách chờ chốt
 
-Cập nhật: 28/11/2026. Nguồn: rà code frontend_v2 (chưa kiểm tra trên điện thoại thật).
+Cập nhật: 28/11/2026. Nguồn: rà code frontend (chưa kiểm tra trên điện thoại thật).
 
 Cách đọc:
 - **Mức**: Cao = người dùng bị nhầm hoặc chức năng hỏng; Vừa = nhìn thấy không thống nhất; Thấp = trùng lặp trong code, người dùng ít thấy.
 - **Đề xuất** là hướng tôi khuyên; bạn chỉ cần ghi "đồng ý" hoặc chọn hướng khác ở cột **Chốt**.
-- Đường dẫn file tính từ `frontend_v2/src/`.
+- Đường dẫn file tính từ `src/`.
 
 ## A. Đã sửa trong đợt đồng bộ này (để đối chiếu)
 

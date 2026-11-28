@@ -1,6 +1,6 @@
 # Frontend rules
 
-Bộ tài liệu này là bản đồ nhanh cho Frontend của dự án. Mã nguồn thực tế nằm trong `frontend_v2/`; tài liệu không thay thế source.
+Bộ tài liệu này là bản đồ nhanh cho Frontend của dự án. Mã nguồn thực tế nằm trong thư mục gốc của repo; tài liệu không thay thế source.
 
 ## Tra cứu theo tác vụ
 
