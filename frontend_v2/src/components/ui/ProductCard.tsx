@@ -17,33 +17,6 @@ import {
     saveFavoriteProduct,
 } from "../../services/favoriteService";
 
-const uiSeeds = [
-    {
-        rating: 4.9,
-        reviews: 116,
-        monthly: "1.4k/tháng",
-        soldPercent: 33,
-    },
-    {
-        rating: 4.8,
-        reviews: 89,
-        monthly: "1.1k/tháng",
-        soldPercent: 58,
-    },
-    {
-        rating: 4.7,
-        reviews: 64,
-        monthly: "950/tháng",
-        soldPercent: 42,
-    },
-    {
-        rating: 4.9,
-        reviews: 132,
-        monthly: "1.8k/tháng",
-        soldPercent: 76,
-    },
-];
-
 function extractVolume(name = "", fallback = "Nổi bật") {
     const matched = name.match(/\d+\s?(ml|g)|spf\s?\d+\+?/i);
     return matched ? matched[0].toUpperCase() : fallback;
@@ -63,22 +36,18 @@ function resolveDiscountPercent(product: Product) {
     return getDiscountPercent(product);
 }
 
+/** Thêm phần chữ trang trí (dòng nhỏ, tiêu đề, dung tích) dựng từ chính dữ liệu sản phẩm; không thêm số liệu nào. */
 export function enrichProducts(products: Product[], kicker: string): Product[] {
     if (!Array.isArray(products) || products.length === 0) {
         return [];
     }
 
-    return products.map((item, index) => {
-        const seed = uiSeeds[index % uiSeeds.length];
+    return products.map((item) => {
         const discount = resolveDiscountPercent(item);
 
         return {
             ...item,
             discount,
-            rating: item.rating ?? seed.rating,
-            reviews: item.reviews ?? seed.reviews,
-            monthly: item.monthly ?? seed.monthly,
-            soldPercent: item.soldPercent ?? seed.soldPercent,
             visualKicker: item.visualKicker ?? kicker,
             visualHeadline: item.visualHeadline ?? compactHeadline(item.name),
             visualVolume: item.visualVolume ?? extractVolume(item.name),
@@ -135,19 +104,18 @@ export default function ProductCard({
     const { salePrice, originalPrice } = resolvePrice(item);
     const discountPercent = resolveDiscountPercent(item);
     const hasDiscount = discountPercent > 0;
+    // Số liệu thật từ API (điểm đánh giá, số đánh giá, số đã bán); bằng 0 hoặc thiếu thì không hiện.
     const rating = Number(item.rating);
     const reviewCount = Number(item.review_count);
     const soldCount = Number(item.soldCount);
-    const hasSoldCount =
-        item.soldCount !== undefined &&
-        item.soldCount !== null &&
-        Number.isFinite(soldCount);
+    const hasRating = Number.isFinite(rating) && rating > 0;
+    const hasReviewCount = Number.isFinite(reviewCount) && reviewCount > 0;
+    const hasSoldCount = Number.isFinite(soldCount) && soldCount > 0;
     const hasStockData =
         item.stock !== undefined &&
         item.stock !== null &&
         Number.isFinite(Number(item.stock));
     const isSoldOut = hasStockData && Number(item.stock) <= 0;
-    const soldPercent = Number(item.soldPercent);
 
     const handleFavoriteClick = async () => {
         if (!productId) return;
@@ -209,7 +177,9 @@ export default function ProductCard({
             <div className="product-top-row">
                 {!realDataOnly || showOfficialBadge ? (
                     <div className="official-badge">
-                        <span className="official-brand">{item.brand || "TK Beauty"}</span>
+                        {item.brand ? (
+                            <span className="official-brand">{item.brand}</span>
+                        ) : null}
                         <span className="official-text">Chính hãng</span>
                     </div>
                 ) : null}
@@ -327,61 +297,34 @@ export default function ProductCard({
                 </div>
             ) : null}
 
-            {realDataOnly ? (
-                item.brand ? <p className="brand">{item.brand}</p> : null
-            ) : (
-                <p className="brand">{item.brand || "TK Beauty"}</p>
-            )}
+            {item.brand ? <p className="brand">{item.brand}</p> : null}
             <h3>
                 <Link href={`/products/${productId}`}>{item.name}</Link>
             </h3>
 
             <div className="product-card-bottom-info">
-                {realDataOnly ? (
-                    rating > 0 || reviewCount > 0 || hasSoldCount ? (
-                        <div className="product-meta-row">
-                            {rating > 0 ? (
-                                <span className="rating-pill">{rating} ★</span>
-                            ) : null}
-                            {reviewCount > 0 ? (
-                                <span className="review-count">({reviewCount})</span>
-                            ) : null}
-                            {hasSoldCount ? (
-                                <span className="monthly-pay">
-                                    Đã bán {soldCount.toLocaleString("vi-VN")}
-                                </span>
-                            ) : null}
-                        </div>
-                    ) : null
-                ) : (
+                {hasRating || hasReviewCount || hasSoldCount ? (
                     <div className="product-meta-row">
-                        <span className="rating-pill">{item.rating} ★</span>
-                        <span className="review-count">({item.reviews})</span>
-                        <span className="monthly-pay">Đã bán {item.monthly}</span>
+                        {hasRating ? (
+                            <span className="rating-pill">
+                                {Number(rating.toFixed(1))} ★
+                            </span>
+                        ) : null}
+                        {hasReviewCount ? (
+                            <span className="review-count">({reviewCount})</span>
+                        ) : null}
+                        {hasSoldCount ? (
+                            <span className="monthly-pay">
+                                Đã bán {soldCount.toLocaleString("vi-VN")}
+                            </span>
+                        ) : null}
                     </div>
-                )}
+                ) : null}
 
-                {realDataOnly ? (
-                    <div className="sold-row">
-                        {Number.isFinite(soldPercent) && soldPercent > 0 ? (
-                            <>
-                                <div className="sold-bar">
-                                    <span style={{ width: `${Math.min(soldPercent, 100)}%` }} />
-                                </div>
-                                <strong>{Math.min(soldPercent, 100)}%</strong>
-                            </>
-                        ) : (
-                            <div className="sold-bar sold-bar--decorative" aria-hidden="true" />
-                        )}
-                    </div>
-                ) : (
-                    <div className="sold-row">
-                        <div className="sold-bar">
-                            <span style={{ width: `${item.soldPercent}%` }} />
-                        </div>
-                        <strong>{item.soldPercent}%</strong>
-                    </div>
-                )}
+                {/* Thanh trang trí, không thể hiện tỉ lệ nào: backend không có số lượng mở bán để tính phần trăm. */}
+                <div className="sold-row">
+                    <div className="sold-bar sold-bar--decorative" aria-hidden="true" />
+                </div>
             </div>
         </article>
     );
