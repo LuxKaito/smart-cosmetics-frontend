@@ -14,7 +14,7 @@ export interface EditorialArticle {
     content?: string;
 }
 
-const articleTones: EditorialArticle["tone"][] = [
+export const articleTones: EditorialArticle["tone"][] = [
     "peach",
     "rose",
     "beige",

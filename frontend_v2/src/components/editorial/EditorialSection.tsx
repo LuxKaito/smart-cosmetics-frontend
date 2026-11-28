@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
-import type { EditorialArticle } from "../../data/editorialContent";
+import type { EditorialArticle } from "../../types/content";
 
 export default function EditorialSection({
     title,

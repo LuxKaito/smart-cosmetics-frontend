@@ -1,25 +1,31 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import type { EditorialArticle } from "../../data/editorialContent";
+import type { PostType } from "../../services/contentService";
+import type { EditorialArticlePage } from "../../types/content";
 import Footer from "../layout/Footer";
 import Header from "../layout/Header";
+import EditorialArticleGrid from "./EditorialArticleGrid";
 import EditorialCard from "./EditorialCard";
 
+// Trang danh sách bài viết. `initialPage` là trang đầu lấy từ API; null nghĩa là API lỗi: trang hiện thông báo lỗi
+// rõ ràng, không thay bằng bài viết tĩnh.
 export default function EditorialListingPage({
     title,
     description,
     featuredTitle,
-    articles,
-    categories,
+    postType,
+    initialPage,
     articleBaseHref,
 }: {
     title: string;
     description: string;
     featuredTitle: string;
-    articles: EditorialArticle[];
-    categories?: string[];
-    articleBaseHref?: string;
+    postType: PostType;
+    initialPage: EditorialArticlePage | null;
+    articleBaseHref: string;
 }) {
+    const articles = initialPage?.items ?? [];
+
     return (
         <div className="min-h-screen bg-[#FFF9FB] text-[#2B1B24]">
             <Header />
@@ -42,46 +48,32 @@ export default function EditorialListingPage({
                     </p>
                 </header>
 
-                <section className="mt-8">
-                    <h2 className="text-2xl font-bold">{featuredTitle}</h2>
-                    <div className="mt-4 grid gap-4 md:grid-cols-3">
-                        {articles.slice(0, 3).map((article) => (
-                            <EditorialCard
-                                key={article.slug}
-                                article={article}
-                                href={
-                                    articleBaseHref
-                                        ? `${articleBaseHref}/${article.slug}`
-                                        : `#${article.slug}`
-                                }
-                            />
-                        ))}
-                    </div>
-                </section>
-
-                <div
-                    className={`mt-10 grid gap-6 ${
-                        categories ? "lg:grid-cols-[220px_1fr]" : ""
-                    }`}>
-                    {categories ? (
-                        <aside className="h-fit rounded-2xl border border-[#F4DEE6] bg-white p-4">
-                            <h2 className="font-bold">Danh mục bài viết</h2>
-                            <ul className="mt-3 space-y-1 text-sm text-[#6E5962]">
-                                {categories.map((category) => (
-                                    <li key={category}>
-                                        <a
-                                            href="#danh-sach-bai-viet"
-                                            className="block rounded-lg px-3 py-2 transition hover:bg-[#FFF0F5] hover:text-[#B14063]">
-                                            {category}
-                                        </a>
-                                    </li>
+                {!initialPage ? (
+                    <p
+                        className="mt-8 rounded-2xl border border-[#FFD4E1] bg-white p-6 text-center text-sm text-[#c25879]"
+                        role="alert">
+                        Không tải được bài viết lúc này. Vui lòng tải lại trang sau ít phút.
+                    </p>
+                ) : articles.length === 0 ? (
+                    <p className="mt-8 rounded-2xl border border-[#F4DEE6] bg-white p-6 text-center text-sm text-[#7A6A70]">
+                        Chưa có bài viết nào. LuxBerry sẽ sớm cập nhật nội dung mới.
+                    </p>
+                ) : (
+                    <>
+                        <section className="mt-8">
+                            <h2 className="text-2xl font-bold">{featuredTitle}</h2>
+                            <div className="mt-4 grid gap-4 md:grid-cols-3">
+                                {articles.slice(0, 3).map((article) => (
+                                    <EditorialCard
+                                        key={article.slug}
+                                        article={article}
+                                        href={`${articleBaseHref}/${article.slug}`}
+                                    />
                                 ))}
-                            </ul>
-                        </aside>
-                    ) : null}
+                            </div>
+                        </section>
 
-                    <section id="danh-sach-bai-viet">
-                        <div className="flex items-end justify-between gap-3">
+                        <section id="danh-sach-bai-viet" className="mt-10">
                             <div>
                                 <h2 className="text-2xl font-bold">
                                     Danh sách bài viết
@@ -90,28 +82,14 @@ export default function EditorialListingPage({
                                     Nội dung chọn lọc và cập nhật từ LuxBerry.
                                 </p>
                             </div>
-                        </div>
-                        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                            {articles.map((article) => (
-                                <div key={article.slug} id={article.slug} className="h-full">
-                                    <EditorialCard
-                                        article={article}
-                                        href={
-                                            articleBaseHref
-                                                ? `${articleBaseHref}/${article.slug}`
-                                                : `#${article.slug}`
-                                        }
-                                    />
-                                </div>
-                            ))}
-                        </div>
-                        <div className="mx-auto mt-6 w-fit">
-                            <button type="button" className="view-more-action">
-                                Xem thêm
-                            </button>
-                        </div>
-                    </section>
-                </div>
+                            <EditorialArticleGrid
+                                postType={postType}
+                                initialPage={initialPage}
+                                articleBaseHref={articleBaseHref}
+                            />
+                        </section>
+                    </>
+                )}
             </main>
             <Footer />
         </div>

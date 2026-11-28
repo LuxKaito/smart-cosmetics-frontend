@@ -1,28 +1,43 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import EditorialDetailPage from "../../../components/editorial/EditorialDetailPage";
+import EditorialUnavailable from "../../../components/editorial/EditorialUnavailable";
 import {
-    beautyReviewArticles,
-    findBeautyReviewArticle,
-} from "../../../data/editorialContent";
+    articleMetadata,
+    loadArticle,
+} from "../../../components/editorial/editorialPages";
 
-export function generateStaticParams() {
-    return beautyReviewArticles.map((article) => ({ slug: article.slug }));
+// Render mỗi lần mở: bài bị gỡ (về bản nháp) hoặc xoá thì trả 404 ngay. API là nguồn duy nhất, không dùng bài tĩnh.
+export const dynamic = "force-dynamic";
+
+const LISTING_HREF = "/review-my-pham";
+const LISTING_LABEL = "GÓC LÀM ĐẸP LUXBERRY";
+
+type PageProps = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+    const { slug } = await params;
+    return articleMetadata(await loadArticle(slug, "REVIEW"), LISTING_LABEL);
 }
 
-export default async function BeautyReviewDetailPage({
-    params,
-}: {
-    params: Promise<{ slug: string }>;
-}) {
+export default async function BeautyReviewDetailPage({ params }: PageProps) {
     const { slug } = await params;
-    const article = findBeautyReviewArticle(slug);
-    if (!article) notFound();
+    const result = await loadArticle(slug, "REVIEW");
+    if (result.status === "not-found") notFound();
+    if (result.status === "error") {
+        return (
+            <EditorialUnavailable
+                listingHref={LISTING_HREF}
+                listingLabel={LISTING_LABEL}
+            />
+        );
+    }
 
     return (
         <EditorialDetailPage
-            article={article}
-            listingHref="/review-my-pham"
-            listingLabel="GÓC LÀM ĐẸP LUXBERRY"
+            article={result.article}
+            listingHref={LISTING_HREF}
+            listingLabel={LISTING_LABEL}
         />
     );
 }

@@ -8,26 +8,44 @@ import {
     useState,
     type PointerEvent as ReactPointerEvent,
 } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { fetchBanners } from "../../services/contentService";
 
 interface BrandShowcaseItem {
     id: string;
-    name?: string;
-    image?: string;
+    name: string;
+    image: string;
+    href: string;
 }
 
-interface BrandShowcase {
-    items: BrandShowcaseItem[];
+interface BrandStripProps {
+    // Không còn dùng: danh sách thương hiệu lấy từ banner BRAND của API. Giữ để HomePage.tsx cũ vẫn biên dịch;
+    // HomePage bỏ prop này thì xoá luôn.
+    brandShowcase?: unknown;
 }
 
-export default function BrandStrip({
-    brandShowcase,
-}: {
-    brandShowcase?: BrandShowcase | null;
-}) {
-    const items = brandShowcase?.items ?? [];
-    const [activeIndex, setActiveIndex] = useState(() =>
-        Math.min(11, Math.max(0, items.length - 1)),
-    );
+// Ảnh từ máy chủ khác (CDN, tệp do BFF phát) không đi qua bộ tối ưu ảnh của Next.
+const isRemoteImage = (src: string) => /^https?:\/\//i.test(src);
+
+// "Top thương hiệu nổi bật": banner vị trí BRAND do quản trị viên cấu hình (ảnh, tên ở tiêu đề, liên kết).
+// API là nguồn duy nhất; chưa có banner BRAND đang bật (hoặc API lỗi) thì không hiện khu này.
+export default function BrandStrip(_props: BrandStripProps) {
+    const { data: banners = [] } = useQuery({
+        queryKey: ["content-banners", "BRAND"],
+        queryFn: () => fetchBanners("BRAND"),
+        staleTime: 5 * 60 * 1000,
+    });
+    const items: BrandShowcaseItem[] = banners.map((banner) => ({
+        id: banner.id,
+        name: banner.title,
+        image: banner.imageUrl,
+        href:
+            banner.linkUrl ||
+            (banner.title
+                ? `/products?brand=${encodeURIComponent(banner.title)}`
+                : "/products"),
+    }));
+    const [activeIndex, setActiveIndex] = useState(0);
     const [visibleCount, setVisibleCount] = useState(5);
     const [viewportWidth, setViewportWidth] = useState(1280);
     const [isHovered, setIsHovered] = useState(false);
@@ -74,7 +92,7 @@ export default function BrandStrip({
         return () => window.clearInterval(autoplay);
     }, [items.length, isPaused]);
 
-    if (!brandShowcase) {
+    if (!items.length) {
         return null;
     }
 
@@ -196,14 +214,11 @@ export default function BrandStrip({
                         const itemIndex =
                             (activeIndex + offset + items.length) % items.length;
                         const item = items[itemIndex];
-                        const href = item.name
-                            ? `/products?brand=${encodeURIComponent(item.name)}`
-                            : "/products";
 
                         return (
                             <Link
                                 key={item.id}
-                                href={href}
+                                href={item.href}
                                 className={`brand-showcase-card brand-showcase-card--orbit${item.image ? "" : " is-placeholder"}`}
                                 role="listitem"
                                 aria-label={`Xem sản phẩm thương hiệu ${item.name || "nổi bật"}`}
@@ -217,6 +232,7 @@ export default function BrandStrip({
                                         fill
                                         sizes="(max-width: 640px) 24vw, (max-width: 1199px) 16vw, 18vw"
                                         draggable={false}
+                                        unoptimized={isRemoteImage(item.image)}
                                     />
                                 ) : null}
                             </Link>
