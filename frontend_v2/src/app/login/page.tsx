@@ -53,6 +53,28 @@ export default function LoginPage() {
         const redirectParam =
             new URLSearchParams(window.location.search).get("redirect") || "/";
         setRedirect(redirectParam);
+
+        // Backend chuyển về /login?error=<mã lỗi> khi đăng nhập Google không thành công
+        // (GOOGLE_LOGIN_FAILED, GOOGLE_LOGIN_UNAVAILABLE, USER_BLOCKED).
+        const errorParam = new URLSearchParams(window.location.search).get(
+            "error",
+        );
+        const errorMessages: Record<string, string> = {
+            forbidden: "Tài khoản của bạn không có quyền truy cập trang này.",
+            USER_BLOCKED:
+                "Tài khoản đã bị khóa. Vui lòng liên hệ cửa hàng để được hỗ trợ.",
+            GOOGLE_LOGIN_UNAVAILABLE:
+                "Đăng nhập bằng Google chưa được cấu hình trên hệ thống.",
+        };
+        if (errorParam && errorMessages[errorParam]) {
+            setStatus({ type: "error", message: errorMessages[errorParam] });
+        } else if (errorParam) {
+            setStatus({
+                type: "error",
+                message:
+                    "Đăng nhập Google không thành công. Vui lòng thử lại.",
+            });
+        }
     }, []);
 
     useEffect(() => {
@@ -63,11 +85,6 @@ export default function LoginPage() {
         if (role === "admin") return "/admin/overview";
         if (role === "staff") return "/staff";
         return redirect || "/";
-    };
-
-    const handleGoogleSuccess = async (result?: { user?: { role?: string } }) => {
-        await refreshCart();
-        router.replace(resolvePostLoginPath(result?.user?.role));
     };
 
     const onSubmit = async (values: z.infer<typeof loginSchema>) => {
@@ -142,10 +159,7 @@ export default function LoginPage() {
                             onSubmit={handleSubmit(onSubmit)}>
                             <GoogleSignInButton
                                 text="signin_with"
-                                onLoginSuccess={handleGoogleSuccess}
-                                onLoginError={(message) => {
-                                    setStatus({ type: "error", message });
-                                }}
+                                redirect={redirect}
                             />
 
                             <button

@@ -10,6 +10,7 @@ import { setStoredUser, clearAuthStorage } from "../utils/authStorage";
 import { clearCart } from "../utils/cart";
 import { useAuthStore } from "../stores/authStore";
 import { useCartStore } from "../stores/cartStore";
+import { forgetSkinClaims } from "./skinService";
 
 export async function registerUser(
     payload: RegisterPayload,
@@ -58,23 +59,6 @@ export async function loginUser(payload: AuthPayload): Promise<AuthResult> {
     return data;
 }
 
-export async function loginWithGoogle(payload: {
-    idToken: string;
-}): Promise<AuthResult> {
-    const data = await apiRequest<AuthResult>({
-        url: "/auth/google",
-        method: "POST",
-        data: payload,
-    });
-
-    if (data?.user) {
-        setStoredUser(data.user);
-        useAuthStore.getState().setUser(data.user);
-    }
-
-    return data;
-}
-
 export async function fetchMe(): Promise<{ user: User }> {
     const data = await apiRequest<{ user: User }>({ url: "/auth/me" });
     if (data?.user) {
@@ -85,8 +69,10 @@ export async function fetchMe(): Promise<{ user: User }> {
 }
 
 export async function logoutUser(): Promise<void> {
+    forgetSkinClaims();
     clearAuthStorage();
-    useAuthStore.getState().clear();
+    // Xoá người dùng khỏi store SAU khi máy chủ đã huỷ phiên (khối finally): store đổi là các thành phần
+    // (khung chat, giỏ hàng) gọi lại API ngay; nếu cookie phiên cũ còn, chúng sẽ lấy dữ liệu của người vừa đăng xuất.
     try {
         await apiRequest<void>({ url: "/auth/logout", method: "POST" });
     } finally {

@@ -43,6 +43,9 @@ export default function Footer() {
                             <Link href="/review-my-pham">GÓC LÀM ĐẸP LUXBERRY</Link>
                         </li>
                         <li>
+                            <Link href="/skin">Phân tích da</Link>
+                        </li>
+                        <li>
                             <Link href="/tin-tuc-luxberry">
                                 Tin tức LuxBerry
                             </Link>

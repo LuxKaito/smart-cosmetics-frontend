@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, LockKeyhole, LogOut, MapPin, PackageCheck, TicketPercent, UserRound } from "lucide-react";
+import { CalendarCheck2, Heart, LockKeyhole, LogOut, MapPin, PackageCheck, TicketPercent, UserRound } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -227,6 +227,16 @@ export default function Header() {
                                 </Link>
                                 <Link
                                     className="account-dropdown-item"
+                                    href="/account/appointments">
+                                    <span
+                                        className="account-dropdown-icon"
+                                        aria-hidden="true">
+                                        <CalendarCheck2 size={20} strokeWidth={1.8} />
+                                    </span>
+                                    Lịch hẹn tư vấn
+                                </Link>
+                                <Link
+                                    className="account-dropdown-item"
                                     href="/account/vouchers">
                                     <span
                                         className="account-dropdown-icon"
@@ -309,7 +319,8 @@ export default function Header() {
                     <Link href="/chinh-sach-doi-tra">Chính sách đổi trả</Link>
                     <Link href="/he-thong-cua-hang">Hệ thống cửa hàng</Link>
                     <Link href="/review-my-pham">GÓC LÀM ĐẸP LUXBERRY</Link>
-                    <Link href="/tin-tuc-luxberry">Tin tức Luxberry</Link>
+                    <Link href="/tin-tuc-luxberry">Tin tức LuxBerry</Link>
+                    <Link href="/skin">Phân tích da</Link>
                 </nav>
             </div>
         </header>

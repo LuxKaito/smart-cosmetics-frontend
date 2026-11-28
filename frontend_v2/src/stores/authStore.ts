@@ -9,6 +9,9 @@ import {
 interface AuthState {
     user: User | null;
     hydrated: boolean;
+    /** true khi AuthHydrator đã hỏi xong /auth/me: lúc đó user = null mới thật sự là "chưa đăng nhập". */
+    sessionChecked: boolean;
+    setSessionChecked: () => void;
     hydrate: () => void;
     setUser: (user: User | null) => void;
     clear: () => void;
@@ -17,6 +20,8 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set) => ({
     user: null,
     hydrated: false,
+    sessionChecked: false,
+    setSessionChecked: () => set({ sessionChecked: true }),
     hydrate: () => {
         const user = getStoredUser();
         set({ user, hydrated: true });

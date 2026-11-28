@@ -1,187 +1,64 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import { getErrorMessage } from "../../lib/errors";
-import { loginWithGoogle } from "../../services/authService";
-import type { AuthResult } from "../../types/auth";
-
-const GOOGLE_IDENTITY_SCRIPT = "https://accounts.google.com/gsi/client?hl=vi";
+import { API_PREFIX } from "../../lib/config";
 
 interface GoogleSignInButtonProps {
     text?: "signin_with" | "signup_with" | "continue_with" | "signin";
-    onLoginSuccess?: (result: AuthResult) => Promise<void> | void;
-    onLoginError?: (message: string) => void;
+    // Đường dẫn trong frontend muốn quay về sau khi đăng nhập xong.
+    redirect?: string;
     className?: string;
 }
 
-interface GoogleCredentialResponse {
-    credential: string;
-    select_by?: string;
-}
+const labels: Record<NonNullable<GoogleSignInButtonProps["text"]>, string> = {
+    signin_with: "Đăng nhập với Google",
+    signup_with: "Đăng ký với Google",
+    continue_with: "Tiếp tục với Google",
+    signin: "Đăng nhập",
+};
 
-function loadGoogleScript(): Promise<void> {
-    if (typeof window === "undefined") return Promise.resolve();
-    const google = (window as any).google;
-    if (google?.accounts?.id) return Promise.resolve();
-
-    return new Promise((resolve, reject) => {
-        const existing = document.querySelector(
-            `script[src="${GOOGLE_IDENTITY_SCRIPT}"]`,
-        ) as HTMLScriptElement | null;
-
-        if (existing) {
-            existing.addEventListener("load", () => resolve(), { once: true });
-            existing.addEventListener(
-                "error",
-                () =>
-                    reject(
-                        new Error(
-                            "Không tải được thư viện đăng nhập Google.",
-                        ),
-                    ),
-                { once: true },
-            );
-            return;
-        }
-
-        const script = document.createElement("script");
-        script.src = GOOGLE_IDENTITY_SCRIPT;
-        script.async = true;
-        script.defer = true;
-        script.onload = () => resolve();
-        script.onerror = () =>
-            reject(new Error("Không tải được thư viện đăng nhập Google."));
-        document.head.appendChild(script);
-    });
-}
-
+// Đăng nhập Google đi qua backend (Keycloak): trình duyệt chuyển hẳn sang ${API}/auth/google,
+// backend đặt cookie phiên rồi chuyển về frontend. Frontend không còn giữ client id hay id token.
 export default function GoogleSignInButton({
     text = "signin_with",
-    onLoginSuccess,
-    onLoginError,
+    redirect,
     className = "",
 }: GoogleSignInButtonProps) {
-    const buttonRef = useRef<HTMLDivElement | null>(null);
-    const [isReady, setIsReady] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
-
-    const handleCredentialResponse = useCallback(
-        async (response: GoogleCredentialResponse) => {
-            if (!response?.credential) {
-                const message = "Không nhận được thông tin xác thực từ Google.";
-                onLoginError?.(message);
-                toast.error(message);
-                return;
-            }
-
-            setIsLoading(true);
-            try {
-                const result = await loginWithGoogle({
-                    idToken: response.credential,
-                });
-
-                await onLoginSuccess?.(result);
-                toast.success("Đăng nhập Google thành công.");
-            } catch (error) {
-                const message = getErrorMessage(
-                    error,
-                    "Đăng nhập Google thất bại.",
-                );
-                onLoginError?.(message);
-                toast.error(message);
-            } finally {
-                setIsLoading(false);
-            }
-        },
-        [onLoginError, onLoginSuccess],
-    );
-
-    useEffect(() => {
-        let active = true;
-
-        if (!googleClientId) {
-            setIsReady(false);
-            return undefined;
+    const handleClick = () => {
+        const target = new URL(`${API_PREFIX}/auth/google`);
+        // Chỉ gửi đường dẫn nội bộ để tránh bị lợi dụng chuyển hướng ra trang khác.
+        if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
+            target.searchParams.set("redirect", redirect);
         }
-
-        const renderGoogleButton = () => {
-            const google = (window as any).google;
-            if (!active || !buttonRef.current || !google?.accounts?.id) {
-                return;
-            }
-
-            google.accounts.id.initialize({
-                client_id: googleClientId,
-                callback: handleCredentialResponse,
-                ux_mode: "popup",
-                cancel_on_tap_outside: true,
-            });
-
-            buttonRef.current.innerHTML = "";
-            const width = Math.max(
-                220,
-                Math.min(
-                    400,
-                    Math.floor(buttonRef.current.getBoundingClientRect().width),
-                ),
-            );
-
-            google.accounts.id.renderButton(buttonRef.current, {
-                theme: "outline",
-                size: "large",
-                text,
-                shape: "rectangular",
-                logo_alignment: "left",
-                locale: "vi",
-                width,
-            });
-
-            setIsReady(true);
-        };
-
-        loadGoogleScript()
-            .then(renderGoogleButton)
-            .catch((error) => {
-                const message = getErrorMessage(
-                    error,
-                    "Không thể khởi tạo đăng nhập Google.",
-                );
-                onLoginError?.(message);
-                toast.error(message);
-            });
-
-        return () => {
-            active = false;
-        };
-    }, [googleClientId, handleCredentialResponse, onLoginError, text]);
-
-    if (!googleClientId) {
-        return (
-            <button
-                type="button"
-                disabled
-                className={`mx-auto h-12 w-full max-w-[400px] rounded-2xl border border-[#FFD4E1] bg-white px-4 text-sm font-semibold text-[#7A6A70] opacity-70 ${className}`}>
-                Đăng nhập Google chưa được cấu hình
-            </button>
-        );
-    }
+        window.location.href = target.toString();
+    };
 
     return (
-        <div
-            className={`relative mx-auto min-h-12 w-full max-w-[400px] ${className}`}>
-            <div
-                ref={buttonRef}
-                className="h-12 w-full overflow-hidden rounded-2xl"
-            />
-            {(!isReady || isLoading) && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-2xl border border-[#FFD4E1] bg-white/85 text-sm font-medium text-[#7A6A70]">
-                    {isLoading
-                        ? "Đang xử lý Google..."
-                        : "Đang tải đăng nhập Google..."}
-                </div>
-            )}
-        </div>
+        <button
+            type="button"
+            onClick={handleClick}
+            className={`mx-auto flex h-12 w-full max-w-[400px] items-center justify-center gap-3 rounded-2xl border border-[#FFD4E1] bg-white px-4 text-sm font-semibold text-[#2B1B24] transition hover:bg-[#FFF7FA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD4E1] ${className}`}>
+            <svg
+                aria-hidden="true"
+                viewBox="0 0 48 48"
+                className="h-5 w-5 shrink-0">
+                <path
+                    fill="#EA4335"
+                    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                />
+                <path
+                    fill="#4285F4"
+                    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                />
+                <path
+                    fill="#FBBC05"
+                    d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                />
+                <path
+                    fill="#34A853"
+                    d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                />
+            </svg>
+            {labels[text]}
+        </button>
     );
 }

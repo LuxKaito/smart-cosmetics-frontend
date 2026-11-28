@@ -82,6 +82,30 @@ apiClient.interceptors.response.use(
     },
 );
 
+/**
+ * `fetch` cho các lời gọi không qua axios (luồng SSE của trợ lý, `/ai/*`): gặp 401 thì làm mới phiên một lần
+ * (dùng chung `refreshAccessToken`, nhiều lời gọi cùng lúc chỉ refresh một lần) rồi gửi lại đúng yêu cầu đó.
+ * `init.body` phải gửi lại được (chuỗi JSON, FormData), không dùng với ReadableStream.
+ */
+export async function fetchWithSessionRefresh(
+    input: string,
+    init: RequestInit = {},
+): Promise<Response> {
+    const response = await fetch(input, { ...init, credentials: "include" });
+    if (response.status !== 401) return response;
+    // Chatbot trả LOGIN_REQUIRED khi khách vãng lai gọi chức năng của tài khoản (trí nhớ, lịch hẹn): không phải token
+    // hết hạn nên không làm mới phiên.
+    const body: unknown = await response.clone().json().catch(() => null);
+    const code =
+        body && typeof body === "object"
+            ? ((body as { code?: unknown; data?: { code?: unknown } }).code ??
+              (body as { data?: { code?: unknown } }).data?.code)
+            : undefined;
+    if (code === "LOGIN_REQUIRED") return response;
+    const refreshed = await refreshAccessToken();
+    return refreshed ? fetch(input, { ...init, credentials: "include" }) : response;
+}
+
 function normalizeResponse<T>(response: ApiResponse<T>): T {
     if (!response.success) {
         throw new ApiError(response.message || "Yêu cầu không thành công.", 400, response);
