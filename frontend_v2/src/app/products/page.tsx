@@ -1,8 +1,9 @@
 "use client";
 export const dynamic = "force-dynamic";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Suspense } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Header from "../../components/layout/Header";
@@ -10,9 +11,9 @@ import Footer from "../../components/layout/Footer";
 import ProductSection from "../../components/ui/ProductSection";
 import {
     fetchProductCategories,
+    fetchProductFilters,
     fetchProducts,
 } from "../../services/productService";
-import { productFilterSections } from "../../data/productFilters";
 import type { Product } from "../../types/product";
 
 export default function ProductsPage() {
@@ -129,35 +130,12 @@ function ProductsPageContent() {
         sort,
     ]);
 
-    // --- 4. XỬ LÝ LỌC THƯƠNG HIỆU ---
-    const brandOptions = useMemo(() => {
-        const fromProducts = new Set<string>();
-        products.forEach((item) => {
-            if (item?.brand) fromProducts.add(item.brand);
-        });
-
-        if (fromProducts.size > 0) return Array.from(fromProducts);
-
-        const brandGroup = productFilterSections.find(
-            (group) => group.title === "THƯƠNG HIỆU",
-        );
-        return brandGroup?.items
-            ? brandGroup.items.map((item) =>
-                  item.replace(/\(\d+\)$/, "").trim(),
-              )
-            : [];
-    }, [products]);
-
-    const skinTypeOptions = useMemo(() => {
-        const skinTypeGroup = productFilterSections.find(
-            (group) => group.title === "LOẠI DA",
-        );
-        return skinTypeGroup?.items
-            ? skinTypeGroup.items.map((item) =>
-                  item.replace(/\(\d+\)$/, "").trim(),
-              )
-            : [];
-    }, []);
+    // --- 4. BỘ LỌC THƯƠNG HIỆU, LOẠI DA: lấy từ API (chỉ sản phẩm đang bán); lỗi hoặc đang tải thì ẩn khối lọc ---
+    const { data: productFilters } = useQuery({
+        queryKey: ["product-filters"],
+        queryFn: fetchProductFilters,
+        staleTime: 5 * 60 * 1000,
+    });
 
     // --- 5. CÁC HÀM ĐIỀU HƯỚNG (FILTERS) ---
     const updateFilters = (updates: Record<string, any>) => {
@@ -219,8 +197,8 @@ function ProductsPageContent() {
                     products={products}
                     categories={categories}
                     subcategoriesByCategory={subcategoriesByCategory}
-                    brands={brandOptions}
-                    skinTypes={skinTypeOptions}
+                    brands={productFilters?.brands ?? []}
+                    skinTypes={productFilters?.skinTypes ?? []}
                     selectedCategory={selectedCategory}
                     onCategoryChange={(value) =>
                         updateFilters({ category: value, subcategory: "", page: 1 })

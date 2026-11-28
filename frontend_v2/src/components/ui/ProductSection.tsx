@@ -3,38 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
 import { ChevronDown } from "lucide-react";
-import { productFilterSections } from "../../data/productFilters";
 import { getDiscountPercent } from "../../lib/pricing";
 import type { Pagination } from "../../types/api";
-import type { Product } from "../../types/product";
+import type { Product, ProductFilterOption } from "../../types/product";
 import ProductCard from "./ProductCard";
-
-const uiSeeds = [
-    {
-        rating: 4.9,
-        reviews: 116,
-        monthly: "1.4k/tháng",
-        soldPercent: 33,
-    },
-    {
-        rating: 4.8,
-        reviews: 89,
-        monthly: "1.1k/tháng",
-        soldPercent: 58,
-    },
-    {
-        rating: 4.7,
-        reviews: 64,
-        monthly: "950/tháng",
-        soldPercent: 42,
-    },
-    {
-        rating: 4.9,
-        reviews: 132,
-        monthly: "1.8k/tháng",
-        soldPercent: 76,
-    },
-];
 
 function extractVolume(name: string | undefined) {
     const matched = name?.match(/\d+\s?(ml|g)|spf\s?\d+\+?/i);
@@ -110,14 +82,16 @@ interface ProductSectionProps {
           }
     >;
     subcategoriesByCategory?: Record<string, string[]>;
-    brands?: string[];
+    /** Thương hiệu từ `GET /products/filters`; rỗng thì ẩn khối lọc. */
+    brands?: ProductFilterOption[];
     selectedCategory?: string;
     onCategoryChange?: (value: string) => void;
     onCategorySelectionChange?: (category: string, subcategory: string) => void;
     selectedBrand?: string;
     onBrandChange?: (value: string) => void;
     selectedSubcategory?: string;
-    skinTypes?: string[];
+    /** Loại da từ `GET /products/filters`; rỗng thì ẩn khối lọc. */
+    skinTypes?: ProductFilterOption[];
     selectedSkinType?: string;
     onSkinTypeChange?: (value: string) => void;
     sort?: string;
@@ -217,18 +191,13 @@ export default function ProductSection({
     }, [selectedCategory]);
 
     const enrichedProducts = hasBaseProducts
-        ? products.map((item, index) => {
-              const seed = uiSeeds[index % uiSeeds.length];
+        ? products.map((item) => {
               const volume = extractVolume(item.name);
               const actualDiscount = resolveDiscountPercent(item);
 
               return {
                   ...item,
                   discount: actualDiscount ?? undefined,
-                  rating: item.rating ?? seed.rating,
-                  reviews: item.reviews ?? seed.reviews,
-                  monthly: item.monthly ?? seed.monthly,
-                  soldPercent: item.soldPercent ?? seed.soldPercent,
                   visualKicker: item.visualKicker ?? "SẢN PHẨM BÁN CHẠY",
                   visualHeadline:
                       item.visualHeadline ?? compactHeadline(item.name),
@@ -244,18 +213,8 @@ export default function ProductSection({
         [safeCurrentPage, totalPages],
     );
 
-    const brandSection = productFilterSections.find(
-        (group) => group.title === "THƯƠNG HIỆU",
-    );
-    const fallbackBrands =
-        brandSection?.items?.map((item) => item.split("(")[0].trim()) || [];
-    const brandOptions = brands.length > 0 ? brands : fallbackBrands;
-    const skinTypeSection = productFilterSections.find(
-        (group) => group.title === "LOẠI DA",
-    );
-    const fallbackSkinTypes =
-        skinTypeSection?.items?.map((item) => item.split("(")[0].trim()) || [];
-    const skinTypeOptions = skinTypes.length > 0 ? skinTypes : fallbackSkinTypes;
+    const brandOptions = brands.map((option) => option.name);
+    const skinTypeOptions = skinTypes.map((option) => option.name);
 
     const displayedProducts = enrichedProducts;
 
@@ -406,7 +365,7 @@ export default function ProductSection({
                         <section className="filter-block filter-block--categories">
                             <h3>DANH MỤC</h3>
                             <p className="filter-empty">
-                                Chưa có dữ liệu danh mục từ CSDL.
+                                Danh mục đang được cập nhật.
                             </p>
                         </section>
                     )}
@@ -591,8 +550,8 @@ export default function ProductSection({
                     ) : !hasBaseProducts ? (
                         <>
                             <div className="empty-note">
-                                Sản phẩm đang để trống, bạn có thể kết nối
-                                CSDL/API sau.
+                                Không tìm thấy sản phẩm phù hợp. Bạn thử đổi
+                                hoặc đặt lại bộ lọc nhé.
                             </div>
                             <div className="product-grid">
                                 {Array.from({ length: 5 }).map((_, index) => (

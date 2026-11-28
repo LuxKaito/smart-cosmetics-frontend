@@ -17,7 +17,7 @@ import BestSellerSection from "../ui/BestSellerSection";
 import BrandStrip from "../ui/BrandStrip";
 import ComprehensiveCareSection from "../ui/ComprehensiveCareSection";
 import EditorialSection from "../editorial/EditorialSection";
-import { beautyReviewArticles } from "../../data/editorialContent";
+import { fetchPostArticles } from "../../services/contentService";
 
 const serviceItems: Array<{ title: string; text: string }> = [];
 
@@ -114,6 +114,12 @@ export default function HomePage() {
         queryFn: () =>
             fetchProducts({ page: 1, limit: 20, sort: "-createdAt", inStock: true }),
     });
+    // Bài viết chỉ lấy từ API nội dung (không dùng dữ liệu tĩnh dự phòng); lỗi hoặc chưa có bài thì ẩn mục.
+    const { data: reviewArticles = [] } = useQuery({
+        queryKey: ["content-posts", "REVIEW"],
+        queryFn: () => fetchPostArticles("REVIEW", [], 8),
+        staleTime: 5 * 60 * 1000,
+    });
     const { data: publicVouchers = [] } = useQuery({
         queryKey: ["public-vouchers"],
         queryFn: () => fetchPublicVouchers(12),
@@ -207,14 +213,16 @@ export default function HomePage() {
                     <ComprehensiveCareSection />
                 </section>
 
-                <section className="container">
-                    <EditorialSection
-                        title="GÓC LÀM ĐẸP LUXBERRY"
-                        articles={beautyReviewArticles}
-                        viewAllHref="/review-my-pham"
-                        articleBaseHref="/review-my-pham"
-                    />
-                </section>
+                {reviewArticles.length > 0 ? (
+                    <section className="container">
+                        <EditorialSection
+                            title="GÓC LÀM ĐẸP LUXBERRY"
+                            articles={reviewArticles}
+                            viewAllHref="/review-my-pham"
+                            articleBaseHref="/review-my-pham"
+                        />
+                    </section>
+                ) : null}
 
             </main>
 

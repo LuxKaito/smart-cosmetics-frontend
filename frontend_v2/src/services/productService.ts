@@ -2,6 +2,8 @@ import { apiRequest } from "../lib/apiClient";
 import { getOriginalPrice, getSalePrice } from "../lib/pricing";
 import type {
     Product,
+    ProductFilterOption,
+    ProductFilters,
     ProductListResult,
     ProductQuery,
 } from "../types/product";
@@ -226,30 +228,26 @@ export async function fetchProductCategories(): Promise<{
     }
 }
 
-export async function createProduct(formData: FormData): Promise<Product> {
-    return apiRequest<Product>({
-        url: "/products",
-        method: "POST",
-        data: formData,
-        headers: { "Content-Type": "multipart/form-data" },
-    });
-}
+const toFilterOptions = (value: unknown): ProductFilterOption[] =>
+    Array.isArray(value)
+        ? value
+              .map((item) => ({
+                  name: String(item?.name ?? "").trim(),
+                  count: Number(item?.count ?? 0),
+              }))
+              .filter((item) => item.name && item.count > 0)
+        : [];
 
-export async function updateProduct(
-    id: string,
-    formData: FormData,
-): Promise<Product> {
-    return apiRequest<Product>({
-        url: `/products/${id}`,
-        method: "PATCH",
-        data: formData,
-        headers: { "Content-Type": "multipart/form-data" },
+/**
+ * Thương hiệu, loại da kèm số sản phẩm đang bán cho bộ lọc trang sản phẩm. Lỗi thì ném ra để TanStack Query thử lại
+ * và không lưu kết quả rỗng vào cache; trang dùng `?? []` nên khối lọc tự ẩn khi chưa có dữ liệu.
+ */
+export async function fetchProductFilters(): Promise<ProductFilters> {
+    const data = await apiRequest<Partial<ProductFilters>>({
+        url: "/products/filters",
     });
-}
-
-export async function deleteProduct(id: string): Promise<{ deleted: boolean }> {
-    return apiRequest<{ deleted: boolean }>({
-        url: `/products/${id}`,
-        method: "DELETE",
-    });
+    return {
+        brands: toFilterOptions(data?.brands),
+        skinTypes: toFilterOptions(data?.skinTypes),
+    };
 }

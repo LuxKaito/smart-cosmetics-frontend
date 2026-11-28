@@ -7,11 +7,10 @@ import { toast } from "sonner";
 import AdminFilterBar from "../../../components/admin/AdminFilterBar";
 import AdminPagination from "../../../components/admin/AdminPagination";
 import ConfirmDialog from "../../../components/admin/ConfirmDialog";
-import ProductForm from "../../../components/admin/ProductForm";
+import ProductForm, { type ProductFormResult } from "../../../components/admin/ProductForm";
 import StatCard from "../../../components/admin/StatCard";
 import StatusBadge from "../../../components/admin/StatusBadge";
 import { adminProductService, type AdminProductQuery } from "../../../services/adminProductService";
-import type { AdminProductPayload } from "../../../types/admin";
 import type { Pagination } from "../../../types/api";
 import type { Product } from "../../../types/product";
 
@@ -19,7 +18,8 @@ const emptyPagination: Pagination = { page: 1, limit: 10, total: 0, pages: 1 };
 const emptyStats = { total: 0, active: 0, hidden: 0, lowStock: 0, outOfStock: 0, bestseller: 0 };
 const emptyFilters = { categories: [] as string[], brands: [] as string[] };
 const money = (value?: number | null) => `${Number(value || 0).toLocaleString("vi-VN")}đ`;
-const LOW_STOCK_THRESHOLD = 20;
+// Cùng ngưỡng "sắp hết hàng" với backend (LOW_STOCK_THRESHOLD của catalog) để nhãn khớp số liệu ở thẻ thống kê.
+const LOW_STOCK_THRESHOLD = 10;
 const TOAST_OPTIONS = { duration: 1000 };
 
 type StatusFilter = "all" | "active" | "hidden";
@@ -76,13 +76,27 @@ export default function AdminProductsPage() {
         setQuery({ page: 1, limit: pagination.limit || 10, sort: "-createdAt" });
     };
 
-    const submitProduct = async (payload: AdminProductPayload) => {
+    const submitProduct = async ({ payload, stockDelta }: ProductFormResult) => {
         try {
             if (formMode === "create") {
-                await adminProductService.create(payload);
+                await adminProductService.create({ ...payload, stock: payload.stock ?? 0 });
                 toast.success("Đã thêm sản phẩm.", TOAST_OPTIONS);
             } else if (selectedProduct?._id || selectedProduct?.id) {
-                await adminProductService.update(String(selectedProduct._id || selectedProduct.id), payload);
+                const id = String(selectedProduct._id || selectedProduct.id);
+                await adminProductService.update(id, payload);
+                if (stockDelta !== 0) {
+                    // Cộng/trừ ngay trên số hiện có ở máy chủ (PATCH /:id/stock), không ghi đè số tuyệt đối.
+                    try {
+                        await adminProductService.updateStock(id, stockDelta);
+                    } catch (stockError) {
+                        await loadProducts();
+                        throw new Error(
+                            `Đã lưu thông tin sản phẩm nhưng chưa chỉnh được tồn kho: ${
+                                stockError instanceof Error ? stockError.message : "lỗi không xác định"
+                            }`,
+                        );
+                    }
+                }
                 toast.success("Đã cập nhật sản phẩm.", TOAST_OPTIONS);
             }
             setFormOpen(false);
@@ -244,7 +258,7 @@ export default function AdminProductsPage() {
                                                     )}
                                                     <div className="min-w-0">
                                                         <p className="max-w-[320px] truncate font-semibold text-[#2B1B24]" title={product.name}>{product.name}</p>
-                                                        <p className="text-xs text-[#7A6A70]">SKU: {product.sku || id.slice(-8).toUpperCase() || "--"}</p>
+                                                        <p className="text-xs text-[#7A6A70]">SKU: {product.sku || id || "--"}</p>
                                                     </div>
                                                 </div>
                                             </td>

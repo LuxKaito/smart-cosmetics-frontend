@@ -47,9 +47,6 @@ export interface Product {
     soldCount?: number;
     isActive?: boolean;
     discount?: number;
-    reviews?: number;
-    monthly?: string;
-    soldPercent?: number;
     originalPrice?: number | null;
     oldPrice?: number | null;
     visualKicker?: string;
@@ -91,4 +88,15 @@ export interface ProductQuery {
     sort?: string;
     includeInactive?: boolean;
     inStock?: boolean;
+}
+
+/** Một lựa chọn của bộ lọc công khai kèm số sản phẩm đang bán (`GET /products/filters`). */
+export interface ProductFilterOption {
+    name: string;
+    count: number;
+}
+
+export interface ProductFilters {
+    brands: ProductFilterOption[];
+    skinTypes: ProductFilterOption[];
 }
