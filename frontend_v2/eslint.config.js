@@ -7,7 +7,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 
 export default [
     {
-        ignores: ["dist", ".next", "node_modules"],
+        ignores: ["dist", ".next", "node_modules", "public/mediapipe"],
     },
     {
         files: ["**/*.{js,jsx,ts,tsx}"],

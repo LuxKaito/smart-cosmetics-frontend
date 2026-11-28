@@ -3,22 +3,25 @@ const nextConfig = {
     reactStrictMode: true,
     output: "standalone",
     images: {
+        // Host ảnh sản phẩm lấy từ dữ liệu nạp sẵn (Chatbot_V4/data/seed) và bài viết tĩnh.
+        // Tệp do BFF phát (/api/v1/files/...) được hiển thị bằng <img> thường vì bộ tối ưu ảnh
+        // chạy trong container không gọi được localhost:3300; mẫu localhost dưới đây dùng khi chạy trên máy.
         remotePatterns: [
             {
                 protocol: "http",
                 hostname: "localhost",
-                port: "5000",
+                port: "3300",
                 pathname: "/**",
             },
             {
                 protocol: "http",
                 hostname: "127.0.0.1",
-                port: "5000",
+                port: "3300",
                 pathname: "/**",
             },
             {
                 protocol: "https",
-                hostname: "media.hcdn.vn",
+                hostname: "cdn.hstatic.net",
                 pathname: "/**",
             },
             {
@@ -28,7 +31,12 @@ const nextConfig = {
             },
             {
                 protocol: "https",
-                hostname: "cdn.hstatic.net",
+                hostname: "lamthaocosmetics.vn",
+                pathname: "/**",
+            },
+            {
+                protocol: "https",
+                hostname: "media.hcdn.vn",
                 pathname: "/**",
             },
             {

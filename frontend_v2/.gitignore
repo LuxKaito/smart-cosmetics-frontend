@@ -33,3 +33,9 @@ uploads
 tmp
 temp
 cache
+
+# runtime MediaPipe chép từ node_modules (scripts/copy-mediapipe.mjs)
+public/mediapipe
+
+# Tệp tạm của Playwright MCP (ảnh chụp trang, log console): không commit
+.playwright-mcp/
