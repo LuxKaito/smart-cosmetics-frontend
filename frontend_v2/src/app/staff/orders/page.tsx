@@ -2,29 +2,37 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Ban, ClipboardList, Clock, Eye, PackageCheck, Search, Settings, Truck } from "lucide-react";
+import { AlertTriangle, Ban, ClipboardList, Clock, Eye, PackageCheck, RotateCcw, Search, Settings, Truck } from "lucide-react";
 import AdminFilterBar from "../../../components/admin/AdminFilterBar";
 import AdminPagination from "../../../components/admin/AdminPagination";
 import OrderStatusSelect from "../../../components/admin/OrderStatusSelect";
 import StatCard from "../../../components/admin/StatCard";
+import StaffOrderReasonDialog, { type StaffReasonAction } from "../../../components/staff/StaffOrderReasonDialog";
 import {
     staffOrderService,
     type StaffOrderQuery,
 } from "../../../services/staffOrderService";
 import type { Pagination } from "../../../types/api";
-import type { StaffOrder } from "../../../types/staff";
+import type { StaffOrder, StaffOrderStats } from "../../../types/staff";
+import type { PaymentMethod } from "../../../services/orderService";
+import {
+    ORDER_STATUSES,
+    PAYMENT_METHODS,
+    formatOrderStatus,
+    formatPaymentMethod,
+    formatPaymentStatus,
+    staffActionNeedsReason,
+    type StaffOrderAction,
+} from "../../../components/orders/orderStatus";
+import { getErrorMessage } from "../../../lib/errors";
 
 const emptyPagination: Pagination = { page: 1, limit: 10, total: 0, pages: 1 };
-const emptyStats = { total: 0, pending: 0, processing: 0, shipping: 0, completed: 0, cancelled: 0 };
+const emptyStats: StaffOrderStats = { total: 0, pending: 0, processing: 0, shipping: 0, completed: 0, cancelled: 0, returned: 0 };
 const money = (value?: number) => `${Number(value || 0).toLocaleString("vi-VN")}đ`;
 
 const tabs = [
     { value: "", label: "Tất cả" },
-    { value: "PENDING_CONFIRMATION", label: "Chờ xác nhận" },
-    { value: "CONFIRMED", label: "Đang xử lý" },
-    { value: "SHIPPING", label: "Đang giao" },
-    { value: "DELIVERED", label: "Hoàn thành" },
-    { value: "CANCELLED", label: "Đã hủy" },
+    ...ORDER_STATUSES.map((value) => ({ value, label: formatOrderStatus(value) })),
 ];
 
 export default function StaffOrdersPage() {
@@ -38,6 +46,9 @@ export default function StaffOrdersPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
+    // Đơn đang mở hộp thoại lý do (từ chối / hủy).
+    const [reasonTarget, setReasonTarget] = useState<{ order: StaffOrder; action: StaffReasonAction } | null>(null);
+    const [reasonError, setReasonError] = useState("");
 
     const loadOrders = useCallback(async () => {
         try {
@@ -46,7 +57,7 @@ export default function StaffOrdersPage() {
             const response = await staffOrderService.list(query);
             setOrders(response.items || []);
             setPagination(response.pagination || emptyPagination);
-            setStats(response.stats || emptyStats);
+            setStats({ ...emptyStats, ...response.stats });
         } catch (requestError) {
             setOrders([]);
             setError(requestError instanceof Error ? requestError.message : "Không tải được đơn hàng.");
@@ -64,7 +75,7 @@ export default function StaffOrdersPage() {
             ...prev,
             page: 1,
             search: searchText.trim() || undefined,
-            paymentMethod: paymentMethod ? (paymentMethod as "COD" | "PAYOS") : undefined,
+            paymentMethod: paymentMethod ? (paymentMethod as PaymentMethod) : undefined,
             orderStatus: status || undefined,
         }));
     };
@@ -76,22 +87,35 @@ export default function StaffOrdersPage() {
         setQuery({ page: 1, limit: pagination.limit || 10 });
     };
 
-    const changeStatus = async (order: StaffOrder, nextStatus: string) => {
-        if (!nextStatus || nextStatus === order.orderStatus) return;
-        if (order.orderStatus === "PENDING_PAYMENT" && nextStatus === "PENDING_CONFIRMATION") return;
+    // Thao tác lấy từ bảng chuyển trạng thái dùng chung; từ chối / hủy mở hộp thoại bắt buộc nhập lý do.
+    const handleAction = async (order: StaffOrder, action: StaffOrderAction) => {
+        if (staffActionNeedsReason(action)) {
+            setReasonError("");
+            setReasonTarget({ order, action: action as StaffReasonAction });
+            return;
+        }
         try {
             setSaving(true);
             setError("");
-            if (nextStatus === "CANCELLED") {
-                await staffOrderService.cancel(order._id, "STAFF_CANCELLED");
-            } else if (nextStatus === "CONFIRMED") {
-                await staffOrderService.confirm(order._id);
-            } else {
-                await staffOrderService.updateStatus(order._id, nextStatus);
-            }
+            await staffOrderService.runAction(order._id, action);
             await loadOrders();
         } catch (requestError) {
-            setError(requestError instanceof Error ? requestError.message : "Không thể cập nhật trạng thái đơn hàng.");
+            setError(getErrorMessage(requestError, "Không thể cập nhật trạng thái đơn hàng."));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const submitReason = async (reason: string) => {
+        if (!reasonTarget) return;
+        try {
+            setSaving(true);
+            setReasonError("");
+            await staffOrderService.runAction(reasonTarget.order._id, reasonTarget.action, reason);
+            setReasonTarget(null);
+            await loadOrders();
+        } catch (requestError) {
+            setReasonError(getErrorMessage(requestError, "Không thể cập nhật trạng thái đơn hàng."));
         } finally {
             setSaving(false);
         }
@@ -108,13 +132,15 @@ export default function StaffOrdersPage() {
 
             {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
 
-            <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+            {/* Số theo nhóm của backend: "pending" gồm chờ thanh toán và chờ xác nhận; chỉ theo bộ lọc ngày. */}
+            <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Tất cả đơn hàng" value={String(stats.total)} icon={ClipboardList} />
-                <StatCard label="Chờ xác nhận" value={String(stats.pending)} icon={Clock} />
-                <StatCard label="Đang xử lý" value={String(stats.processing)} icon={Settings} />
-                <StatCard label="Đang giao" value={String(stats.shipping)} icon={Truck} />
-                <StatCard label="Hoàn thành" value={String(stats.completed)} icon={PackageCheck} />
-                <StatCard label="Đã hủy" value={String(stats.cancelled)} icon={Ban} />
+                <StatCard label="Chờ thanh toán / xác nhận" value={String(stats.pending)} icon={Clock} />
+                <StatCard label={formatOrderStatus("CONFIRMED")} value={String(stats.processing)} icon={Settings} />
+                <StatCard label={formatOrderStatus("SHIPPING")} value={String(stats.shipping)} icon={Truck} />
+                <StatCard label={formatOrderStatus("DELIVERED")} value={String(stats.completed)} icon={PackageCheck} />
+                <StatCard label={formatOrderStatus("CANCELLED")} value={String(stats.cancelled)} icon={Ban} />
+                <StatCard label={formatOrderStatus("RETURNED")} value={String(stats.returned)} icon={RotateCcw} />
             </section>
 
             <AdminFilterBar>
@@ -140,8 +166,11 @@ export default function StaffOrdersPage() {
                 </select>
                 <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} className="admin-input">
                     <option value="">Tất cả phương thức</option>
-                    <option value="COD">COD</option>
-                    <option value="PAYOS">Thanh toán online</option>
+                    {PAYMENT_METHODS.map((method) => (
+                        <option key={method} value={method}>
+                            {formatPaymentMethod(method)}
+                        </option>
+                    ))}
                 </select>
                 <button type="button" onClick={applyFilters} className="h-12 rounded-xl bg-[#F999B7] px-5 font-semibold text-white">
                     Lọc
@@ -202,11 +231,18 @@ export default function StaffOrdersPage() {
                                         <td className="px-5 py-4"><span className="block max-w-[220px] truncate" title={order.user?.name || order.shippingAddress?.fullName || "--"}>{order.user?.name || order.shippingAddress?.fullName || "--"}</span></td>
                                         <td className="truncate px-5 py-4" title={order.shippingAddress?.phone || "--"}>{order.shippingAddress?.phone || "--"}</td>
                                         <td className="px-5 py-4">
-                                            <p className="font-semibold text-[#2B1B24]">{order.paymentMethod === "COD" ? "COD" : "Thanh toán online"}</p>
-                                            <p className="max-w-[220px] truncate text-xs text-[#7A6A70]">{order.paymentMethod === "COD" ? "Thanh toán khi nhận hàng" : "Thanh toán qua cổng PayOS"}</p>
+                                            <p className="truncate font-semibold text-[#2B1B24]" title={formatPaymentMethod(order.paymentMethod)}>{formatPaymentMethod(order.paymentMethod)}</p>
+                                            <p className="truncate text-xs text-[#7A6A70]">{formatPaymentStatus(order.paymentStatus, order.paymentFailureReason)}</p>
                                         </td>
                                         <td className="truncate px-5 py-4 font-bold text-[#FF4F8B]" title={money(order.totalAmount)}>{money(order.totalAmount)}</td>
-                                        <td className="px-5 py-4"><OrderStatusSelect status={order.orderStatus} disabled={saving} onChange={(next) => void changeStatus(order, next)} /></td>
+                                        <td className="px-5 py-4">
+                                            <OrderStatusSelect status={order.orderStatus} disabled={saving} onAction={(action) => void handleAction(order, action)} />
+                                            {order.refundRequired ? (
+                                                <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                                                    <AlertTriangle size={12} aria-hidden="true" /> Cần hoàn tiền tay
+                                                </p>
+                                            ) : null}
+                                        </td>
                                         <td className="truncate px-5 py-4" title={order.createdAt ? new Date(order.createdAt).toLocaleString("vi-VN") : "--"}>{order.createdAt ? new Date(order.createdAt).toLocaleString("vi-VN") : "--"}</td>
                                         <td className="px-5 py-4">
                                             <div className="flex justify-end">
@@ -229,6 +265,15 @@ export default function StaffOrdersPage() {
                     onLimitChange={(limit) => setQuery((prev) => ({ ...prev, page: 1, limit }))}
                 />
             </section>
+
+            <StaffOrderReasonDialog
+                action={reasonTarget?.action || null}
+                orderCode={reasonTarget?.order.orderCode || reasonTarget?.order._id || ""}
+                submitting={saving}
+                error={reasonError}
+                onClose={() => setReasonTarget(null)}
+                onSubmit={(reason) => void submitReason(reason)}
+            />
         </div>
     );
 }

@@ -8,12 +8,16 @@ import {
     type OrderItem,
 } from "../../services/orderService";
 import OrderHistoryList, { OrderHistorySkeleton } from "./OrderHistoryList";
+import OrderReasonDialog from "./OrderReasonDialog";
 import AccountLayout from "../account/AccountLayout";
 
 export default function OrderHistoryPage() {
     const [orders, setOrders] = useState<OrderItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [cancellingOrderId, setCancellingOrderId] = useState("");
+    // Đơn đang mở hộp thoại hủy.
+    const [cancelTarget, setCancelTarget] = useState("");
+    const [cancelError, setCancelError] = useState("");
     const [status, setStatus] = useState<{
         type: "error" | "success" | "";
         message: string;
@@ -37,21 +41,22 @@ export default function OrderHistoryPage() {
         void loadOrders();
     }, [loadOrders]);
 
-    const handleCancel = async (orderId: string) => {
+    const handleCancel = async (orderId: string, reason: string) => {
         setCancellingOrderId(orderId);
+        setCancelError("");
         try {
-            await cancelOrder(orderId, "Khách hàng hủy");
+            await cancelOrder(orderId, reason || undefined);
+            setCancelTarget("");
             setStatus({ type: "success", message: "Đã hủy đơn hàng." });
             await loadOrders();
         } catch (error) {
-            setStatus({
-                type: "error",
-                message: getErrorMessage(error, "Không thể hủy đơn hàng."),
-            });
+            setCancelError(getErrorMessage(error, "Không thể hủy đơn hàng."));
         } finally {
             setCancellingOrderId("");
         }
     };
+
+    const targetOrder = orders.find((order) => (order._id || order.id) === cancelTarget);
 
     return (
         <AccountLayout
@@ -74,9 +79,24 @@ export default function OrderHistoryPage() {
                 <OrderHistoryList
                     orders={orders}
                     cancellingOrderId={cancellingOrderId}
-                    onCancel={(orderId) => void handleCancel(orderId)}
+                    onCancel={(orderId) => {
+                        setCancelError("");
+                        setCancelTarget(orderId);
+                    }}
                 />
             )}
+
+            <OrderReasonDialog
+                open={Boolean(cancelTarget)}
+                title={`Hủy đơn ${targetOrder?.orderCode || cancelTarget}?`}
+                description="Đơn đã hủy không khôi phục được."
+                confirmLabel="Hủy đơn"
+                reasonRequired={false}
+                submitting={Boolean(cancellingOrderId)}
+                error={cancelError}
+                onClose={() => setCancelTarget("")}
+                onSubmit={(reason) => void handleCancel(cancelTarget, reason)}
+            />
         </AccountLayout>
     );
 }

@@ -35,7 +35,8 @@ export default async function StaffRootLayout({
 }) {
     const user = await resolveStaffUser();
     if (!user) redirect("/login?redirect=/staff");
-    if (user.role !== "staff") redirect("/login?error=forbidden");
+    // Quản trị viên có đủ quyền nhân viên ở backend (ROLE_PERMISSIONS.ADMIN gồm STAFF_PERMISSIONS), nên được vào khu này.
+    if (user.role !== "staff" && user.role !== "admin") redirect("/login?error=forbidden");
 
     return <StaffLayout currentUser={user}>{children}</StaffLayout>;
 }

@@ -1,7 +1,16 @@
 import { apiRequest } from "../lib/apiClient";
 import type { Voucher } from "../types/voucher";
 
-export type PaymentMethod = "COD" | "PAYOS";
+// Phương thức khách chọn được khi đặt hàng.
+export type CheckoutPaymentMethod = "COD" | "SEPAY";
+// Đơn cũ nhập từ dữ liệu có sẵn còn mang các phương thức lịch sử.
+export type PaymentMethod =
+    | CheckoutPaymentMethod
+    | "CASH"
+    | "BANK_TRANSFER"
+    | "MOMO"
+    | "ZALOPAY"
+    | "CARD";
 
 export interface CheckoutSummaryItem {
     productId: string;
@@ -42,7 +51,7 @@ export interface CheckoutSummary {
     shippingFee: number;
     total: number;
     shipping?: CheckoutShippingInfo;
-    availablePaymentMethods: PaymentMethod[];
+    availablePaymentMethods: CheckoutPaymentMethod[];
 }
 
 export interface CreateOrderPayload {
@@ -54,15 +63,29 @@ export interface CreateOrderPayload {
         ward: string;
         addressLine: string;
     };
-    paymentMethod: PaymentMethod;
+    paymentMethod: CheckoutPaymentMethod;
     note?: string;
     voucherCode?: string;
+}
+
+/** Một lần đổi trạng thái (`statusHistory` của API chi tiết). `changedBy`: mã khách, id nhân viên hoặc SYSTEM. */
+export interface OrderStatusHistoryEntry {
+    status: string;
+    changedBy: string;
+    reason: string | null;
+    createdAt: string;
 }
 
 export interface OrderItem {
     _id: string;
     id?: string;
     orderCode?: string;
+    // Người đặt; `_id` là mã khách hàng (dùng để biết dòng lịch sử nào do khách đổi).
+    user?: {
+        _id?: string;
+        name?: string;
+        email?: string | null;
+    };
     totalAmount: number;
     subtotal?: number;
     discount?: number;
@@ -81,11 +104,19 @@ export interface OrderItem {
     };
     note?: string;
     voucherCode?: string;
-    paymentFailureReason?: string;
-    paidAt?: string;
-    cancelledAt?: string;
+    // FAILED kèm PAYMENT_EXPIRED là hết hạn chuyển khoản.
+    paymentFailureReason?: string | null;
+    // Đơn đã nhận tiền (đủ hoặc một phần) rồi bị huỷ: cửa hàng phải hoàn tiền tay.
+    refundRequired?: boolean;
+    // Hoá đơn PDF, có sau khi nhân viên xác nhận đơn.
+    invoiceUrl?: string | null;
+    paidAt?: string | null;
+    cancelledAt?: string | null;
+    cancelReason?: string | null;
     createdAt?: string;
     updatedAt?: string;
+    // Chỉ có ở API chi tiết.
+    statusHistory?: OrderStatusHistoryEntry[];
 }
 
 export interface OrderLineItem {
@@ -122,12 +153,12 @@ export async function createOrder(
     payload: CreateOrderPayload,
 ): Promise<{
     order: OrderItem;
-    checkoutUrl?: string;
+    paymentUrl?: string;
     successUrl?: string;
 }> {
     return apiRequest<{
         order: OrderItem;
-        checkoutUrl?: string;
+        paymentUrl?: string;
         successUrl?: string;
     }>({
         url: "/orders",
@@ -150,14 +181,31 @@ export async function fetchOrderById(orderId: string): Promise<OrderItem> {
     return data.order;
 }
 
-export async function createPayOSPaymentLink(orderId: string): Promise<{
-    order: OrderItem;
-    checkoutUrl: string;
-}> {
-    return apiRequest<{ order: OrderItem; checkoutUrl: string }>({
-        url: "/payments/payos/create",
-        method: "POST",
-        data: { orderId },
+// Thông tin chuyển khoản SePay của một đơn; trang /checkout/payment hỏi lại định kỳ.
+export interface OrderPaymentInfo {
+    orderCode: string;
+    amount: number;
+    // Khách chuyển thiếu thì đơn vẫn chờ; mã QR khi đó mang số còn thiếu.
+    paidAmount?: number;
+    remainingAmount?: number;
+    method: PaymentMethod;
+    status: string;
+    orderStatus: string;
+    qrUrl?: string | null;
+    bankCode?: string | null;
+    bankName?: string | null;
+    accountNumber?: string | null;
+    accountName?: string | null;
+    transferContent?: string | null;
+    dueAt?: string | null;
+    paidAt?: string | null;
+}
+
+export async function fetchOrderPayment(
+    orderCode: string,
+): Promise<OrderPaymentInfo> {
+    return apiRequest<OrderPaymentInfo>({
+        url: `/payments/orders/${encodeURIComponent(orderCode)}`,
     });
 }
 

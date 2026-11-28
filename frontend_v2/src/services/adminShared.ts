@@ -9,6 +9,16 @@ export const cleanQuery = <T extends object>(query: T) =>
         ),
     );
 
+// Trang tổng quan (admin và nhân viên): BFF gộp số liệu từ nhiều dịch vụ; dịch vụ không trả lời kịp nằm trong
+// `unavailable` và phần số liệu của nó là 0 giả. Tên dịch vụ đổi sang phần số liệu bị ảnh hưởng.
+const UNAVAILABLE_SOURCE_LABELS: Record<string, string> = {
+    catalog: "danh sách sản phẩm sắp hết hàng",
+    "user-access": "số liệu khách hàng",
+};
+
+export const formatUnavailableSources = (sources?: string[]) =>
+    (sources || []).map((source) => UNAVAILABLE_SOURCE_LABELS[source] || source).join(", ");
+
 export const normalizePagination = (pagination?: {
     page?: number;
     limit?: number;

@@ -1,5 +1,7 @@
 import { apiRequest } from "../lib/apiClient";
 import type { StaffOrder, StaffOrderListResult } from "../types/staff";
+import type { PaymentMethod } from "./orderService";
+import type { StaffOrderAction } from "../components/orders/orderStatus";
 import { cleanStaffQuery, normalizeStaffPagination } from "./staffShared";
 
 export interface StaffOrderQuery {
@@ -7,7 +9,7 @@ export interface StaffOrderQuery {
     limit?: number;
     search?: string;
     orderStatus?: string;
-    paymentMethod?: "COD" | "PAYOS";
+    paymentMethod?: PaymentMethod;
     paymentStatus?: string;
     dateFrom?: string;
     dateTo?: string;
@@ -46,12 +48,30 @@ export const staffOrderService = {
         });
         return data.order;
     },
-    async cancel(orderId: string, reason = ""): Promise<StaffOrder> {
+    // Huỷ đơn đã xác nhận hoặc đang giao; backend bắt buộc lý do.
+    async cancel(orderId: string, reason: string): Promise<StaffOrder> {
         const data = await apiRequest<{ order: StaffOrder }>({
             url: `/staff/orders/${orderId}/cancel`,
             method: "PATCH",
             data: { reason },
         });
         return data.order;
+    },
+    // Từ chối đơn chờ xác nhận (quyền `order.reject`); backend bắt buộc lý do.
+    async reject(orderId: string, reason: string): Promise<StaffOrder> {
+        const data = await apiRequest<{ order: StaffOrder }>({
+            url: `/staff/orders/${orderId}/reject`,
+            method: "PATCH",
+            data: { reason },
+        });
+        return data.order;
+    },
+    // Chạy một thao tác theo bảng chuyển trạng thái (`getStaffOrderActions`).
+    async runAction(orderId: string, action: StaffOrderAction, reason = ""): Promise<StaffOrder> {
+        if (action === "confirm") return this.confirm(orderId);
+        if (action === "ship") return this.updateStatus(orderId, "SHIPPING");
+        if (action === "deliver") return this.updateStatus(orderId, "DELIVERED");
+        if (action === "reject") return this.reject(orderId, reason);
+        return this.cancel(orderId, reason);
     },
 };

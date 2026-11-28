@@ -33,7 +33,7 @@ export default function StaffHeader({
                             {displayName}
                         </span>
                         <span className="block text-xs text-[#7A6A70]">
-                            Nhân viên bán hàng
+                            {currentUser.role === "admin" ? "Quản trị viên" : "Nhân viên bán hàng"}
                         </span>
                     </span>
                 </div>

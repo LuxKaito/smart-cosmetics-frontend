@@ -1,7 +1,12 @@
 import Link from "next/link";
 import type { OrderItem } from "../../services/orderService";
 import OrderStatusBadge from "./OrderStatusBadge";
-import { canCancelOrder } from "./orderStatus";
+import {
+    canCancelOrder,
+    canPayOrder,
+    formatPaymentMethod,
+    getPaymentPagePath,
+} from "./orderStatus";
 
 const formatCurrency = (value?: number) =>
     `${Number(value || 0).toLocaleString("vi-VN")} đ`;
@@ -58,7 +63,7 @@ export default function OrderHistoryList({
     return (
         <div className="mt-6 space-y-4">
             {orders.map((order) => {
-                const orderId = order.id || order._id;
+                const orderId = order._id || order.id || "";
                 return (
                     <article
                         key={orderId}
@@ -69,7 +74,7 @@ export default function OrderHistoryList({
                                     Mã đơn hàng
                                 </p>
                                 <h2 className="mt-1 font-bold">
-                                    {order.orderCode || `#${orderId.slice(-8)}`}
+                                    {order.orderCode || orderId}
                                 </h2>
                                 <p className="mt-1 text-sm text-[#7A6A70]">
                                     Đặt lúc {formatDate(order.createdAt)}
@@ -86,9 +91,7 @@ export default function OrderHistoryList({
                                     Phương thức thanh toán
                                 </dt>
                                 <dd className="mt-1 font-semibold">
-                                    {order.paymentMethod === "PAYOS"
-                                        ? "PayOS"
-                                        : "Thanh toán khi nhận hàng"}
+                                    {formatPaymentMethod(order.paymentMethod)}
                                 </dd>
                             </div>
                             <div>
@@ -99,6 +102,7 @@ export default function OrderHistoryList({
                                     <OrderStatusBadge
                                         status={order.paymentStatus}
                                         type="payment"
+                                        failureReason={order.paymentFailureReason}
                                     />
                                 </dd>
                             </div>
@@ -118,6 +122,15 @@ export default function OrderHistoryList({
                                 className="rounded-xl bg-[#F999B7] px-4 py-2 text-sm font-semibold text-white">
                                 Xem chi tiết
                             </Link>
+                            {canPayOrder(order) ? (
+                                <Link
+                                    href={getPaymentPagePath(
+                                        order.orderCode || orderId,
+                                    )}
+                                    className="rounded-xl border border-[#F999B7] px-4 py-2 text-sm font-semibold text-[#B14063]">
+                                    Thanh toán
+                                </Link>
+                            ) : null}
                             {canCancelOrder(order) ? (
                                 <button
                                     type="button"

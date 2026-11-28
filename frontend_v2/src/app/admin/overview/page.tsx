@@ -15,20 +15,17 @@ import RevenueChart from "../../../components/admin/RevenueChart";
 import StatCard from "../../../components/admin/StatCard";
 import { adminOverviewService, type AdminOverviewQuery } from "../../../services/adminOverviewService";
 import type { AdminOverview } from "../../../types/admin";
+import { formatUnavailableSources } from "../../../services/adminShared";
+import {
+    PAYMENT_METHOD_LABELS,
+    formatOrderStatus,
+    getOrderStatusChartColor,
+    orderStatusRank,
+} from "../../../components/orders/orderStatus";
 
 const money = (value: number) => `${Number(value || 0).toLocaleString("vi-VN")}đ`;
 const count = (value: number) => Number(value || 0).toLocaleString("vi-VN");
 const OVERVIEW_REFRESH_INTERVAL_MS = 10_000;
-
-const statusOrder = ["PENDING_CONFIRMATION", "CONFIRMED", "SHIPPING", "DELIVERED", "CANCELLED"];
-const statusColors: Record<string, string> = {
-    PENDING_CONFIRMATION: "#F999B7",
-    PENDING_PAYMENT: "#F999B7",
-    CONFIRMED: "#F97316",
-    SHIPPING: "#2F8CFB",
-    DELIVERED: "#2FB344",
-    CANCELLED: "#7A6A70",
-};
 
 export default function AdminOverviewPage() {
     const [data, setData] = useState<AdminOverview | null>(null);
@@ -63,16 +60,24 @@ export default function AdminOverviewPage() {
         };
     }, [loadOverview]);
 
+    // Mỗi trạng thái một lát, nhãn và màu lấy từ nguồn dùng chung (chờ thanh toán không gộp vào chờ xác nhận).
     const orderStatusData = useMemo(
         () =>
-            normalizeOrderStatusStats(data?.orderStatusStats || []).map((item, index) => ({
-                name: item.label,
-                value: item.count,
-                percent: item.percent,
-                color: statusColors[item.status || ""] || ["#F999B7", "#FFD4E1", "#2B1B24", "#7A6A70", "#FFFFFF"][index % 5],
-            })),
+            [...(data?.orderStatusStats || [])]
+                .sort((a, b) => orderStatusRank(a.status) - orderStatusRank(b.status))
+                .map((item) => ({
+                    name: item.status ? formatOrderStatus(item.status) : item.label,
+                    value: Number(item.count || 0),
+                    percent: Number(item.percent || 0),
+                    color: getOrderStatusChartColor(item.status),
+                })),
         [data],
     );
+
+    const unavailable = data?.unavailable || [];
+    const unavailableText = formatUnavailableSources(unavailable);
+    const catalogUnavailable = unavailable.includes("catalog");
+    const customersUnavailable = unavailable.includes("user-access");
 
     return (
         <div className="min-w-0 space-y-6">
@@ -116,6 +121,11 @@ export default function AdminOverviewPage() {
             </div>
 
             {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
+            {unavailableText ? (
+                <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                    Không lấy được {unavailableText}; các ô tương ứng tạm để trống, vui lòng tải lại sau.
+                </p>
+            ) : null}
 
             <section className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-4">
                 <StatCard label={`Doanh thu (${overviewPeriodLabel(query.preset)})`} value={money(data?.totalRevenue || 0)} icon={WalletCards} />
@@ -189,15 +199,29 @@ export default function AdminOverviewPage() {
                                 <span className="text-right text-sm text-[#2B1B24]">{count(product.soldCount)}</span>
                             </div>
                         ))}
-                        {!loading && !data?.lowStockProducts?.length ? <Empty /> : null}
+                        {!loading && catalogUnavailable ? <Unavailable /> : null}
+                        {!loading && !catalogUnavailable && !data?.lowStockProducts?.length ? <Empty /> : null}
                     </div>
                 </Panel>
                 <Panel title="Thống kê khách hàng">
                     <div className="space-y-4">
-                        <Metric label="Tổng khách hàng" value={count(data?.customerStats.totalCustomers || 0)} />
-                        <Metric label="Khách hàng mới" value={count(data?.customerStats.newCustomers || 0)} />
+                        {/* Tổng khách và khách mới lấy từ user-access; khách quay lại và tỷ lệ tính từ đơn hàng. */}
+                        <Metric label="Tổng khách hàng" value={customersUnavailable ? "--" : count(data?.customerStats.totalCustomers || 0)} />
+                        <Metric label="Khách hàng mới" value={customersUnavailable ? "--" : count(data?.customerStats.newCustomers || 0)} />
                         <Metric label="Khách quay lại" value={count(data?.customerStats.returningCustomers || 0)} />
                         <Metric label="Tỷ lệ quay lại" value={`${data?.customerStats.returningRate || 0}%`} />
+                    </div>
+                </Panel>
+                <Panel title="Đơn hàng theo phương thức thanh toán">
+                    <div className="space-y-4">
+                        {(data?.paymentMethodStats || []).map((item) => (
+                            <Metric
+                                key={item.method || item.label}
+                                label={PAYMENT_METHOD_LABELS[item.method || ""] || item.label || "--"}
+                                value={`${count(item.count)} (${Number(item.percent || 0)}%)`}
+                            />
+                        ))}
+                        {!loading && !data?.paymentMethodStats?.length ? <Empty /> : null}
                     </div>
                 </Panel>
             </section>
@@ -210,30 +234,6 @@ function overviewPeriodLabel(preset: AdminOverviewQuery["preset"]) {
     if (preset === "month") return "tháng này";
     if (preset === "custom") return "tùy chỉnh";
     return "7 ngày qua";
-}
-
-function normalizeOrderStatusStats(rows: AdminOverview["orderStatusStats"]) {
-    const merged = new Map<string, { status: string; label: string; count: number }>();
-
-    rows.forEach((item) => {
-        const status = item.status === "PENDING_PAYMENT" ? "PENDING_CONFIRMATION" : item.status || "";
-        if (!statusOrder.includes(status)) return;
-        const current = merged.get(status) || {
-            status,
-            label: status === "PENDING_CONFIRMATION" ? "Chờ xác nhận" : item.label,
-            count: 0,
-        };
-        current.count += Number(item.count || 0);
-        merged.set(status, current);
-    });
-
-    const total = [...merged.values()].reduce((sum, item) => sum + item.count, 0);
-    return [...merged.values()]
-        .sort((a, b) => statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status))
-        .map((item) => ({
-            ...item,
-            percent: total ? Math.round((item.count / total) * 1000) / 10 : 0,
-        }));
 }
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
@@ -284,4 +284,8 @@ function Loading() {
 
 function Empty() {
     return <p className="py-8 text-center text-sm text-[#7A6A70]">Chưa có dữ liệu.</p>;
+}
+
+function Unavailable() {
+    return <p className="py-8 text-center text-sm text-amber-700">Tạm thời không lấy được dữ liệu.</p>;
 }

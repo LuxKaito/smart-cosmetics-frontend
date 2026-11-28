@@ -58,6 +58,9 @@ export interface AdminOverview {
         returningCustomers: number;
         returningRate: number;
     };
+    // Nguồn không trả lời kịp ("catalog": tồn kho thấp; "user-access": tổng khách, khách mới):
+    // phần tương ứng là 0 hoặc rỗng giả, không được hiện như số thật.
+    unavailable?: string[];
 }
 
 export interface AdminStatistics {

@@ -20,9 +20,10 @@ import {
     createOrder,
     fetchCheckoutSummary,
     type CheckoutSummary,
-    type PaymentMethod,
+    type CheckoutPaymentMethod,
 } from "../../services/orderService";
 import { getCurrentUser } from "../../utils/user";
+import { useAuthStore } from "../../stores/authStore";
 import { getErrorMessage } from "../../lib/errors";
 
 type CheckoutForm = {
@@ -138,7 +139,7 @@ export default function CheckoutPage() {
     const router = useRouter();
     const [summary, setSummary] = useState<CheckoutSummary | null>(null);
     const [form, setForm] = useState<CheckoutForm>(defaultForm);
-    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
+    const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("COD");
     const [appliedVoucherCode, setAppliedVoucherCode] = useState("");
     const [voucherDropdownOpen, setVoucherDropdownOpen] = useState(false);
     const [voucherStatus, setVoucherStatus] = useState<{
@@ -173,12 +174,20 @@ export default function CheckoutPage() {
     const [selectedAddress, setSelectedAddress] =
         useState<AddressSuggestion | null>(null);
 
+    // Tải lại hẳn trang thì người dùng chưa có trong bộ nhớ: đợi AuthHydrator hỏi xong /auth/me rồi mới kết luận
+    // là chưa đăng nhập; còn dữ liệu thanh toán thì tải khi người dùng có mặt (ngay lúc vào trang, hoặc sau /auth/me).
+    const sessionChecked = useAuthStore((state) => state.sessionChecked);
+    const authUserKey = useAuthStore((state) => state.user?._id || state.user?.email || "");
+
+    useEffect(() => {
+        if (!sessionChecked) return;
+        const user = getCurrentUser();
+        if (!user?._id && !user?.email) router.replace("/login?redirect=/checkout");
+    }, [router, sessionChecked]);
+
     useEffect(() => {
         const user = getCurrentUser();
-        if (!user?._id && !user?.email) {
-            router.replace("/login?redirect=/checkout");
-            return;
-        }
+        if (!user?._id && !user?.email) return;
 
         const draftNote =
             typeof window !== "undefined"
@@ -197,7 +206,7 @@ export default function CheckoutPage() {
                 setPaymentMethod(
                     data.availablePaymentMethods?.includes("COD")
                         ? "COD"
-                        : "PAYOS",
+                        : "SEPAY",
                 );
                 setForm((prev) => ({
                     ...prev,
@@ -239,7 +248,7 @@ export default function CheckoutPage() {
         return () => {
             mounted = false;
         };
-    }, [router]);
+    }, [authUserKey]);
 
     useEffect(() => {
         if (!bootstrapped) return;
@@ -533,9 +542,21 @@ export default function CheckoutPage() {
                 window.localStorage.removeItem("checkout_note_draft");
             }
 
-            const orderId = response?.order?.id || response?.order?._id;
-            if (paymentMethod === "PAYOS" && response?.checkoutUrl) {
-                window.location.href = response.checkoutUrl;
+            const orderId =
+                response?.order?.orderCode ||
+                response?.order?._id ||
+                response?.order?.id;
+            if (paymentMethod === "SEPAY") {
+                // Đơn chuyển khoản: sang trang mã QR; ưu tiên đường dẫn backend trả về.
+                router.push(
+                    response?.paymentUrl ||
+                        `/checkout/payment?orderId=${orderId || ""}`,
+                );
+                return;
+            }
+
+            if (response?.successUrl) {
+                router.push(response.successUrl);
                 return;
             }
 
@@ -689,9 +710,21 @@ export default function CheckoutPage() {
                                                     () => setAreaDropdownOpen(false),
                                                     150,
                                                 );
+                                                // Không có gợi ý (chưa cấu hình VIETMAP_API_KEY hoặc VietMap lỗi): nhận chuỗi gõ tay
+                                                // dạng "Phường/Xã, Quận/Huyện, Tỉnh/TP" để vẫn tính được phí ship và đặt hàng.
+                                                if (selectedAddress) return;
+                                                const typed = parseAddressParts(areaQuery);
+                                                if (areaQuery.includes(",") && typed.province) {
+                                                    setForm((prev) => ({
+                                                        ...prev,
+                                                        province: typed.province,
+                                                        district: typed.district,
+                                                        ward: typed.ward,
+                                                    }));
+                                                }
                                             }}
                                             autoComplete="off"
-                                            placeholder="Tỉnh/TP, Phường/Xã"
+                                            placeholder="Phường/Xã, Quận/Huyện, Tỉnh/TP"
                                             className="h-12 w-full rounded-xl border border-[#E4D8DF] px-4 outline-none focus:border-[#F999B7]"
                                         />
                                     </Field>
@@ -802,15 +835,16 @@ export default function CheckoutPage() {
                                 <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#FFD4E1] p-4">
                                     <input
                                         type="radio"
-                                        checked={paymentMethod === "PAYOS"}
-                                        onChange={() => setPaymentMethod("PAYOS")}
+                                        checked={paymentMethod === "SEPAY"}
+                                        onChange={() => setPaymentMethod("SEPAY")}
                                     />
                                     <div>
                                         <p className="font-semibold">
-                                            PAYOS - Thanh toán online
+                                            Chuyển khoản ngân hàng (quét mã QR)
                                         </p>
                                         <p className="text-sm text-[#7A6A70]">
-                                            Chuyển sang cổng thanh toán payOS.
+                                            Quét mã QR bằng ứng dụng ngân hàng, đơn
+                                            được xác nhận tự động khi tiền về.
                                         </p>
                                     </div>
                                 </label>

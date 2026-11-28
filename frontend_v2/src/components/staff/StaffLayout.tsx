@@ -17,6 +17,7 @@ export default function StaffLayout({ currentUser, children }: StaffLayoutProps)
         <div className="min-h-screen overflow-x-hidden bg-[#FFF7FA] text-[#2B1B24]">
             <StaffSidebar
                 isOpen={sidebarOpen}
+                isAdmin={currentUser.role === "admin"}
                 onClose={() => setSidebarOpen(false)}
             />
             <div className="min-h-screen lg:ml-[240px]">

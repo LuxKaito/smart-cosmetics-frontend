@@ -1,7 +1,14 @@
 import Link from "next/link";
 import type { OrderItem } from "../../services/orderService";
+import OrderCancelNotice from "./OrderCancelNotice";
 import OrderStatusBadge from "./OrderStatusBadge";
 import OrderStatusTimeline from "./OrderStatusTimeline";
+import {
+    canCancelOrder,
+    canPayOrder,
+    formatPaymentMethod,
+    getPaymentPagePath,
+} from "./orderStatus";
 
 const formatCurrency = (value?: number) =>
     `${Number(value || 0).toLocaleString("vi-VN")} đ`;
@@ -14,9 +21,18 @@ const formatDate = (value?: string) =>
           }).format(new Date(value))
         : "--";
 
-export default function OrderDetail({ order }: { order: OrderItem }) {
+export default function OrderDetail({
+    order,
+    cancelling = false,
+    onRequestCancel,
+}: {
+    order: OrderItem;
+    cancelling?: boolean;
+    // Có thì hiện nút "Hủy đơn" khi backend cho khách hủy (chờ thanh toán / chờ xác nhận, chưa thanh toán).
+    onRequestCancel?: () => void;
+}) {
     const address = order.shippingAddress;
-    const orderId = order.id || order._id;
+    const orderId = order._id || order.id || "";
 
     return (
         <div className="space-y-5">
@@ -29,7 +45,7 @@ export default function OrderDetail({ order }: { order: OrderItem }) {
                             ← Đơn hàng của tôi
                         </Link>
                         <h1 className="mt-3 text-2xl font-bold">
-                            Chi tiết đơn {order.orderCode || `#${orderId.slice(-8)}`}
+                            Chi tiết đơn {order.orderCode || orderId}
                         </h1>
                         <p className="mt-1 text-sm text-[#7A6A70]">
                             Đặt lúc {formatDate(order.createdAt)}
@@ -40,15 +56,30 @@ export default function OrderDetail({ order }: { order: OrderItem }) {
                         <OrderStatusBadge
                             status={order.paymentStatus}
                             type="payment"
+                            failureReason={order.paymentFailureReason}
                         />
                     </div>
+                </div>
+                {onRequestCancel && canCancelOrder(order) ? (
+                    <div className="mt-4">
+                        <button
+                            type="button"
+                            disabled={cancelling}
+                            onClick={onRequestCancel}
+                            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-60">
+                            {cancelling ? "Đang hủy..." : "Hủy đơn"}
+                        </button>
+                    </div>
+                ) : null}
+                <div className="mt-4 empty:hidden">
+                    <OrderCancelNotice order={order} viewer="customer" />
                 </div>
             </section>
 
             <section
                 id="tracking"
                 className="scroll-mt-4 rounded-[24px] bg-white p-5 shadow-[0_10px_30px_rgba(249,153,183,0.15)] md:p-6">
-                <OrderStatusTimeline order={order} />
+                <OrderStatusTimeline order={order} viewer="customer" />
             </section>
 
             <section className="grid gap-5 lg:grid-cols-[1.4fr_0.8fr]">
@@ -129,9 +160,7 @@ export default function OrderDetail({ order }: { order: OrderItem }) {
                             <div className="flex justify-between gap-3">
                                 <dt>Phương thức</dt>
                                 <dd className="font-semibold">
-                                    {order.paymentMethod === "PAYOS"
-                                        ? "PayOS"
-                                        : "Thanh toán khi nhận hàng"}
+                                    {formatPaymentMethod(order.paymentMethod)}
                                 </dd>
                             </div>
                             <div className="flex justify-between gap-3">
@@ -153,6 +182,24 @@ export default function OrderDetail({ order }: { order: OrderItem }) {
                                 </dd>
                             </div>
                         </dl>
+                        {canPayOrder(order) ? (
+                            <Link
+                                href={getPaymentPagePath(
+                                    order.orderCode || orderId,
+                                )}
+                                className="mt-4 inline-flex w-full justify-center rounded-xl bg-[#F999B7] px-4 py-2 text-sm font-semibold text-white">
+                                Thanh toán
+                            </Link>
+                        ) : null}
+                        {order.invoiceUrl ? (
+                            <a
+                                href={order.invoiceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-3 inline-flex w-full justify-center rounded-xl border border-[#FFD4E1] px-4 py-2 text-sm font-semibold text-[#B14063] transition hover:bg-[#FFF7FA]">
+                                Tải hoá đơn (PDF)
+                            </a>
+                        ) : null}
                     </section>
                 </div>
             </section>

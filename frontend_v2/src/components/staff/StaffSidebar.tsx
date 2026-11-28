@@ -2,22 +2,25 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ClipboardList, ContactRound, Home, LogOut, Store, X } from "lucide-react";
+import { CalendarClock, ClipboardList, ContactRound, Home, LogOut, ShieldCheck, Store, X } from "lucide-react";
 import { useState } from "react";
 import { logoutUser } from "../../services/authService";
 
 interface StaffSidebarProps {
     isOpen: boolean;
+    // Quản trị viên vào khu nhân viên: thêm liên kết quay lại trang quản trị.
+    isAdmin?: boolean;
     onClose: () => void;
 }
 
 const navItems = [
     { label: "Dashboard Staff", href: "/staff", icon: Home },
     { label: "Quản lý đơn hàng", href: "/staff/orders", icon: ClipboardList },
+    { label: "Lịch hẹn tư vấn", href: "/staff/appointments", icon: CalendarClock },
     { label: "Quản lý khách hàng", href: "/staff/customers", icon: ContactRound },
 ];
 
-export default function StaffSidebar({ isOpen, onClose }: StaffSidebarProps) {
+export default function StaffSidebar({ isOpen, isAdmin = false, onClose }: StaffSidebarProps) {
     const pathname = usePathname();
     const router = useRouter();
     const [loggingOut, setLoggingOut] = useState(false);
@@ -93,6 +96,15 @@ export default function StaffSidebar({ isOpen, onClose }: StaffSidebarProps) {
                 </nav>
 
                 <div className="border-t border-[#F5E5EC] p-3">
+                    {isAdmin ? (
+                        <Link
+                            href="/admin/overview"
+                            onClick={onClose}
+                            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-[#2B1B24] hover:bg-[#FFF7FA] hover:text-[#F999B7]">
+                            <ShieldCheck size={18} />
+                            Về trang quản trị
+                        </Link>
+                    ) : null}
                     <button
                         type="button"
                         onClick={() => void handleLogout()}
