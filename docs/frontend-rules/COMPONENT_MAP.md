@@ -25,9 +25,9 @@ src/app/layout.tsx
 | File | Vai trò/quan hệ |
 | --- | --- |
 | `src/components/layout/HomePage.tsx` | Ghép các section trang chủ; tải sản phẩm và voucher công khai. |
-| `src/components/layout/Header.tsx` | Header storefront, tìm kiếm, tài khoản/giỏ hàng và điều hướng; render `CategorySidebar`. |
+| `src/components/layout/Header.tsx` | Header storefront, tìm kiếm, tài khoản/giỏ hàng và điều hướng; render `CategorySidebar`. Hotline và ngưỡng miễn phí giao trên thanh chạy lấy từ `useShopInfo` (lỗi thì ẩn hotline, câu miễn phí giao không có số). |
 | `src/components/ui/CategorySidebar.tsx` | Danh mục cha và Mega Menu; `MegaMenu` được định nghĩa nội bộ tại file này. |
-| `src/components/layout/Footer.tsx` | Footer storefront. |
+| `src/components/layout/Footer.tsx` | Footer storefront (client component); địa chỉ, hotline, email từ `useShopInfo`, lỗi thì ẩn. |
 | `src/components/layout/SiteMotion.tsx` | Animation GSAP cho nội dung khi cuộn/chuyển route. |
 | `src/components/ui/HeroBanners.tsx` | Banner HERO/PROMO từ API; vị trí không có banner thì ẩn. |
 | `src/components/ui/CategoryIcons.tsx` | Nhóm lối tắt danh mục dạng icon. |
@@ -86,12 +86,13 @@ src/app/layout.tsx
 
 | Nhóm/file | Vai trò |
 | --- | --- |
-| `components/admin/AdminLayout.tsx`, `AdminHeader.tsx`, `AdminSidebar.tsx` | Khung quản trị phía client sau khi `src/app/admin/layout.tsx` xác thực quyền. |
+| `components/admin/AdminLayout.tsx`, `AdminHeader.tsx`, `AdminSidebar.tsx` | Khung quản trị phía client sau khi `src/app/admin/layout.tsx` xác thực quyền. `AdminLayout` truyền `currentUser.permissions` cho `AdminSidebar`; mục có `permission` ("Cài đặt" cần `settings.manage`) chỉ hiện khi có quyền. |
 | `components/admin/AdminFilterBar.tsx`, `AdminPagination.tsx` | Bộ lọc và phân trang dùng trên màn quản trị/nhân viên. |
 | `components/admin/DataTable.tsx` | Bảng dữ liệu generic; `AdminDataTable.tsx` chỉ re-export component/type từ file này. |
 | `components/admin/AccountTable.tsx`, `AccountFormDrawer.tsx`, `UserRoleForm.tsx` | Bảng, drawer tài khoản và form vai trò. |
 | `components/admin/ProductForm.tsx` | Form sản phẩm: thương hiệu, danh mục cấp 1–4 chọn từ `/admin/products/options` hoặc nhập mới; tồn kho nhập khi tạo, cộng/trừ khi sửa. |
 | `components/admin/VoucherForm.tsx` | Form voucher. |
+| `components/admin/settings/SettingsForm.tsx` | Form cài đặt cửa hàng (react-hook-form + zod theo luật DTO backend: open < close, slot 15/30/45/60...); chỉ gửi trường đã đổi, lỗi 400 gắn theo trường, cảnh báo rời trang khi chưa lưu, "Cập nhật lần cuối … bởi …", `websiteUrl` chỉ đọc; lưu xong làm mới `SHOP_INFO_QUERY_KEY`. |
 | `components/admin/ConfirmDialog.tsx`, `StatusBadge.tsx`, `OrderStatusSelect.tsx` | Xác nhận, trạng thái; `OrderStatusSelect` là ô chọn thao tác (prop `onAction`) theo bảng chuyển trạng thái. |
 | `components/admin/StatCard.tsx`, `AdminStatCard.tsx`, `StatisticCard.tsx`, `DonutChart.tsx`, `RevenueChart.tsx` | Thẻ số liệu và biểu đồ; các file là component riêng, kiểm tra import trước khi thay thế lẫn nhau. |
 | `components/admin/AdminPagination.tsx` và `components/staff/StaffPagination.tsx` | Phân trang theo hai biến thể riêng. |
@@ -102,9 +103,9 @@ src/app/layout.tsx
 
 ## API, hook, store và dữ liệu liên quan
 
-- Hook: `src/hooks/useHomeData.ts` (dữ liệu tĩnh trang chủ), `useChatbot.ts` (state/luồng chat).
+- Hook: `src/hooks/useHomeData.ts` (dữ liệu tĩnh trang chủ), `useChatbot.ts` (state/luồng chat), `useShopInfo.ts` (thông tin cửa hàng `GET /shop`, React Query, staleTime 5 phút).
 - Store: `src/stores/authStore.ts`, `cartStore.ts` (Zustand).
 - Client chung: `src/lib/apiClient.ts`; cấu hình URL: `src/lib/config.ts`; lỗi: `src/lib/errors.ts`; giá: `src/lib/pricing.ts`.
-- Service theo miền: `authService`, `productService`, `cartService`, `orderService`, `favoriteService`, `voucherService`, `reviewService`, `contentService` (bài viết, banner công khai), `locationService`, `chatbotService`, `chatAccountService` (danh tính chatbot, trí nhớ, lịch hẹn), `visionService` (tìm sản phẩm bằng ảnh), `skinService`, `adminService`, `adminProductService`, `adminOverviewService`, `adminUserService`, `adminVoucherService`, `adminContentService`, `adminPaymentService`, `mediaService` (tải ảnh lên BFF), `adminShared`, `staffService`, `staffCustomerService`, `staffOrderService`, `staffAppointmentService` (lịch hẹn tư vấn của nhân viên qua `/staff/appointments` của BFF), `staffShared` trong `src/services/`.
+- Service theo miền: `authService`, `productService`, `cartService`, `orderService`, `favoriteService`, `voucherService`, `reviewService`, `contentService` (bài viết, banner công khai), `locationService`, `chatbotService`, `chatAccountService` (danh tính chatbot, trí nhớ, lịch hẹn), `visionService` (tìm sản phẩm bằng ảnh), `skinService`, `adminService`, `adminProductService`, `adminOverviewService`, `adminUserService`, `adminVoucherService`, `adminContentService`, `adminPaymentService`, `adminSettingsService` (`GET/PUT /admin/settings`), `shopService` (`GET /shop`: `requestShopInfo` cho client, `fetchShopInfo` bọc `cache()` cho server), `mediaService` (tải ảnh lên BFF), `adminShared`, `staffService`, `staffCustomerService`, `staffOrderService`, `staffAppointmentService` (lịch hẹn tư vấn của nhân viên qua `/staff/appointments` của BFF), `staffShared` trong `src/services/`.
 - Phần lớn REST service dùng `apiClient`; `contentService` gọi `fetch` với `cache: "no-store"` (cả phía server); `chatbotService`, `chatAccountService`, `visionService`, `skinService` gọi `fetch` tới `${API}/ai/*` của BFF (kèm cookie phiên, BFF tự gắn token chatbot), layout admin/staff dùng server `fetch`, còn `locationService` gọi `/api/address` để route handler proxy Vietmap.
 - Dữ liệu tĩnh: `src/data/homeData.ts`, `editorialContent.ts`. `luxberryBlogs.json`, `luxberryReviews.json` không còn hiển thị (chỉ lệnh `catalog:seed-content` của backend đọc).

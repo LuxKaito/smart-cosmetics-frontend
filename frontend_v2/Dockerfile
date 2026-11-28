@@ -12,8 +12,11 @@ WORKDIR /app
 # Biến NEXT_PUBLIC_* được nhúng vào mã lúc build, nên phải truyền bằng build arg.
 # Đây là địa chỉ BFF nhìn từ trình duyệt của người dùng, không phải từ trong container.
 ARG NEXT_PUBLIC_API_URL=http://localhost:3300/api/v1
+# Địa chỉ website công khai (metadataBase: link tuyệt đối của ảnh/OG).
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY --from=deps /app/node_modules ./node_modules

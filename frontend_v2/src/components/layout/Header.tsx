@@ -6,7 +6,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { useShopInfo } from "../../hooks/useShopInfo";
 import { logoutUser } from "../../services/authService";
+import { formatShopMoney } from "../../services/shopService";
 import { useAuthStore } from "../../stores/authStore";
 import { useCartStore } from "../../stores/cartStore";
 import CategorySidebar from "../ui/CategorySidebar";
@@ -18,6 +20,10 @@ export default function Header() {
     const cartItems = useCartStore((state) => state.items);
     const refreshCart = useCartStore((state) => state.refresh);
     const [searchText, setSearchText] = useState("");
+    // Hotline, ngưỡng miễn phí giao lấy từ GET /shop; API lỗi thì ẩn số, không hiện số cũ.
+    const { data: shopInfo } = useShopInfo();
+    const hotline = shopInfo?.shop.hotline;
+    const freeShippingThreshold = shopInfo?.shipping.freeShippingThreshold;
 
     const cartCount = useMemo(
         () => cartItems.reduce((sum, item) => sum + (item.quantity || 0), 0),
@@ -77,7 +83,13 @@ export default function Header() {
                 <div className="sale-marquee" aria-label="Thông báo khuyến mãi">
                     <span>Siêu sale chính hãng</span>
                     <strong>Flash Sale mỗi ngày</strong>
-                    <span>Miễn phí giao hàng cho đơn đủ điều kiện</span>
+                    <span>
+                        {freeShippingThreshold === undefined
+                            ? "Miễn phí giao hàng cho đơn đủ điều kiện"
+                            : freeShippingThreshold === 0
+                              ? "Miễn phí giao hàng mọi đơn"
+                              : `Miễn phí giao hàng cho đơn từ ${formatShopMoney(freeShippingThreshold)}`}
+                    </span>
                     <strong>Lưu voucher ngay</strong>
                     <Link href="/products">Xem ngay</Link>
                 </div>
@@ -119,15 +131,17 @@ export default function Header() {
                 </form>
 
                 <div className="header-meta">
-                    <div className="meta-item">
-                        <span className="meta-icon" aria-hidden="true">
-                            ☎
-                        </span>
-                        <div className="meta-box">
-                            <strong>Hỗ trợ khách hàng</strong>
-                            <span className="meta-phone">19006750</span>
+                    {hotline ? (
+                        <div className="meta-item">
+                            <span className="meta-icon" aria-hidden="true">
+                                ☎
+                            </span>
+                            <div className="meta-box">
+                                <strong>Hỗ trợ khách hàng</strong>
+                                <span className="meta-phone">{hotline}</span>
+                            </div>
                         </div>
-                    </div>
+                    ) : null}
 
                     <div
                         className={`meta-item${user ? " meta-account-hover" : ""}`}>

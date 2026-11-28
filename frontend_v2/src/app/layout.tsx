@@ -38,7 +38,8 @@ export const metadata: Metadata = {
         template: "%s | LuxBerry",
     },
     description: "Giao diện trang chủ mỹ phẩm",
-    metadataBase: new URL("http://localhost:3000"),
+    // Địa chỉ website công khai (link tuyệt đối của ảnh/OG); nhúng lúc build qua NEXT_PUBLIC_SITE_URL.
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

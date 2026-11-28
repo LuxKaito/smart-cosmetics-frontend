@@ -11,6 +11,8 @@ services:
       args:
         # Địa chỉ BFF nhìn từ trình duyệt; được nhúng lúc build nên đổi thì phải build lại.
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3300/api/v1}
+        # Địa chỉ website công khai (metadataBase); cũng nhúng lúc build.
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
     container_name: cosmetics-frontend
     restart: unless-stopped
     env_file:

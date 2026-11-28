@@ -24,6 +24,7 @@ export default function AdminLayout({
                 collapsed={sidebarCollapsed}
                 onClose={() => setSidebarOpen(false)}
                 onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
+                permissions={currentUser.permissions}
             />
 
             <div className={`min-h-screen transition-[margin] duration-200 ${sidebarCollapsed ? "lg:ml-[76px]" : "lg:ml-[220px]"}`}>
