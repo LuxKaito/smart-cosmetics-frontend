@@ -6,24 +6,27 @@ Next.js App Router: route tương ứng thư mục dưới `frontend_v2/src/app/
 
 | Route | File | Điểm vào chính |
 | --- | --- | --- |
-| `/` | `src/app/page.tsx` | `HomePage` → Header, banner, danh mục, voucher, FlashDeals, HotProductsSection, brand, `ComprehensiveCareSection`, gợi ý, editorial, Footer. |
-| `/products` | `src/app/products/page.tsx` | Header/Footer + `ProductSection`; dùng `productFilters` và product types. |
+| `/` | `src/app/page.tsx` | `HomePage` → Header, banner, danh mục, voucher, FlashDeals, HotProductsSection, brand, `ComprehensiveCareSection`, editorial "Góc làm đẹp" (chỉ hiện khi API bài REVIEW có bài), Footer. |
+| `/products` | `src/app/products/page.tsx` | Header/Footer + `ProductSection`; bộ lọc thương hiệu, loại da từ `GET /products/filters` (`fetchProductFilters`), danh mục từ `/products/categories`. |
 | `/products/[id]` | `src/app/products/[id]/page.tsx` | Chi tiết sản phẩm inline; Header/Footer, `productService`, `cartService`, `pricing`. |
 | `/favorites` | `src/app/favorites/page.tsx` | Inline; Header/Footer, `ProductCard`, `favoriteService`, auth store. |
 | `/cart` | `src/app/cart/page.tsx` | Giỏ hàng inline; Header/Footer, `CartRecommendations`, cart types/store/service liên quan. |
 | `/checkout` | `src/app/checkout/page.tsx` | Checkout inline; Header/Footer, cart/auth/order helpers. |
+| `/checkout/payment` | `src/app/checkout/payment/page.tsx` | Mã VietQR của đơn SEPAY (`?orderId=DH…`), đếm ngược hạn thanh toán; hết hạn = FAILED + PAYMENT_EXPIRED (đọc lý do từ chi tiết đơn). |
 | `/checkout/success` | `src/app/checkout/success/page.tsx` | Kết quả thành công; tra đơn qua `orderService`. |
-| `/checkout/failed` | `src/app/checkout/failed/page.tsx` | Trang checkout thất bại inline. |
 | `/orders` | `src/app/orders/page.tsx` | Render trực tiếp `OrderHistoryPage`, cùng component với `/account/orders`. |
 | `/address` | `src/app/address/page.tsx` | Alias chuyển hướng tới `/account/address`. |
 | `/chinh-sach-doi-tra` | `src/app/chinh-sach-doi-tra/page.tsx` | Trang chính sách inline; Header/Footer. |
 | `/he-thong-cua-hang` | `src/app/he-thong-cua-hang/page.tsx` | Trang hệ thống cửa hàng inline; Header/Footer. |
-| `/chatbot` | `src/app/chatbot/page.tsx` | Header/Footer + `ChatbotWidget` chế độ page; widget nổi từ root layout tự ẩn trên route này. |
+| `/chatbot` | `src/app/chatbot/page.tsx` | Header/Footer + `ChatbotWidget` chế độ page (bố cục rộng có thanh bên); widget nổi từ root layout tự ẩn trên route này. |
+| `/appointments/[id]` | `src/app/appointments/[id]/page.tsx` | Chi tiết một lịch hẹn tư vấn trong `AccountLayout`; là đường dẫn trong email xác nhận lịch hẹn chatbot gửi. |
 | `/news` | `src/app/news/page.tsx` | Alias chuyển hướng tới `/tin-tuc-luxberry`. |
-| `/tin-tuc-luxberry` | `src/app/tin-tuc-luxberry/page.tsx` | `EditorialListingPage` với `luxberryNewsArticles`. |
-| `/tin-tuc-luxberry/[slug]` | `src/app/tin-tuc-luxberry/[slug]/page.tsx` | `EditorialDetailPage`. |
-| `/review-my-pham` | `src/app/review-my-pham/page.tsx` | `EditorialListingPage` với `beautyReviewArticles`. |
-| `/review-my-pham/[slug]` | `src/app/review-my-pham/[slug]/page.tsx` | `EditorialDetailPage`. |
+| `/tin-tuc-luxberry` | `src/app/tin-tuc-luxberry/page.tsx` | Render động; `EditorialListingPage` với trang đầu `GET /content/posts?category=NEWS` (lỗi → thông báo lỗi, không dùng bài tĩnh); "Xem thêm" tải trang sau (`EditorialArticleGrid`); `generateMetadata`. |
+| `/tin-tuc-luxberry/[slug]` | `src/app/tin-tuc-luxberry/[slug]/page.tsx` | Render động; `EditorialDetailPage` từ `GET /content/posts/:slug`; 404 → `notFound()`, API lỗi → `EditorialUnavailable`; `generateMetadata` (tiêu đề, mô tả SEO, ảnh OG). |
+| `/review-my-pham` | `src/app/review-my-pham/page.tsx` | Như `/tin-tuc-luxberry` với `category=REVIEW`. |
+| `/review-my-pham/[slug]` | `src/app/review-my-pham/[slug]/page.tsx` | Như `/tin-tuc-luxberry/[slug]` với bài REVIEW. |
+| `/skin` | `src/app/skin/page.tsx` | Phân tích da: `SkinStudio` (chụp/chọn 1–3 ảnh, câu hỏi, kết quả, lịch sử), `skinService` gọi `/ai/skin/*` của BFF. |
+| `/skin/report/[id]` | `src/app/skin/report/[id]/page.tsx` | Báo cáo một lần phân tích da (`SkinReport`). |
 
 ## Auth và tài khoản
 
@@ -37,24 +40,28 @@ Next.js App Router: route tương ứng thư mục dưới `frontend_v2/src/app/
 | `/account` | `src/app/account/page.tsx` | `ProfilePage` trong `AccountLayout`. |
 | `/account/address` | `src/app/account/address/page.tsx` | `AddressBookPage` trong luồng account. |
 | `/account/change-password` | `src/app/account/change-password/page.tsx` | `ChangePasswordPage` trong luồng account. |
-| `/account/orders` | `src/app/account/orders/page.tsx` | `OrderHistoryPage`. |
-| `/account/orders/[id]` | `src/app/account/orders/[id]/page.tsx` | `OrderDetailPage`. |
+| `/account/orders` | `src/app/account/orders/page.tsx` | `OrderHistoryPage`; hủy đơn qua `OrderReasonDialog` (lý do không bắt buộc). |
+| `/account/orders/[id]` | `src/app/account/orders/[id]/page.tsx` | `OrderDetailPage`; hủy qua `OrderReasonDialog`, dòng thời gian từ `statusHistory`, `OrderCancelNotice`. |
 | `/account/vouchers` | `src/app/account/vouchers/page.tsx` | `MyVouchersPage`. |
+| `/account/appointments` | `src/app/account/appointments/page.tsx` | `MyAppointmentsPage`: lịch hẹn tư vấn khách đặt qua trợ lý; nút đặt/đổi/huỷ mở khung chat với câu soạn sẵn. |
 
 ## Admin và staff
 
-`/admin/layout.tsx` xác thực user/role admin ở server rồi bọc bằng `AdminLayout`; `/staff/layout.tsx` làm tương tự cho staff. Các màn nghiệp vụ dưới đây chủ yếu nằm trực tiếp trong page file.
+`/admin/layout.tsx` xác thực user/role admin ở server rồi bọc bằng `AdminLayout`; `/staff/layout.tsx` làm tương tự cho staff **và admin** (admin có đủ quyền nhân viên). Các màn nghiệp vụ dưới đây chủ yếu nằm trực tiếp trong page file.
 
 | Route | File | Điểm vào chính |
 | --- | --- | --- |
 | `/admin` | `src/app/admin/page.tsx` | Chuyển hướng tới `/admin/overview`; vẫn đi qua layout bảo vệ admin. |
-| `/admin/overview` | `src/app/admin/overview/page.tsx` | Inline dashboard; `DonutChart`, `RevenueChart`, `StatCard`, `adminOverviewService`. |
-| `/admin/products` | `src/app/admin/products/page.tsx` | Inline; filter, pagination, form, dialog, badge, `adminProductService`. |
+| `/admin/content` | `src/app/admin/content/page.tsx` | Bài viết (tìm theo tiêu đề, lọc loại/trạng thái, "Xem trên trang") và banner; form `ContentPostForm` (Tiptap), `ContentBannerForm`, `adminContentService`. |
+| `/admin/payments` | `src/app/admin/payments/page.tsx` | Khoản chuyển khoản SePay chưa khớp đơn; ghép đơn / bỏ qua / ghi đã hoàn tiền (`adminPaymentService`). |
+| `/admin/overview` | `src/app/admin/overview/page.tsx` | Inline dashboard; `DonutChart`, `RevenueChart`, `StatCard`, `adminOverviewService`; cảnh báo `unavailable` (catalog, user-access); nhãn/màu trạng thái từ `orderStatus.ts`. |
+| `/admin/products` | `src/app/admin/products/page.tsx` | Inline; filter, pagination, `ProductForm` (gợi ý từ `GET /admin/products/options`; khi sửa, tồn kho đổi bằng `PATCH /admin/products/:id/stock` với `delta`), dialog, badge, `adminProductService`. |
 | `/admin/users` | `src/app/admin/users/page.tsx` | Inline; account drawer, role form, filter, pagination, dialog, badge. |
 | `/admin/vouchers` | `src/app/admin/vouchers/page.tsx` | Inline; voucher form, filter, pagination, dialog, badge, `adminVoucherService`. |
-| `/staff` | `src/app/staff/page.tsx` | Inline tổng quan; `StaffStatCard`, `staffService`. |
-| `/staff/orders` | `src/app/staff/orders/page.tsx` | Inline; filter, pagination, `OrderStatusSelect`, `staffOrderService`. |
-| `/staff/orders/[id]` | `src/app/staff/orders/[id]/page.tsx` | Chi tiết đơn inline; `staffOrderService`, `StaffOrderStatusBadge`. |
+| `/staff` | `src/app/staff/page.tsx` | Inline tổng quan; `StaffStatCard`, `staffService`; cảnh báo `unavailable` của BFF thay vì số 0. |
+| `/staff/orders` | `src/app/staff/orders/page.tsx` | Inline; filter, pagination, `OrderStatusSelect` (chỉ thao tác backend cho phép), `StaffOrderReasonDialog` (từ chối/hủy bắt buộc lý do), 7 thẻ số liệu gồm Đã trả hàng, `staffOrderService`. |
+| `/staff/orders/[id]` | `src/app/staff/orders/[id]/page.tsx` | Chi tiết đơn inline; nút thao tác theo `getStaffOrderActions`, `StaffOrderReasonDialog`, `OrderCancelNotice`, `OrderStatusTimeline` (statusHistory), `OrderStatusBadge`, `staffOrderService`. |
+| `/staff/appointments` | `src/app/staff/appointments/page.tsx` | Lịch hẹn tư vấn theo ngày inline; chọn ngày, nút "Đã đến"/"Không đến" + `ConfirmDialog`, `AppointmentStatusBadge` (từ `MyAppointmentsPage`), `staffAppointmentService`. |
 | `/staff/customers` | `src/app/staff/customers/page.tsx` | Danh sách khách inline; filter, pagination, status/stat cards. |
 | `/staff/customers/[id]` | `src/app/staff/customers/[id]/page.tsx` | Chi tiết khách inline; `staffCustomerService`, `StaffOrderStatusBadge`. |
 

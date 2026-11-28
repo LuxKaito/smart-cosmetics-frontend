@@ -5,203 +5,121 @@
 </p>
 
 <p align="center">
-  <strong>Cosmetics ecommerce platform with admin/staff operations and a Vietnamese RAG shopping assistant.</strong>
+  <strong>LuxBerry cosmetics storefront with admin/staff operations and a built-in Vietnamese AI shopping assistant.</strong>
 </p>
 
 <p align="center">
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs" />
   <img alt="React" src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=111" />
-  <img alt="Express" src="https://img.shields.io/badge/Express-4-000?logo=express" />
-  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-7-47A248?logo=mongodb&logoColor=fff" />
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-RAG-009688?logo=fastapi&logoColor=fff" />
-  <img alt="Qdrant" src="https://img.shields.io/badge/Qdrant-vector_search-DC244C" />
+  <img alt="NestJS" src="https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=fff" />
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=fff" />
+  <img alt="Kafka" src="https://img.shields.io/badge/Kafka-events-231F20?logo=apachekafka&logoColor=fff" />
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-AI_assistant-009688?logo=fastapi&logoColor=fff" />
   <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=fff" />
 </p>
 
 ## ✨ Overview
 
-Smart Cosmetics is a LuxBerry cosmetics commerce platform that combines a customer storefront, admin/staff operations, payment integration, product data import, and an AI assistant for Vietnamese beauty product consultation.
+LuxBerry is one shop made of three repositories that run together:
 
-> **CRM status:** the current codebase includes admin/staff management screens for users, products, vouchers, orders, customers, and sales operations. A full CRM module for lead pipelines, support tickets, campaigns, customer segmentation, and lifecycle automation is not implemented yet and should be treated as roadmap scope.
-
-The project is split into three runtime applications:
-
-| App | Path | Stack | Default URL |
+| Part | Repository / path | Stack | Local URL |
 |---|---|---|---|
-| Storefront + Admin/Staff UI | `frontend_v2` | Next.js, React, TypeScript, Tailwind CSS, Zustand, React Query | `http://localhost:3000` |
-| Commerce API | `backend` | Node.js, Express, MongoDB, RabbitMQ, Clean Architecture | `http://localhost:5000` |
-| AI assistant | `RAG_LANGCHAIN_V4` | FastAPI, LangChain, Qdrant, Ollama/Gemini, Vietnamese embeddings | `http://localhost:8000` |
+| Storefront + Admin/Staff UI | this repo, `frontend_v2` | Next.js 15, React 18, TypeScript, Tailwind CSS, Zustand, React Query | `http://localhost:3000` |
+| Commerce backend | `Smart-Cosmetics-Backend` | NestJS 11 microservices (Nx), PostgreSQL, Keycloak, Kafka, Redis, SePay | BFF `http://localhost:3300/api/v1` |
+| AI assistant service | `Chatbot_V4` | FastAPI, LangGraph, Neo4j, PostgreSQL, Redis | internal only (behind the BFF) |
+
+The browser talks **only to the BFF**. The AI assistant has no UI and no accounts of its own: customers chat with the account they are signed in to in the shop (the BFF exchanges the session for a chatbot token keyed by the customer code `KH…`), and guests chat anonymously.
 
 ## 🧩 Features
 
-- 🛍️ Cosmetics storefront with product listing, filters, detail pages, cart, checkout, order history, blogs, reviews, favorites, and account pages.
-- 🔐 Authentication with email/password, email verification, refresh tokens, Google login, guest cart merge, and role-based access.
-- 🧑‍💼 Admin dashboard for statistics, products, users, vouchers, and role management.
-- 🧾 Staff sales workspace for orders, customers, confirmations, cancellations, and status updates.
-- 🗂️ CRM roadmap scope documented separately: lead pipeline, customer segmentation, support tickets, campaigns, and lifecycle automation are not part of the current implemented module.
-- 💳 PayOS payment flow with return/cancel endpoints and payment state handling.
-- 📦 Product import from `backend/data/Hasaki_Data_Final.xlsx` into MongoDB.
-- 🤖 Vietnamese RAG chatbot using MongoDB product data, Qdrant vector search, reranking, chat history, and product cards returned to the frontend.
-- 🧪 Test suites for backend API/service layers and RAG router/retriever/chat flows.
+- 🛍️ Storefront: product listing, filters, detail pages, cart (guest cart merges on login), checkout with COD or SePay bank transfer (VietQR, payment code `LB` + 6 digits), order history, reviews, favorites, vouchers, blog.
+- 🔐 Accounts via Keycloak: email/password with email verification, role-based access (customer, staff, admin).
+- 🤖 LuxBerry Assistant (built into every storefront page):
+  - floating button → compact chat → full-screen view with sidebar, without losing a reply in progress;
+  - shows which account the assistant is talking to; product cards link to the shop's own product pages and add to cart;
+  - order questions answered from the customer's real orders; consultation booking with a confirmation card; "what the assistant remembers" view; search products by photo;
+  - skin analysis by photo with report and routine (`/skin`);
+  - appointment list and detail pages (`/account/appointments`, `/appointments/[id]`, the link used in confirmation emails).
+- 🧑‍💼 Admin: overview statistics, products, users, vouchers, unmatched bank transfers.
+- 🧾 Staff: order processing (confirm → invoice PDF → shipping → delivered), customers.
 
 ## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
-    UI["Next.js frontend_v2<br/>Storefront, Admin, Staff, Chat widget"]
-    API["Express backend<br/>/api/v1"]
-    DB[("MongoDB<br/>smart_cosmetics_crm")]
-    MQ["RabbitMQ<br/>domain events"]
-    RAG["FastAPI RAG<br/>/chat /reindex"]
-    QDRANT[("Qdrant<br/>products_rag")]
-    LLM["Ollama qwen2.5:3b<br/>or Gemini"]
+    UI["frontend_v2 (Next.js)<br/>storefront, admin, staff, assistant"]
+    BFF["BFF (NestJS)<br/>/api/v1, /api/v1/ai/*"]
+    SVC["order · catalog · user-access · authorizer<br/>pdf-generator · media · mail"]
+    KC["Keycloak"]
+    K["Kafka"]
+    BR["ai-bridge"]
+    AI["Chatbot_V4 API<br/>(FastAPI + LangGraph)"]
+    CDB[("Chatbot PostgreSQL + Neo4j")]
 
-    UI -->|REST + cookies/JWT| API
-    UI -->|POST /chat| RAG
-    API --> DB
-    API --> MQ
-    RAG --> DB
-    RAG --> QDRANT
-    RAG --> LLM
+    UI -->|REST + session cookie| BFF
+    BFF --> SVC
+    BFF --> KC
+    BFF -->|chatbot token per customer| AI
+    SVC --> K
+    K --> BR
+    BR -->|customers, products, orders| CDB
+    AI --> CDB
 ```
 
-The backend is the source of truth for product data. After importing the Excel catalog into MongoDB, the RAG service reads the same `products` collection and builds a Qdrant index for semantic product retrieval.
+The shop services are the source of truth for customers, products and orders; `ai-bridge` copies them to the assistant's database through Kafka events. The assistant owns its own data: conversations, memory, skin analyses and consultation appointments.
 
 ## 📁 Project Structure
 
 ```txt
 .
-├── backend/              # Express API, MongoDB models, services, controllers, tests
-├── frontend_v2/          # Next.js storefront, admin/staff UI, chatbot widget
-├── RAG_LANGCHAIN_V4/     # FastAPI + LangChain Vietnamese product RAG service
-├── DanhGiaChatBot.md     # RAG evaluation summary and artifacts
-├── README.md             # English GitHub README
+├── frontend_v2/          # Next.js storefront, admin/staff UI, AI assistant UI
+│   └── src/
+│       ├── app/          # routes (App Router)
+│       ├── components/   # UI by area (chatbot/, account/, skin/, admin/, staff/, …)
+│       ├── services/     # API adapters (BFF), incl. chatbot/skin/vision services
+│       └── stores/       # Zustand stores (auth, cart)
+├── docs/frontend-rules/  # maps of pages/components and editing rules (see AGENTS.md)
+└── README.md
 ```
-
-## ⚙️ Prerequisites
-
-- Node.js 18+ and npm
-- Docker Desktop and Docker Compose
-- Python 3.11+ and `uv` for local RAG development
-- Optional: NVIDIA GPU for faster Ollama/RAG runtime
 
 ## 🚀 Quick Start
 
-### 1. Configure environment files
+1. Start the backend first (see the `Smart-Cosmetics-Backend` README: infrastructure, 9 services, seed data) and the assistant (`docker compose up -d` in `Chatbot_V4`).
+2. Configure and start the frontend:
 
 ```bash
-cp backend/.env.example backend/.env
-cp frontend_v2/.env.example frontend_v2/.env
-cp RAG_LANGCHAIN_V4/.env.example RAG_LANGCHAIN_V4/.env
-```
-
-Update secrets and provider keys as needed:
-
-- `backend/.env`: JWT secrets, MongoDB URL, Google OAuth, PayOS, SMTP, RabbitMQ.
-- `frontend_v2/.env`: API URL, RAG chat URL, Google Client ID, VietMap key.
-- `RAG_LANGCHAIN_V4/.env`: MongoDB, Qdrant, Ollama/Gemini, embedding and rerank settings.
-
-### 2. Start backend infrastructure and API
-
-```bash
-cd backend
-docker compose up -d --build
-docker compose exec backend npm run seed:products
-docker compose exec backend npm run seed:admin
-```
-
-Useful URLs:
-
-| Service | URL |
-|---|---|
-| API health | `http://localhost:5000/health` |
-| Mongo Express | `http://localhost:8081` |
-| RabbitMQ dashboard | `http://localhost:15672` |
-
-### 3. Start the RAG assistant
-
-The RAG compose file uses the shared Docker network created by the backend stack.
-
-```bash
-cd ../RAG_LANGCHAIN_V4
-docker compose up -d --build
-docker compose exec app uv run python scripts/build_embeddings.py
-```
-
-Health check:
-
-```bash
-curl http://localhost:8000/health
-```
-
-Example chat request:
-
-```bash
-curl -X POST http://localhost:8000/chat \
-  -H "Content-Type: application/json" \
-  -d '{"user_id":"demo_user","session_id":"demo_session","query":"kem chống nắng đi biển"}'
-```
-
-### 4. Start the frontend
-
-```bash
-cd ../frontend_v2
+cd frontend_v2
+cp .env.example .env   # NEXT_PUBLIC_API_URL (BFF), API_INTERNAL_URL, VietMap key
 npm install
-npm run dev
+npm run dev            # or: docker compose up -d --build
 ```
 
 Open `http://localhost:3000`.
 
-## 🧪 Test Commands
+## 🧪 Checks
 
 ```bash
-# Backend
-cd backend
-npm test
-
-# Frontend
 cd frontend_v2
 npm run lint
+npx tsc --noEmit
 npm run build
-
-# RAG
-cd RAG_LANGCHAIN_V4
-uv sync --dev
-uv run python -m pytest -q
 ```
 
-RAG evaluation artifacts are stored in `RAG_LANGCHAIN_V4/outputs/chatbot_evaluation/` and summarized in `DanhGiaChatBot.md`.
+End-to-end checks of the whole shop (register → order → payment → staff → assistant) live in the backend repository (`tools/smoke/e2e.mjs`).
 
-## 🔌 Main API Areas
+## 🔌 Main API Areas (BFF)
 
 | Area | Prefix |
 |---|---|
-| Health | `GET /health` |
 | Auth | `/api/v1/auth` |
-| Products | `/api/v1/products` |
-| Cart | `/api/v1/cart` |
-| Checkout | `/api/v1/checkout` |
-| Orders | `/api/v1/orders` |
-| Payments | `/api/v1/payments` |
+| Products, reviews, content | `/api/v1/products`, `/api/v1/reviews`, `/api/v1/content` |
+| Cart, checkout, orders, payments | `/api/v1/cart`, `/api/v1/checkout`, `/api/v1/orders`, `/api/v1/payments` |
 | Vouchers | `/api/v1/vouchers` |
-| Reviews | `/api/v1/reviews` |
-| Admin | `/api/v1/admin` |
-| Staff | `/api/v1/staff` |
-| AI chat | `POST http://localhost:8000/chat` |
-
-## 📚 More Documentation
-
-- Backend guide: [`backend/README.md`](backend/README.md)
-- PayOS guide: [`backend/HD_TichHop_PayOS.md`](backend/HD_TichHop_PayOS.md)
-- RAG guide: [`RAG_LANGCHAIN_V4/HD_RAG.md`](RAG_LANGCHAIN_V4/HD_RAG.md)
-- Chatbot evaluation: [`DanhGiaChatBot.md`](DanhGiaChatBot.md)
+| Admin / Staff | `/api/v1/admin`, `/api/v1/staff` |
+| AI assistant | `/api/v1/ai/chat`, `/api/v1/ai/skin`, `/api/v1/ai/vision`, `/api/v1/ai/memory`, `/api/v1/ai/appointments`, `/api/v1/ai/auth/me` |
 
 ## 🔒 Security Notes
 
-- Do not commit real `.env` files or production secrets.
-- Rotate JWT, Google OAuth, PayOS, SMTP, and Gemini keys before deployment.
-- Keep MongoDB, RabbitMQ, Qdrant, and Ollama behind private networking in production.
-
-## 📄 License
-
-The backend package declares the project license as MIT. Check the repository owner policy before publishing or redistributing datasets and generated assets.
+- Do not commit real `.env` files or secrets.
+- The assistant API must never be exposed publicly; only the BFF calls it.
+- Keep databases, Kafka, Redis and Keycloak admin behind private networking in production.
