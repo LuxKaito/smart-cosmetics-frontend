@@ -13,6 +13,7 @@ import {
     type ReviewEligibility,
 } from "../../services/reviewService";
 import type { Product } from "../../types/product";
+import ProductDescription from "./ProductDescription";
 import { RatingStars } from "./ProductOverview";
 
 type TabKey = "product-info" | "reviews";
@@ -137,7 +138,11 @@ export default function ProductDetailTabs({ product }: { product: Product }) {
                     ref={copyRef}
                     className="relative overflow-hidden"
                     style={canExpand && !expanded ? { maxHeight: COLLAPSED_HEIGHT } : undefined}>
-                    <p className="whitespace-pre-line text-[15px] leading-7 text-[#4A3B42]">{description}</p>
+                    <ProductDescription
+                        text={description}
+                        name={product.name || ""}
+                        images={product.images?.length ? product.images : product.image_url ? [product.image_url] : []}
+                    />
                     {ingredients ? <InfoBlock title="Thành phần" text={ingredients} /> : null}
                     {usage ? <InfoBlock title="Hướng dẫn sử dụng" text={usage} /> : null}
                     {canExpand && !expanded ? (
