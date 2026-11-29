@@ -1,0 +1,53 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { RotateCw, Zap } from "lucide-react";
+import FlashCountdown from "./FlashCountdown";
+import { getFlashProgress } from "../../lib/flashSale";
+import type { FlashInfo } from "../../types/flashSale";
+
+interface ProductFlashStripProps {
+    info: FlashInfo;
+    /** Đợt còn trong khung giờ theo đồng hồ đã chỉnh lệch (useFlashWindowOpen). */
+    windowOpen: boolean;
+}
+
+/**
+ * Dải flash sale trên giá ở trang chi tiết: đồng hồ tới `ends_at`, "Còn x suất · tối đa y/đơn". Hết giờ ngay trên
+ * trang thì thay bằng lời nhắc tải lại (giá trên trang đã tự về giá thường, tải lại để lấy số liệu mới từ máy chủ).
+ */
+export default function ProductFlashStrip({ info, windowOpen }: ProductFlashStripProps) {
+    const router = useRouter();
+    const progress = getFlashProgress(info);
+
+    if (!windowOpen) {
+        return (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFF7FA] px-4 py-3 text-sm text-[#7A6A70] ring-1 ring-[#FFE3EC]">
+                <span>Flash sale của sản phẩm đã kết thúc, giá đã về giá thường.</span>
+                <button
+                    type="button"
+                    onClick={() => router.refresh()}
+                    className="inline-flex items-center gap-1.5 font-bold text-[#B14063] hover:underline">
+                    <RotateCw size={14} aria-hidden="true" /> Tải lại trang
+                </button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="product-flash-strip mt-4" aria-label="Flash sale">
+            <span className="product-flash-strip-title">
+                <Zap size={16} aria-hidden="true" />
+                Flash sale
+            </span>
+            <FlashCountdown targetIso={info.ends_at} label="Kết thúc sau" size="compact" className="product-flash-strip-clock" />
+            <span className="product-flash-strip-meta">
+                {progress.soldOut
+                    ? "Đã hết suất giá flash"
+                    : `Còn ${progress.remaining.toLocaleString("vi-VN")} suất${
+                          info.per_order_limit ? ` · tối đa ${info.per_order_limit}/đơn` : ""
+                      }`}
+            </span>
+        </div>
+    );
+}

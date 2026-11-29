@@ -22,7 +22,9 @@ import {
 } from "../home/homeQueries";
 
 // Khu dưới màn hình đầu: tách mã bằng dynamic() và chỉ dựng khi sắp cuộn tới (LazySection).
-const HomeHotDeals = dynamic(() => import("../home/HomeSections").then((module) => module.HomeHotDeals));
+const HomeFlashSaleOrDeals = dynamic(() =>
+    import("../home/HomeSections").then((module) => module.HomeFlashSaleOrDeals),
+);
 const HomeNewArrivals = dynamic(() => import("../home/HomeSections").then((module) => module.HomeNewArrivals));
 const HomeEditorial = dynamic(() => import("../home/HomeSections").then((module) => module.HomeEditorial));
 const HotProductsSection = dynamic(() => import("../ui/HotProductsSection"));
@@ -116,8 +118,8 @@ export default function HomePage() {
                     <BookingPromo />
                 </div>
 
-                <LazySection className="home-lazy-block" minHeight={560} label="Deal hot">
-                    <HomeHotDeals />
+                <LazySection className="home-lazy-block" minHeight={560} label="Flash Sale">
+                    <HomeFlashSaleOrDeals />
                 </LazySection>
 
                 {subcategoryGroups.length ? (

@@ -8,6 +8,7 @@ import {
     type FormEvent,
     type ReactNode,
 } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Header from "../../components/layout/Header";
 import Footer from "../../components/layout/Footer";
@@ -25,6 +26,8 @@ import {
 import { getCurrentUser } from "../../utils/user";
 import { useAuthStore } from "../../stores/authStore";
 import { getApiErrorInfo, getErrorMessage } from "../../lib/errors";
+import { getFlashSaleErrorMessage } from "../../lib/flashSale";
+import FlashSaleTag from "../../components/flash-sale/FlashSaleTag";
 import { useShopInfo } from "../../hooks/useShopInfo";
 
 const CHECKOUT_METHODS: CheckoutPaymentMethod[] = ["COD", "SEPAY"];
@@ -166,6 +169,8 @@ export default function CheckoutPage() {
         type: "error" | "success" | "";
         message: string;
     }>({ type: "", message: "" });
+    // Lỗi vượt giới hạn flash sale mỗi đơn: trang này không sửa được số lượng nên kèm link về giỏ.
+    const [showCartLink, setShowCartLink] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isEstimatingShipping, setIsEstimatingShipping] = useState(false);
     const [isApplyingVoucher, setIsApplyingVoucher] = useState(false);
@@ -265,11 +270,11 @@ export default function CheckoutPage() {
                 if (!mounted) return;
                 setStatus({
                     type: "error",
-                    message: getErrorMessage(
-                        error,
-                        "Không tải được thông tin thanh toán.",
-                    ),
+                    message:
+                        getFlashSaleErrorMessage(error) ??
+                        getErrorMessage(error, "Không tải được thông tin thanh toán."),
                 });
+                setShowCartLink(getApiErrorInfo(error).code === "FLASH_SALE_LIMIT_EXCEEDED");
             } finally {
                 if (mounted) {
                     setIsLoading(false);
@@ -304,12 +309,12 @@ export default function CheckoutPage() {
                 );
             } catch (error) {
                 if (cancelled) return;
+                setShowCartLink(getApiErrorInfo(error).code === "FLASH_SALE_LIMIT_EXCEEDED");
                 setStatus({
                     type: "error",
-                    message: getErrorMessage(
-                        error,
-                        "Không thể cập nhật phí vận chuyển.",
-                    ),
+                    message:
+                        getFlashSaleErrorMessage(error) ??
+                        getErrorMessage(error, "Không thể cập nhật phí vận chuyển."),
                 });
             } finally {
                 if (!cancelled) setIsEstimatingShipping(false);
@@ -616,6 +621,20 @@ export default function CheckoutPage() {
                             ? "Cửa hàng đang tạm ngừng nhận thanh toán trực tuyến. Bạn vui lòng thử lại sau."
                             : `Cửa hàng vừa tạm ngừng nhận ${label}. Bạn hãy kiểm tra phương thức thanh toán rồi bấm đặt hàng lại.`,
                 });
+            } else if (code === "FLASH_SALE_LIMIT_EXCEEDED" || code === "FLASH_SALE_UNAVAILABLE") {
+                const message =
+                    getFlashSaleErrorMessage(
+                        error,
+                        (productCode) => summary.items.find((item) => item.productId === productCode)?.name,
+                    ) ?? getErrorMessage(error, "Đặt hàng thất bại.");
+                setStatus({ type: "error", message });
+                setShowCartLink(code === "FLASH_SALE_LIMIT_EXCEEDED");
+                // Hết suất / hết giờ: tải lại tóm tắt để khách thấy giá mới trước khi bấm đặt lại.
+                if (code === "FLASH_SALE_UNAVAILABLE") {
+                    fetchCheckoutSummary(form.province.trim(), summary.voucher?.code || appliedVoucherCode || undefined)
+                        .then(setSummary)
+                        .catch(() => undefined);
+                }
             } else {
                 const message = getErrorMessage(error, "Đặt hàng thất bại.");
                 setStatus({ type: "error", message });
@@ -639,6 +658,11 @@ export default function CheckoutPage() {
                                 : "border-[#FFD4E1] bg-[#FFF7FA] text-[#2B1B24]"
                         }`}>
                         {status.message}
+                        {status.type === "error" && showCartLink ? (
+                            <Link href="/cart" className="ml-2 font-bold text-[#B14063] underline underline-offset-2">
+                                Về giỏ hàng
+                            </Link>
+                        ) : null}
                     </div>
                 ) : null}
 
@@ -917,6 +941,7 @@ export default function CheckoutPage() {
                                             key={item.productId}
                                             className="rounded-2xl border border-[#FFD4E1] p-3">
                                             <p className="text-sm font-semibold">{item.name}</p>
+                                            {item.isFlashSale ? <FlashSaleTag className="mt-1" /> : null}
                                             <p className="mt-1 text-xs text-[#7A6A70]">
                                                 {item.quantity} x {formatCurrency(item.unitPrice)}
                                             </p>

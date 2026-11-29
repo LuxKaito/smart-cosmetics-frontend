@@ -13,7 +13,8 @@ src/app/layout.tsx
    └─ / (server: tải sẵn dữ liệu, HydrationBoundary) → HomePage
       ├─ Header → CategorySidebar → MegaMenu (hàm nội bộ; cây từ GET /products/categories)
       ├─ HeroBanners, CategoryIcons (8 danh mục con bán chạy), CouponRow, BookingPromo (lối vào /appointments/new)
-      ├─ LazySection → dynamic(): HomeHotDeals (FlashDeals "Deal hot"), HotProductsSection, HomeNewArrivals,
+      ├─ LazySection → dynamic(): HomeFlashSaleOrDeals (FlashSaleSection khi có đợt, không thì HomeHotDeals "Deal hot"),
+      │  HotProductsSection, HomeNewArrivals,
       │  BestSellerSection, BrandStrip, ComprehensiveCareSection, HomeEditorial → ProductCard
       ├─ EditorialSection → EditorialCard
       └─ Footer
@@ -28,7 +29,11 @@ src/app/layout.tsx
 | `src/components/layout/HomePage.tsx` | Ghép các section trang chủ; đọc danh mục, sản phẩm bán chạy, banner, voucher từ cache đã tải sẵn; khu dưới màn hình đầu tải lười. |
 | `src/components/home/homeQueries.ts` | Khoá React Query, hàm tải phía trình duyệt, `toHomeProduct` (bỏ trường dài), `rankSubcategories` (gom SP bán chạy theo danh mục con), `pickHotDeals` (lọc/sắp % giảm phía trình duyệt — phương án tạm khi BFF chưa sort `-discountPercent`). Dùng chung server/trình duyệt. |
 | `src/components/home/LazySection.tsx` | Chỉ dựng nội dung khi sắp cuộn tới (IntersectionObserver), giữ `minHeight` lúc chờ. |
-| `src/components/home/HomeSections.tsx` | Khu tự tải dữ liệu khi được dựng: `HomeHotDeals`, `HomeNewArrivals`, `HomeEditorial`. |
+| `src/components/home/HomeSections.tsx` | Khu tự tải dữ liệu khi được dựng: `HomeFlashSaleOrDeals` (Flash Sale khi `GET /flash-sales/current` có đợt; không có / lỗi / vừa hết giờ thì `HomeHotDeals`), `HomeHotDeals`, `HomeNewArrivals`, `HomeEditorial`. |
+| `src/components/flash-sale/FlashSaleSection.tsx`, `FlashSaleCard.tsx` | Khối Flash Sale trang chủ (dùng băng chuyền `FlashDeals` với `headerAside` + `renderItem`): đồng hồ "Kết thúc sau" / "Bắt đầu sau", thẻ giá flash, giá gạch, -x%, thanh "Đã bán x/y" thật, "Sắp hết" (≤ 20%), "Hết suất", "Sắp mở bán". |
+| `src/components/flash-sale/FlashCountdown.tsx` | Đồng hồ HH:MM:SS (≥ 24 giờ thêm "x ngày") theo đồng hồ đã chỉnh lệch (`lib/serverClock.ts`); `role="timer"` `aria-live="off"`, nhãn đọc tới phút + giờ tuyệt đối; chạm 0 gọi `onExpire` một lần. |
+| `src/components/flash-sale/ProductFlashStrip.tsx`, `FlashSaleTag.tsx` | Dải flash trên giá ở trang chi tiết ("Còn x suất · tối đa y/đơn", hết giờ thì nhắc tải lại); nhãn "Flash sale" của dòng giỏ / thanh toán. |
+| `src/hooks/useFlashSale.ts`, `src/lib/flashSale.ts`, `src/lib/serverClock.ts` | Query `["flash-sale","current"]` (`live` cho trang chủ, còn lại chỉ để đo lệch giờ), `useServerNow`, `useFlashWindowOpen`; hàm thuần giá hiển thị (`resolveDisplayPricing`, `resolveFlashCardPricing`), tiến độ suất, cờ dòng flash, thông báo `FLASH_SALE_LIMIT_EXCEEDED` / `FLASH_SALE_UNAVAILABLE`; độ lệch đồng hồ máy chủ dùng chung. |
 | `src/components/layout/Header.tsx` | Header storefront, tìm kiếm, tài khoản/giỏ hàng và điều hướng; render `CategorySidebar`. Hotline và dòng chữ chạy (`shop.announcements`, `{ngưỡng}` thay bằng ngưỡng miễn phí giao qua `fillThreshold`) lấy từ `useShopInfo`; API lỗi hoặc không có câu nào thì ẩn dòng chạy. |
 | `src/components/ui/CategorySidebar.tsx` | Danh mục gốc và Mega Menu danh mục con lấy từ `GET /products/categories` (React Query, khoá `product-categories`, staleTime 5 phút); `MegaMenu` định nghĩa nội bộ. |
 | `src/components/layout/Footer.tsx` | Footer storefront (client component, `useShopInfo`): dải cam kết `shop.highlights` (cuộn ngang trên mobile), logo, tên, địa chỉ, hotline, email, giờ mở cửa, mạng xã hội `shop.socials` (null thì ẩn), 3 cột link (accordion trên mobile), năm bản quyền theo ngày hiện tại. Icon trong `layout/shopIcons.tsx`. |
@@ -36,10 +41,10 @@ src/app/layout.tsx
 | `src/components/ui/HeroBanners.tsx` | Banner HERO/PROMO từ API; vị trí không có banner thì ẩn. |
 | `src/components/ui/CategoryIcons.tsx` | "Danh mục nổi bật": 8 danh mục con bán chạy nhất, ảnh là sản phẩm bán chạy nhất của danh mục. |
 | `src/components/ui/CouponRow.tsx` | Hàng voucher; nhận voucher qua props và đọc trạng thái auth. |
-| `src/components/ui/FlashDeals.tsx` | Carousel sản phẩm ("Deal hot", "Sản phẩm mới về"); không có đồng hồ đếm ngược; link "Xem tất cả" theo `viewAllHref`; dùng `ProductCard`. |
+| `src/components/ui/FlashDeals.tsx` | Carousel sản phẩm ("Flash Sale", "Deal hot", "Sản phẩm mới về"); link "Xem tất cả" theo `viewAllHref` (null thì ẩn); `headerAside` (đồng hồ Flash Sale), `renderItem` (thẻ riêng), mặc định dùng `ProductCard`. |
 | `src/components/ui/HotProductsSection.tsx` | Section “LUXBERRY CÓ GÌ HOT?”; nhóm = danh mục con xếp theo lượt bán (`rankSubcategories`), 2 SP bán chạy nhất mỗi nhóm, ảnh nhóm = ảnh SP bán chạy nhất. |
 | `src/components/ui/BestSellerSection.tsx` | Section “TOP SẢN PHẨM BÁN CHẠY”; tab = danh mục gốc (tải `category=…&sort=-soldCount` khi chọn), tab "Toàn bộ" dùng SP bán chạy đã có; ảnh trái = banner `BESTSELLER`, chưa có thì ảnh trang trí mặc định. |
-| `src/components/ui/ProductCard.tsx` | Thẻ sản phẩm; chỉ hiện số liệu thật từ API (`rating`, `review_count`, `soldCount`, ẩn khi 0 hoặc thiếu); biểu tượng miễn phí giao chỉ hiện khi giá ≥ `shipping.freeShippingThreshold` (`useShopInfo`); `enrichProducts` chỉ thêm dòng mô tả/dung tích suy từ tên; `realDataOnly` điều khiển badge, ảnh, chữ hero. |
+| `src/components/ui/ProductCard.tsx` | Thẻ sản phẩm; chỉ hiện số liệu thật từ API (`rating`, `review_count`, `soldCount`, ẩn khi 0 hoặc thiếu); biểu tượng miễn phí giao chỉ hiện khi giá ≥ `shipping.freeShippingThreshold` (`useShopInfo`); `enrichProducts` chỉ thêm dòng mô tả/dung tích suy từ tên; `realDataOnly` điều khiển badge, ảnh, chữ hero. Nhãn "Flash sale" khi `flash_sale` còn trong khung giờ (đồng hồ đã chỉnh lệch) và còn suất; hết giờ thì tự về giá thường. |
 | `src/components/ui/ProductSection.tsx` | Danh sách/lọc sản phẩm của `/products`: sidebar lọc (desktop, chảy cùng trang, không cuộn riêng), ngăn kéo lọc từ dưới lên + nút "Lọc (n)" (dưới 1024px), thanh sắp xếp + "Hiển thị 20/40/60", chip lọc đang chọn, khung xương, phân trang; dùng `catalog/CatalogFilterPanel` và `ProductCard`. |
 | `src/components/catalog/CatalogFilterPanel.tsx` | Các khối lọc dùng chung cho sidebar và ngăn kéo: danh mục dạng cây, khoảng giá (3 nút chọn nhanh + ô từ–đến, ẩn mốc ngoài `priceRange`), thương hiệu (tìm bỏ dấu, 8 mục + "Xem thêm", chọn nhiều, số lượng), loại da. |
 | `src/components/catalog/catalogQuery.ts` | Đọc/ghi bộ lọc trên URL, `SORT_OPTIONS`, `PRICE_PRESETS`, `foldVietnamese`; không phải React component. |
@@ -109,6 +114,7 @@ src/app/layout.tsx
 | `components/admin/AccountTable.tsx`, `AccountFormDrawer.tsx`, `UserRoleForm.tsx` | Bảng, drawer tài khoản và form vai trò. |
 | `components/admin/ProductForm.tsx` | Form sản phẩm: thương hiệu, danh mục cấp 1–4 chọn từ `/admin/products/options` hoặc nhập mới; tồn kho nhập khi tạo, cộng/trừ khi sửa. |
 | `components/admin/VoucherForm.tsx` | Form voucher. |
+| `components/admin/FlashSaleForm.tsx`, `flash-sale/flashSaleFormUtils.ts` | Form tạo / sửa / xem đợt flash sale (giờ VN ↔ ISO, chọn sản phẩm bằng `GET /admin/products?search=`, giá flash / suất / tối đa mỗi đơn, % giảm, kiểm tra theo quy tắc 1, 2, 7, 8, đổi mã lỗi `FLASH_SALE_*` sang tiếng Việt và báo đúng dòng). |
 | `components/admin/settings/SettingsForm.tsx` | Form cài đặt cửa hàng, 5 tab (Cửa hàng / Giao hàng / Thanh toán / Lịch tư vấn / Khách hàng & kho; tab luôn được dựng, chỉ ẩn; tab có lỗi gắn số đỏ và tự nhảy tới tab lỗi đầu tiên); chỉ gửi trường đã đổi (danh sách gửi cả danh sách), lỗi 400 gắn theo ô (kể cả `booking.services[1].minutes`), cảnh báo rời trang khi chưa lưu; lưu xong làm mới `SHOP_INFO_QUERY_KEY` và khoá `booking`. |
 | `components/admin/settings/settingsSchema.ts`, `SettingsFields.tsx`, `SettingsListEditors.tsx` | Luật zod khớp DTO + catalog (open < close, dịch vụ ≤ khung giờ, bội 15 phút, mã không trùng, hạng giảm dần và hạng cuối 0 đ, ít nhất 1 phương thức thanh toán, min ≤ max ngày giao), đổi form ↔ payload, ánh xạ đường dẫn lỗi backend → ô; ô dùng chung (Section, Field, Switch, TagInput); trình sửa danh sách (dải cam kết với 10 icon xem trước + chèn `{ngưỡng}`, dòng chữ chạy, phòng tư vấn `booking.rooms` 1–20 tên không trùng, dịch vụ tư vấn, hạng thành viên). |
 | `components/admin/ConfirmDialog.tsx`, `StatusBadge.tsx`, `OrderStatusSelect.tsx` | Xác nhận, trạng thái; `OrderStatusSelect` là ô chọn thao tác (prop `onAction`) theo bảng chuyển trạng thái. |

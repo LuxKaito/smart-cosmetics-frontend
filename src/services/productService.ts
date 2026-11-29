@@ -1,5 +1,6 @@
 import { apiRequest } from "../lib/apiClient";
 import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
+import { normalizeFlashInfo } from "../lib/flashSale";
 import { getOriginalPrice, getSalePrice } from "../lib/pricing";
 import type {
     Product,
@@ -99,6 +100,8 @@ export const normalizeProduct = (item: Product | null): Product | null => {
             item.image ||
             source.image_url ||
             (Array.isArray(item.images) ? item.images[0] : "/placeholder.png"),
+        // Số trong `flash_sale` có thể là chuỗi; thiếu mốc giờ / giá thì bỏ hẳn để giao diện không hiện giá flash sai.
+        flash_sale: normalizeFlashInfo(item.flash_sale),
     };
 };
 

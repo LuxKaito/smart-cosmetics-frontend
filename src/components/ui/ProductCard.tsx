@@ -4,13 +4,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-    getDiscountPercent,
-    getOriginalPrice,
-    getSalePrice,
-} from "../../lib/pricing";
+import { Zap } from "lucide-react";
+import { getDiscountPercent } from "../../lib/pricing";
+import { resolveDisplayPricing } from "../../lib/flashSale";
 import type { Product } from "../../types/product";
 import { useShopInfo } from "../../hooks/useShopInfo";
+import { useCurrentFlashSale, useFlashWindowOpen } from "../../hooks/useFlashSale";
 import { canOptimizeImage } from "../../lib/images";
 import { formatShopMoney } from "../../services/shopService";
 import { useAuthStore } from "../../stores/authStore";
@@ -27,12 +26,6 @@ function extractVolume(name = "", fallback = "Nổi bật") {
 
 function compactHeadline(name = "") {
     return name.split(" ").slice(0, 7).join(" ").toUpperCase();
-}
-
-function resolvePrice(product: Product) {
-    const salePrice = getSalePrice(product);
-    const originalPrice = getOriginalPrice(product, salePrice);
-    return { salePrice, originalPrice };
 }
 
 function resolveDiscountPercent(product: Product) {
@@ -125,8 +118,12 @@ export default function ProductCard({
           )
         : undefined;
 
-    const { salePrice, originalPrice } = resolvePrice(item);
-    const discountPercent = resolveDiscountPercent(item);
+    // Flash sale: chỉ tin khi đợt còn trong khung giờ theo đồng hồ đã chỉnh lệch; hết giờ thì về giá thường ngay
+    // (dữ liệu trang chủ / danh sách có thể đã cache vài phút). Sản phẩm có `flash_sale` mới gọi API để đo lệch giờ,
+    // mọi thẻ dùng chung một request.
+    useCurrentFlashSale({ enabled: Boolean(item.flash_sale) });
+    const flashWindowOpen = useFlashWindowOpen(item.flash_sale);
+    const { salePrice, originalPrice, discountPercent, flashLive } = resolveDisplayPricing(item, flashWindowOpen);
     const hasDiscount = discountPercent > 0;
     // Số liệu thật từ API (điểm đánh giá, số đánh giá, số đã bán); bằng 0 hoặc thiếu thì không hiện.
     const rating = Number(item.rating);
@@ -220,6 +217,12 @@ export default function ProductCard({
                     : undefined
             }>
             <div className="product-top-row">
+                {flashLive ? (
+                    <span className="product-flash-badge">
+                        <Zap size={12} aria-hidden="true" />
+                        Flash sale
+                    </span>
+                ) : null}
                 {!realDataOnly || showOfficialBadge ? (
                     <div className="official-badge">
                         {item.brand ? (

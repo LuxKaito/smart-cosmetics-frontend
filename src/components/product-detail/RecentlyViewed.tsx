@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { FlashInfo } from "../../types/flashSale";
 import type { Product } from "../../types/product";
 import ProductCard from "../ui/ProductCard";
 
@@ -20,6 +21,8 @@ interface ViewedProduct {
     rating?: number;
     review_count?: number;
     soldCount?: number;
+    /** Lưu cùng giá: khi đợt đã hết giờ, ProductCard dùng nó để hiện lại giá thường thay cho giá flash đã lưu. */
+    flash_sale?: FlashInfo | null;
 }
 
 const readViewed = (): ViewedProduct[] => {
@@ -45,6 +48,7 @@ const toSnapshot = (product: Product): ViewedProduct => ({
     rating: product.rating,
     review_count: product.review_count,
     soldCount: product.soldCount,
+    flash_sale: product.flash_sale ?? null,
 });
 
 /** "Sản phẩm vừa xem": tối đa 10 sản phẩm gần nhất trong localStorage (chỉ đọc sau khi mount, tránh lệch hydration). */

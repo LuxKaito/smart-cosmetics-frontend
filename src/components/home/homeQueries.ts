@@ -81,6 +81,8 @@ export function toHomeProduct(product: Product): Product {
         review_count: product.review_count,
         soldCount: product.soldCount,
         stock: product.stock,
+        // Giữ để thẻ hiện nhãn "Flash sale" và tự về giá thường khi đợt hết giờ (dữ liệu trang chủ được cache).
+        flash_sale: product.flash_sale ?? null,
     };
 }
 

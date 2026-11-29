@@ -1,4 +1,5 @@
 import { apiRequest } from "../lib/apiClient";
+import { isFlashSaleLine } from "../lib/flashSale";
 import { getOriginalPrice, getSalePrice } from "../lib/pricing";
 import type { CartItem } from "../types/cart";
 import { setCartItems } from "../utils/cart";
@@ -21,6 +22,8 @@ type CartApiItem = {
     priceSnapshot?: number;
     productNameSnapshot?: string;
     imageSnapshot?: string;
+    flash_sale?: boolean;
+    flash_sale_limit?: number | null;
 };
 
 interface CartResponse {
@@ -76,6 +79,12 @@ const normalizeCart = (response: CartResponse | null): CartItem[] => {
             lineOriginalTotal,
             lineDiscount,
             stock: Number(product?.stock || 0),
+            // Cờ flash của dòng (ở dòng hoặc ở object sản phẩm); xem isFlashSaleLine về các tên trường được nhận.
+            isFlashSale: isFlashSaleLine(item),
+            flashSaleLimit:
+                Number.isFinite(Number(item.flash_sale_limit)) && Number(item.flash_sale_limit) > 0
+                    ? Number(item.flash_sale_limit)
+                    : null,
         };
     });
 

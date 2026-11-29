@@ -3437,3 +3437,488 @@ main,
         bottom: calc(96px + env(safe-area-inset-bottom));
     }
 }
+
+/* ---------- Flash Sale (components/flash-sale): khối trang chủ, đồng hồ, thẻ, nhãn thẻ sản phẩm, dải trang chi tiết ---------- */
+/* Nền ấm hơn "Deal hot" để báo gấp, vẫn giữ tông hồng của thương hiệu. */
+.flash-deals.is-flash-sale {
+    background:
+        radial-gradient(120% 90% at 0% 0%, rgba(255, 196, 160, 0.5), transparent 55%),
+        linear-gradient(135deg, #FFF1EC 0%, #FFE6EE 55%, #FFD4E1 100%);
+}
+
+.flash-deals.is-flash-sale::after {
+    border-color: #F3A08C;
+}
+
+/* Tiêu đề và đồng hồ nằm cùng hàng, tự xuống dòng khi hẹp (không đặt tuyệt đối như bản cũ để khỏi chồng chữ). */
+.flash-deals.is-flash-sale .flash-deals-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px 24px;
+    min-height: 48px;
+    margin-bottom: 16px;
+}
+
+.flash-deals.is-flash-sale .flash-deals-title {
+    display: block;
+    width: auto;
+}
+
+.flash-deals.is-flash-sale .flash-deals-title h2 {
+    display: inline-flex;
+    width: auto;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(90deg, #B3124F, #D9361F);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-style: italic;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.flash-sale-title-icon {
+    width: 0.95em;
+    height: 0.95em;
+    flex: none;
+    color: #D9361F;
+    fill: #FFC85A;
+}
+
+.flash-sale-header-aside {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 14px;
+}
+
+.flash-sale-name {
+    margin: 0;
+    color: #7A2E46;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.flash-countdown {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.flash-countdown-label {
+    color: #9D3058;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.flash-countdown-clock,
+.flash-countdown-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.flash-countdown-box {
+    display: inline-grid;
+    min-width: 38px;
+    height: 38px;
+    place-items: center;
+    padding: 0 6px;
+    border-radius: 9px;
+    background: #2B1B24;
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+    color: #FFFFFF;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 19px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.flash-countdown-sep {
+    color: #C2185B;
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.flash-countdown-days {
+    display: inline-flex;
+    height: 38px;
+    align-items: center;
+    margin-right: 4px;
+    padding: 0 10px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #C2185B, #D9361F);
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.flash-countdown--compact {
+    gap: 8px;
+}
+
+.flash-countdown--compact .flash-countdown-label {
+    font-size: 12px;
+}
+
+.flash-countdown--compact .flash-countdown-box {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 4px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.flash-countdown--compact .flash-countdown-days {
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.flash-countdown--compact .flash-countdown-sep {
+    font-size: 15px;
+}
+
+/* Thẻ của khối Flash Sale (FlashSaleCard); rộng theo .flash-deal-item của băng chuyền. */
+.flash-sale-card {
+    position: relative;
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #F6C9D6;
+    border-radius: 12px;
+    background: #FFFFFF;
+}
+
+.flash-sale-card:hover {
+    box-shadow: 0 10px 24px rgba(177, 64, 99, 0.14);
+}
+
+.flash-sale-card-media {
+    position: relative;
+    display: block;
+    aspect-ratio: 1 / 1;
+    background: #FFFFFF;
+}
+
+.flash-sale-card-image {
+    object-fit: contain;
+}
+
+.flash-sale-card.is-sold-out .flash-sale-card-image {
+    filter: grayscale(0.6);
+}
+
+.flash-sale-card-discount {
+    position: absolute;
+    z-index: 1;
+    top: 8px;
+    left: 8px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #D32F2F;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.flash-sale-card-overlay {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.55);
+}
+
+.flash-sale-card-overlay > span {
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(43, 27, 36, 0.88);
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    transform: rotate(-8deg);
+}
+
+.flash-sale-card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px 12px;
+}
+
+.flash-sale-card-brand {
+    min-height: 12px;
+    margin: 0;
+    color: #6F6B78;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 12px;
+    text-transform: uppercase;
+}
+
+.flash-sale-card-name {
+    display: -webkit-box;
+    min-height: 2.5em;
+    margin: 0;
+    overflow: hidden;
+    color: #30343B;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.flash-sale-card-name a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.flash-sale-card-name a:hover,
+.flash-sale-card-name a:focus-visible {
+    color: #B14063;
+    text-decoration: underline;
+}
+
+.flash-sale-card-price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+}
+
+.flash-sale-card-price strong {
+    color: var(--lux-product-price);
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.flash-sale-card-price del {
+    color: #7A6A70;
+    font-size: 12px;
+}
+
+/* Thanh "Đã bán x/y": chữ tối trên nền cam nhạt để đọc được ở mọi mức lấp đầy. */
+.flash-sale-progress {
+    position: relative;
+    height: 20px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #FFE2D3;
+}
+
+.flash-sale-progress-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #FFB37A, #FF8A5B);
+    transition: width 400ms ease;
+}
+
+.flash-sale-progress[data-almost-gone] .flash-sale-progress-fill {
+    background: linear-gradient(90deg, #FF8A5B, #FF6B6B);
+}
+
+.flash-sale-progress-text {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: #6B1A10;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.flash-sale-card-note {
+    display: flex;
+    min-height: 20px;
+    align-items: center;
+    margin: 0;
+    color: #B14063;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.flash-sale-card-button {
+    min-height: 36px;
+    margin-top: auto;
+    border: 0;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #C2185B, #D9361F);
+    color: #FFFFFF;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.flash-sale-card-button:hover:not(:disabled) {
+    filter: brightness(1.07);
+}
+
+.flash-sale-card-button:focus-visible {
+    outline: 2px solid #B14063;
+    outline-offset: 2px;
+}
+
+.flash-sale-card-button:disabled {
+    background: #EFE7EA;
+    color: #6A5A60;
+    cursor: not-allowed;
+}
+
+.flash-sale-card.is-upcoming .flash-sale-card-button:disabled {
+    border: 1px dashed #F999B7;
+    background: #FFF0F5;
+    color: #B14063;
+}
+
+/* Nhãn "Flash sale" trên ProductCard (đợt còn trong khung giờ và còn suất). */
+.product-flash-badge {
+    display: inline-flex;
+    height: 22px;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    margin-right: auto;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #C2185B, #D32F2F);
+    box-shadow: 0 2px 6px rgba(194, 24, 91, 0.28);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.product-flash-badge svg {
+    fill: #FFC85A;
+}
+
+/* Dải flash trên khối giá ở trang chi tiết (ProductFlashStrip); khối giá ngay dưới bỏ bo góc trên. */
+.product-flash-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 10px 16px;
+    border-radius: 16px 16px 0 0;
+    background: linear-gradient(90deg, #B3124F, #D9361F);
+    color: #FFFFFF;
+}
+
+.product-flash-strip-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 16px;
+    font-style: italic;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.product-flash-strip-title svg {
+    fill: #FFC85A;
+}
+
+.product-flash-strip .flash-countdown-label {
+    color: #FFE3EC;
+}
+
+.product-flash-strip .flash-countdown-box {
+    background: #FFFFFF;
+    box-shadow: none;
+    color: #B3124F;
+}
+
+.product-flash-strip .flash-countdown-sep {
+    color: #FFFFFF;
+}
+
+.product-flash-strip .flash-countdown-days {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.product-flash-strip-meta {
+    margin-left: auto;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+@media (max-width: 720px) {
+    .flash-deals.is-flash-sale .flash-deals-header {
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .flash-countdown {
+        gap: 7px;
+    }
+
+    .flash-countdown-label {
+        font-size: 13px;
+    }
+
+    .flash-countdown-box {
+        min-width: 31px;
+        height: 31px;
+        border-radius: 7px;
+        font-size: 15px;
+    }
+
+    .flash-countdown-days {
+        height: 31px;
+        border-radius: 7px;
+        font-size: 12px;
+    }
+
+    .flash-countdown-sep {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .product-flash-strip-meta {
+        width: 100%;
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 380px) {
+    .flash-countdown {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .flash-sale-progress-fill {
+        transition: none;
+    }
+}

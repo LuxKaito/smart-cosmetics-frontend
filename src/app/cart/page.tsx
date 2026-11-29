@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import Header from "../../components/layout/Header";
 import Footer from "../../components/layout/Footer";
 import CartRecommendations from "../../components/ui/CartRecommendations";
+import FlashSaleTag from "../../components/flash-sale/FlashSaleTag";
 import {
     clearCartApi,
     fetchCart,
@@ -16,6 +17,7 @@ import {
     updateCartItemApi,
 } from "../../services/cartService";
 import { getErrorMessage } from "../../lib/errors";
+import { getFlashSaleErrorMessage } from "../../lib/flashSale";
 import { removeFavoriteProduct, saveFavoriteProduct } from "../../services/favoriteService";
 import { useAuthStore } from "../../stores/authStore";
 import { getCartItems } from "../../utils/cart";
@@ -105,7 +107,11 @@ export default function CartPage() {
             setItems(await update());
             setStatus({ type: successMessage ? "success" : "", message: successMessage });
         } catch (error) {
-            setStatus({ type: "error", message: getErrorMessage(error, errorMessage) });
+            const flashMessage = getFlashSaleErrorMessage(
+                error,
+                (code) => items.find((item) => item.productId === code)?.name,
+            );
+            setStatus({ type: "error", message: flashMessage ?? getErrorMessage(error, errorMessage) });
         } finally {
             updatePending.current = false;
             setIsUpdating(false);
@@ -225,6 +231,13 @@ export default function CartPage() {
                                                     <h2 className="break-words text-sm font-semibold leading-snug sm:text-base">
                                                         <Link href={productUrl} className="hover:text-[#A92755] hover:underline">{item.name}</Link>
                                                     </h2>
+                                                    {item.flashSaleLimit && item.quantity > item.flashSaleLimit ? (
+                                                        <p className="mt-1 text-xs font-semibold text-[#B14063]">
+                                                            Giá flash chỉ áp dụng tối đa {item.flashSaleLimit} sản phẩm mỗi đơn. Giảm số lượng để hưởng giá flash và đặt hàng được.
+                                                        </p>
+                                                    ) : item.isFlashSale && item.flashSaleLimit ? (
+                                                        <p className="mt-1 text-xs text-[#626A7B]">Giá flash tối đa {item.flashSaleLimit} sản phẩm/đơn</p>
+                                                    ) : null}
                                                     <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                                                         <button type="button" aria-pressed={isFavorite} disabled={isUpdatingFavorite}
                                                             onClick={() => void handleFavorite(item.productId, isFavorite)}
@@ -242,6 +255,7 @@ export default function CartPage() {
                                             </div>
                                             <div className="col-span-2 text-sm md:col-span-1">
                                                 <span className="mr-2 text-[#626A7B] md:sr-only">Đơn giá</span>
+                                                {item.isFlashSale ? <FlashSaleTag className="mb-1 mr-2 md:mr-0 md:flex md:w-fit" /> : null}
                                                 <span className="whitespace-nowrap font-semibold text-[color:var(--lux-product-price)]">{formatCurrency(item.price)}</span>
                                                 {hasDiscount ? <del className="ml-2 whitespace-nowrap text-xs text-[#626A7B] md:ml-0 md:mt-0.5 md:block">{formatCurrency(Number(item.originalPrice))}</del> : null}
                                             </div>

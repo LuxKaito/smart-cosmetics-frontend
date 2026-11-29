@@ -4,6 +4,7 @@ import OrderCancelNotice from "./OrderCancelNotice";
 import OrderStatusBadge from "./OrderStatusBadge";
 import OrderStatusTimeline from "./OrderStatusTimeline";
 import CopyButton from "../ui/CopyButton";
+import FlashSaleTag from "../flash-sale/FlashSaleTag";
 import {
     canCancelOrder,
     canPayOrder,
@@ -108,6 +109,7 @@ export default function OrderDetail({
                                         <h3 className="font-semibold">
                                             {item.productNameSnapshot}
                                         </h3>
+                                        {item.flash_sale ? <FlashSaleTag className="mt-1" /> : null}
                                         <p className="mt-1 text-sm text-[#7A6A70]">
                                             {item.quantity} ×{" "}
                                             {formatCurrency(item.priceSnapshot)}

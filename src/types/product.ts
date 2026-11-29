@@ -1,4 +1,5 @@
 import type { Pagination } from "./api";
+import type { FlashInfo } from "./flashSale";
 
 export interface Product {
     _id?: string;
@@ -52,6 +53,11 @@ export interface Product {
     visualKicker?: string;
     visualHeadline?: string;
     visualVolume?: string;
+    /**
+     * Thông tin flash sale khi sản phẩm thuộc đợt đang chạy (null nếu không). Khi dòng còn suất, backend đã đặt
+     * `sale_price` = giá flash; hết giờ theo đồng hồ đã chỉnh lệch thì giao diện tự về giá thường (lib/flashSale.ts).
+     */
+    flash_sale?: FlashInfo | null;
 }
 
 export interface ProductVariant {

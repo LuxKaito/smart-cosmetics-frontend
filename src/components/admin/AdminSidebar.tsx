@@ -16,6 +16,7 @@ import {
     TicketPercent,
     UsersRound,
     X,
+    Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -40,6 +41,7 @@ const navItems: NavItem[] = [
     { label: "S\u1ea3n ph\u1ea9m", href: "/admin/products", icon: Box },
     { label: "T\u00e0i kho\u1ea3n & ph\u00e2n quy\u1ec1n", href: "/admin/users", icon: UsersRound },
     { label: "Khuy\u1ebfn m\u00e3i", href: "/admin/vouchers", icon: TicketPercent },
+    { label: "Flash Sale", href: "/admin/flash-sales", icon: Zap },
     { label: "Nội dung", href: "/admin/content", icon: Newspaper },
     { label: "Đối soát chuyển khoản", href: "/admin/payments", icon: Banknote },
     // Đơn hàng do khu nhân viên quản lý; quản trị viên có đủ quyền nhân viên nên vào thẳng đó.

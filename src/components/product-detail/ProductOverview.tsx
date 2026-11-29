@@ -19,7 +19,8 @@ import { toast } from "sonner";
 import { useShopInfo } from "../../hooks/useShopInfo";
 import { getErrorMessage } from "../../lib/errors";
 import { canOptimizeImage } from "../../lib/images";
-import { getDiscountPercent, getOriginalPrice, getSalePrice } from "../../lib/pricing";
+import { resolveDisplayPricing } from "../../lib/flashSale";
+import { useCurrentFlashSale, useFlashWindowOpen } from "../../hooks/useFlashSale";
 import { removeFavoriteProduct, saveFavoriteProduct } from "../../services/favoriteService";
 import { formatShopMoney, toTelHref } from "../../services/shopService";
 import { useAuthStore } from "../../stores/authStore";
@@ -28,6 +29,7 @@ import type { Product, ProductVariant } from "../../types/product";
 import ProductGallery from "./ProductGallery";
 import ProductVoucherStrip from "./ProductVoucherStrip";
 import BookingPromo from "../booking/BookingPromo";
+import ProductFlashStrip from "../flash-sale/ProductFlashStrip";
 
 const formatCurrency = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 
@@ -98,11 +100,17 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
     const actionsRef = useRef<HTMLDivElement>(null);
     const [showStickyBar, setShowStickyBar] = useState(false);
 
-    const salePrice = getSalePrice(product);
-    const originalPrice = getOriginalPrice(product, salePrice);
-    const discountPercent = getDiscountPercent(product, salePrice, originalPrice);
+    // Giá theo sản phẩm (biến thể chỉ đổi nhãn). Flash sale: tin dữ liệu server lúc dựng trang, sau đó tự về giá
+    // thường khi `ends_at` qua theo đồng hồ đã chỉnh lệch (độ lệch đo bằng `/flash-sales/current`).
+    const flashInfo = product.flash_sale ?? null;
+    useCurrentFlashSale({ enabled: Boolean(flashInfo) });
+    const flashWindowOpen = useFlashWindowOpen(flashInfo);
+    const { salePrice, originalPrice, discountPercent, flashLive } = resolveDisplayPricing(product, flashWindowOpen);
     const savings = originalPrice ? originalPrice - salePrice : 0;
     const stock = Math.max(0, Number(product.stock || 0));
+    // Đặt quá giới hạn mỗi đơn thì máy chủ từ chối (FLASH_SALE_LIMIT_EXCEEDED): chặn luôn ở ô số lượng.
+    const flashLimit = flashLive && flashInfo?.per_order_limit ? flashInfo.per_order_limit : 0;
+    const maxQuantity = flashLimit ? Math.min(stock, flashLimit) : stock;
     const soldOut = stock <= 0;
     const soldCount = Number(product.soldCount || 0);
     const rating = Number(product.rating || 0);
@@ -137,7 +145,7 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
 
     const changeQuantity = (next: number) => {
         if (!Number.isFinite(next)) return;
-        setQuantity(Math.min(Math.max(1, Math.floor(next)), Math.max(1, stock)));
+        setQuantity(Math.min(Math.max(1, Math.floor(next)), Math.max(1, maxQuantity)));
     };
 
     const handlePurchase = async (goToCheckout: boolean) => {
@@ -282,7 +290,12 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                         )}
                     </div>
 
-                    <div className="mt-4 rounded-2xl bg-[#FFF5F8] p-4 ring-1 ring-[#FFE3EC]">
+                    {flashInfo && flashInfo.status === "ACTIVE" ? (
+                        <ProductFlashStrip info={flashInfo} windowOpen={flashWindowOpen} />
+                    ) : null}
+
+                    <div
+                        className={`${flashInfo && flashInfo.status === "ACTIVE" && flashWindowOpen ? "mt-0 rounded-b-2xl rounded-t-none" : "mt-4 rounded-2xl"} bg-[#FFF5F8] p-4 ring-1 ring-[#FFE3EC]`}>
                         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                             <strong className="text-[28px] font-extrabold leading-none text-[#F21D2B]">
                                 {formatCurrency(salePrice)}
@@ -390,7 +403,7 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                                 type="number"
                                 inputMode="numeric"
                                 min={1}
-                                max={Math.max(1, stock)}
+                                max={Math.max(1, maxQuantity)}
                                 value={quantity}
                                 disabled={soldOut}
                                 aria-label="Số lượng"
@@ -400,7 +413,7 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                             <button
                                 type="button"
                                 aria-label="Tăng số lượng"
-                                disabled={soldOut || quantity >= stock}
+                                disabled={soldOut || quantity >= maxQuantity}
                                 onClick={() => changeQuantity(quantity + 1)}
                                 className="grid h-10 w-10 place-items-center text-[#574650] hover:bg-[#FFF0F5] disabled:opacity-40">
                                 <Plus size={16} aria-hidden="true" />
@@ -408,6 +421,11 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                         </div>
                         {stock > 0 ? (
                             <span className="text-[13px] text-[#7A6A70]">Còn {stock.toLocaleString("vi-VN")} sản phẩm</span>
+                        ) : null}
+                        {flashLimit ? (
+                            <span className="text-[13px] font-semibold text-[#B14063]">
+                                Giá flash tối đa {flashLimit} sản phẩm/đơn
+                            </span>
                         ) : null}
                     </div>
 

@@ -1,4 +1,5 @@
 import { apiRequest } from "../lib/apiClient";
+import { isFlashSaleLine } from "../lib/flashSale";
 import type { Voucher } from "../types/voucher";
 
 // Phương thức khách chọn được khi đặt hàng.
@@ -23,6 +24,8 @@ export interface CheckoutSummaryItem {
     lineOriginalTotal?: number;
     lineDiscount?: number;
     priceChanged?: boolean;
+    /** Dòng được tính giá flash sale (suy từ cờ backend trả, xem isFlashSaleLine). */
+    isFlashSale?: boolean;
 }
 
 export interface CheckoutShippingInfo {
@@ -153,6 +156,8 @@ export interface OrderLineItem {
     quantity: number;
     priceSnapshot: number;
     lineTotal: number;
+    /** Dòng được tính giá flash sale lúc đặt. */
+    flash_sale?: boolean;
 }
 
 export async function fetchCheckoutSummary(
@@ -161,13 +166,17 @@ export async function fetchCheckoutSummary(
 ): Promise<CheckoutSummary> {
     const normalizedProvince = province?.trim() || undefined;
     const normalizedVoucherCode = voucherCode?.trim() || undefined;
-    return apiRequest<CheckoutSummary>({
+    const summary = await apiRequest<CheckoutSummary>({
         url: "/checkout/summary",
         params: {
             ...(normalizedProvince ? { province: normalizedProvince } : {}),
             ...(normalizedVoucherCode ? { voucherCode: normalizedVoucherCode } : {}),
         },
     });
+    return {
+        ...summary,
+        items: (summary?.items || []).map((item) => ({ ...item, isFlashSale: isFlashSaleLine(item) })),
+    };
 }
 
 export async function createOrder(
