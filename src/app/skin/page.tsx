@@ -20,9 +20,8 @@ export default function SkinPage() {
                         Phân tích da
                     </h1>
                     <p className="mt-2 text-sm leading-relaxed text-[#7A6A70]">
-                        Chọn hoặc chụp ảnh khuôn mặt, trả lời vài câu hỏi rồi
-                        nhận kết quả về loại da, các vấn đề cần lưu ý và routine
-                        sáng, tối hợp với bạn.
+                        Chụp ảnh, trả lời vài câu, nhận gợi ý chăm da hợp với
+                        bạn.
                     </p>
                 </section>
                 <div className="mt-6">

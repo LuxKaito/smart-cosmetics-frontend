@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { Droplets, Glasses, ScanFace, SunMedium } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+    Droplets,
+    Glasses,
+    ScanFace,
+    ShieldCheck,
+    SunMedium,
+} from "lucide-react";
 import {
     KIND_LABEL,
     MAX_SKIN_PHOTOS,
@@ -18,11 +25,12 @@ import {
     SkinApiError,
 } from "../../services/skinService";
 import type { SkinAnalysis, SkinSource } from "../../types/skin";
-import CameraCapture from "./CameraCapture";
+import CameraCapture, { type CameraNextKind } from "./CameraCapture";
 import PhotoPicker, { type TrayItem } from "./PhotoPicker";
 import QuestionStep from "./QuestionStep";
 import SkinHistoryList from "./SkinHistoryList";
 import SkinReport from "./SkinReport";
+import SkinStepper from "./SkinStepper";
 import {
     KeepPhotosChoice,
     SKIN_BTN_GHOST,
@@ -35,32 +43,25 @@ import {
 
 type Phase = "pick" | "analyzing" | "questions" | "result";
 
-const STEPS: { label: string; phases: Phase[] }[] = [
-    { label: "Ảnh", phases: ["pick", "analyzing"] },
-    { label: "Câu hỏi", phases: ["questions"] },
-    { label: "Kết quả", phases: ["result"] },
-];
+const STEP_OF_PHASE: Record<Phase, number> = {
+    pick: 0,
+    analyzing: 0,
+    questions: 1,
+    result: 2,
+};
 
 // Ảnh càng rõ (gần, đủ sáng, không kính che má) thì mô hình càng thấy được nốt mụn nhỏ.
 const TIPS = [
-    { icon: Droplets, text: "Để mặt mộc, không rửa mặt 2–3 giờ trước đó." },
-    {
-        icon: SunMedium,
-        text: "Đứng gần cửa sổ, tránh đèn vàng và đèn chiếu thẳng.",
-    },
-    {
-        icon: Glasses,
-        text: "Bỏ kính, vén tóc, đưa máy lại gần cho mặt lấp đầy khung.",
-    },
+    { icon: Droplets, title: "Mặt mộc", detail: "Không trang điểm" },
+    { icon: SunMedium, title: "Đủ ánh sáng", detail: "Gần cửa sổ" },
+    { icon: Glasses, title: "Bỏ kính, vén tóc", detail: "Lộ rõ cả mặt" },
 ];
 
-const FACE_KINDS: PhotoKind[] = ["front", "left", "right"];
+const FACE_KINDS: CameraNextKind[] = ["front", "left", "right"];
 
 /** Vì sao trình duyệt không nhận một ảnh (trước khi gửi). */
 const kindProblem = (kind: PhotoKind) => {
-    if (kind === "many_faces") {
-        return "có nhiều khuôn mặt nên chưa biết nên xem da của ai";
-    }
+    if (kind === "many_faces") return "có nhiều người";
     if (kind === "unreadable") return "không mở được";
     return "";
 };
@@ -71,20 +72,28 @@ function analyzeErrorText(error: unknown): string {
         return "Chưa phân tích được ảnh. Bạn thử lại nhé.";
     }
     if (error.status === 413) {
-        return "Ảnh quá nặng nên máy chủ chưa nhận được. Bạn thử gửi ít ảnh hơn hoặc chọn ảnh nhẹ hơn nhé.";
+        return "Ảnh quá nặng. Bạn bớt ảnh hoặc chọn ảnh nhẹ hơn nhé.";
     }
     // Câu của VALIDATION_ERROR ghép từ tên trường trong dữ liệu gửi đi, khách đọc không hiểu.
     if (error.code === "VALIDATION_ERROR") {
-        return "Ảnh gửi lên chưa hợp lệ. Bạn bỏ ảnh vừa chọn, chọn ảnh khác rồi thử lại nhé.";
+        return "Ảnh chưa hợp lệ. Bạn bỏ ảnh vừa chọn rồi chọn ảnh khác nhé.";
     }
     return error.message;
 }
 
-const toTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
-
-/** Luồng chính của trang "Phân tích da": chọn / chụp 1–3 ảnh và hỏi ý lưu ảnh -> gửi phân tích -> câu hỏi
- *  -> kết quả (routine dựng khi khách bấm). Cuối trang là lịch sử phân tích của khách đã đăng nhập. */
-export default function SkinStudio() {
+/** Luồng "Phân tích da": chọn / chụp 1–3 ảnh -> gửi phân tích -> câu hỏi -> kết quả (routine dựng khi khách bấm).
+ *  `variant="page"` (trang /skin): có lịch sử phân tích, bố cục hai cột ở màn rộng, cuộn cả cửa sổ.
+ *  `variant="embedded"` (trong trang trợ lý): một cột, không có lịch sử, cuộn vùng chứa gần nhất có
+ *  `data-skin-scroll` (không có thì cuộn chính khối này vào tầm nhìn). */
+export default function SkinStudio({
+    variant = "page",
+    onResult,
+}: {
+    variant?: "page" | "embedded";
+    /** Gọi khi khách trả lời xong và có kết quả cuối cùng. */
+    onResult?: (analysis: SkinAnalysis) => void;
+} = {}) {
+    const page = variant === "page";
     const [phase, setPhase] = useState<Phase>("pick");
     const [items, setItems] = useState<TrayItem[]>([]);
     const [keepPhotos, setKeepPhotos] = useState(false);
@@ -98,6 +107,32 @@ export default function SkinStudio() {
     const nextId = useRef(1);
     const submitting = useRef(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const reduceMotion = useReducedMotion();
+
+    const toTop = useCallback(() => {
+        const behavior: ScrollBehavior = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+        ).matches
+            ? "auto"
+            : "smooth";
+        if (variant === "page") {
+            window.scrollTo({ top: 0, behavior });
+            return;
+        }
+        const root = rootRef.current;
+        if (!root) return;
+        const container = root.closest("[data-skin-scroll]");
+        if (container instanceof HTMLElement) {
+            const top =
+                root.getBoundingClientRect().top -
+                container.getBoundingClientRect().top +
+                container.scrollTop;
+            container.scrollTo({ top: Math.max(top - 8, 0), behavior });
+        } else {
+            root.scrollIntoView({ block: "start", behavior });
+        }
+    }, [variant]);
 
     const addSources = (
         sources: (File | HTMLCanvasElement)[],
@@ -174,7 +209,7 @@ export default function SkinStudio() {
         const kind = item.photo?.kind;
         if (kind && !isUsablePhoto(kind)) {
             return [
-                `Ảnh ${index + 1} ${kindProblem(kind)}. Bạn bỏ ảnh này rồi chọn ảnh khác nhé.`,
+                `Ảnh ${index + 1} ${kindProblem(kind)}, bạn bỏ ảnh này và chọn ảnh khác nhé.`,
             ];
         }
         return [];
@@ -195,6 +230,12 @@ export default function SkinStudio() {
     );
     const missingFront =
         canSubmit && !landmarkerFailed && !kinds.includes("front");
+    // Lời dẫn của camera theo góc còn thiếu trong các ảnh đã đọc xong (không theo số lần chụp). Không nhận diện
+    // được khuôn mặt thì mọi ảnh đều là ảnh cận da: dùng lời dẫn chung.
+    const nextKind = landmarkerFailed
+        ? null
+        : FACE_KINDS.find((kind) => !kinds.includes(kind)) || null;
+    const previewImage = items.find((item) => item.photo?.image)?.photo?.image;
 
     const submit = async () => {
         if (!canSubmit || submitting.current) return;
@@ -266,6 +307,7 @@ export default function SkinStudio() {
         setAnalysis(final);
         setPhase("result");
         setHistoryKey((current) => current + 1);
+        onResult?.(final);
         toTop();
     };
 
@@ -279,164 +321,175 @@ export default function SkinStudio() {
         if (analysis?.analysis_id === analysisId) reset();
     };
 
+    const statusText = pending
+        ? null
+        : items.length
+          ? `Đã có ${items.length}/${MAX_SKIN_PHOTOS} ảnh`
+          : "Thêm ít nhất 1 ảnh";
+
+    // Thanh nút "Phân tích da" là con cuối của thẻ (sticky không ra khỏi được khối cha): trên điện thoại, và luôn
+    // luôn trong bản nhúng, thanh dính ở đáy màn hình / vùng cuộn; màn rộng của trang là hàng cuối của thẻ.
+    const ctaBarClass = page
+        ? "mt-5 border-t border-[#FFE5ED] pt-4 sm:flex sm:items-center sm:justify-between sm:gap-4 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:-mb-5 max-sm:rounded-b-[24px] max-sm:bg-white/95 max-sm:px-5 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:pt-3 max-sm:backdrop-blur-sm"
+        : "sticky bottom-0 z-10 -mx-5 -mb-5 mt-5 rounded-b-[24px] border-t border-[#FFE5ED] bg-white/95 px-5 pb-4 pt-3 backdrop-blur-sm sm:flex sm:items-center sm:justify-between sm:gap-4 md:-mx-6 md:-mb-6 md:px-6 md:pb-6";
+
     return (
-        <div className="space-y-6">
-            <ol
-                aria-label="Các bước phân tích da"
-                className="flex list-none flex-wrap items-center gap-2 p-0 text-sm">
-                {STEPS.map((step, index) => {
-                    const current = step.phases.includes(phase);
-                    return (
-                        <li
-                            key={step.label}
-                            aria-current={current ? "step" : undefined}
-                            className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-semibold ${
-                                current
-                                    ? "bg-[#F999B7] text-white"
-                                    : "bg-white text-[#7A6A70]"
-                            }`}>
-                            <span
-                                className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${
-                                    current
-                                        ? "bg-white text-[#B14063]"
-                                        : "bg-[#FFE5ED] text-[#B14063]"
-                                }`}>
-                                {index + 1}
-                            </span>
-                            {step.label}
-                        </li>
-                    );
-                })}
-            </ol>
+        <div ref={rootRef} className="space-y-5">
+            <div className="rounded-[24px] bg-white px-2 py-4 shadow-[0_10px_30px_rgba(249,153,183,0.12)] sm:px-6">
+                <SkinStepper current={STEP_OF_PHASE[phase]} />
+            </div>
 
             {phase === "pick" ? (
-                <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-                    <section className={SKIN_CARD} aria-labelledby="skin-pick">
-                        <h2
-                            id="skin-pick"
-                            className="m-0 text-xl font-bold text-[#2B1B24]">
-                            Chọn hoặc chụp ảnh khuôn mặt
-                        </h2>
-                        <p className="mt-1 text-sm leading-relaxed text-[#7A6A70]">
-                            Một ảnh nhìn thẳng là đủ; thêm ảnh nghiêng trái,
-                            nghiêng phải hoặc ảnh chụp cận vùng da để kết quả
-                            đầy đủ hơn.
-                        </p>
+                <section className={SKIN_CARD} aria-labelledby="skin-pick">
+                    <h2
+                        id="skin-pick"
+                        className="m-0 text-xl font-bold text-[#2B1B24]">
+                        Chụp ảnh khuôn mặt
+                    </h2>
+                    <p className="mt-1 text-sm text-[#7A6A70]">
+                        1 ảnh nhìn thẳng là đủ, thêm góc nghiêng để rõ hơn.
+                    </p>
 
-                        <div className="mt-4">
-                            <PhotoPicker
-                                items={items}
-                                onAddFiles={handleFiles}
-                                onOpenCamera={() => setCameraOpen(true)}
-                                onRemove={handleRemove}
-                                fileInputRef={fileInputRef}
-                            />
+                    <div
+                        className={
+                            page
+                                ? "mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8"
+                                : "mt-4"
+                        }>
+                        <div className="min-w-0">
+                            <ul
+                                aria-label="Mẹo chụp ảnh"
+                                className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+                                {TIPS.map(({ icon: Icon, title, detail }) => (
+                                    <li
+                                        key={title}
+                                        className={`flex flex-col items-center gap-1.5 rounded-2xl bg-[#FFF7FA] px-1.5 py-2.5 text-center ${
+                                            page
+                                                ? "sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left"
+                                                : ""
+                                        }`}>
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#B14063]">
+                                            <Icon
+                                                className="h-[18px] w-[18px]"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <span className="min-w-0">
+                                            <span className="block text-xs font-bold leading-tight text-[#2B1B24] sm:text-sm">
+                                                {title}
+                                            </span>
+                                            <span className="mt-0.5 block text-[11px] leading-tight text-[#7A6A70] sm:text-xs">
+                                                {detail}
+                                            </span>
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            <div className="mt-4">
+                                <PhotoPicker
+                                    items={items}
+                                    onAddFiles={handleFiles}
+                                    onOpenCamera={() => setCameraOpen(true)}
+                                    onRemove={handleRemove}
+                                    fileInputRef={fileInputRef}
+                                />
+                            </div>
+
+                            {overflow ||
+                            problems.length ||
+                            landmarkerFailed ||
+                            repeatedKind ||
+                            missingFront ? (
+                                <div className="mt-4 space-y-2">
+                                    {overflow ? (
+                                        <SkinMessage tone="info">
+                                            Chỉ dùng tối đa {MAX_SKIN_PHOTOS}{" "}
+                                            ảnh, ảnh thừa đã được bỏ qua.
+                                        </SkinMessage>
+                                    ) : null}
+                                    {problems.map((problem) => (
+                                        <SkinMessage key={problem}>
+                                            {problem}
+                                        </SkinMessage>
+                                    ))}
+                                    {landmarkerFailed ? (
+                                        <SkinMessage tone="info">
+                                            Chưa nhận ra khuôn mặt nên chỉ xem
+                                            được mụn, không chia theo vùng; tải
+                                            lại trang rồi chọn lại ảnh để thử
+                                            lại nhé.
+                                        </SkinMessage>
+                                    ) : null}
+                                    {repeatedKind ? (
+                                        <SkinMessage tone="info">
+                                            Có hơn một ảnh{" "}
+                                            {KIND_LABEL[
+                                                repeatedKind
+                                            ].toLowerCase()}
+                                            , ảnh thừa sẽ được xem như ảnh cận
+                                            da.
+                                        </SkinMessage>
+                                    ) : null}
+                                    {missingFront ? (
+                                        <SkinMessage tone="info">
+                                            Thêm 1 ảnh nhìn thẳng để đo được
+                                            vùng da đỏ và nếp nhăn (không bắt
+                                            buộc).
+                                        </SkinMessage>
+                                    ) : null}
+                                </div>
+                            ) : null}
                         </div>
 
-                        <div className="mt-4 space-y-3">
-                            {overflow ? (
-                                <SkinMessage tone="info">
-                                    Mỗi lần chỉ phân tích tối đa{" "}
-                                    {MAX_SKIN_PHOTOS} ảnh nên các ảnh chọn thừa
-                                    đã được bỏ qua.
-                                </SkinMessage>
-                            ) : null}
-                            {problems.map((problem) => (
-                                <SkinMessage key={problem}>{problem}</SkinMessage>
-                            ))}
-                            {landmarkerFailed ? (
-                                <SkinMessage tone="info">
-                                    Trình duyệt chưa tải được bộ nhận diện khuôn
-                                    mặt nên ảnh sẽ được gửi như ảnh chụp cận da:
-                                    vẫn tìm được dấu hiệu mụn, nhưng không chia
-                                    được theo vùng trán, mũi, má, cằm. Bạn có
-                                    thể tải lại trang rồi chọn lại ảnh để thử
-                                    lại.
-                                </SkinMessage>
-                            ) : null}
-                            {repeatedKind ? (
-                                <SkinMessage tone="info">
-                                    Có hơn một ảnh{" "}
-                                    {KIND_LABEL[repeatedKind].toLowerCase()}.
-                                    Mỗi góc chỉ dùng một ảnh, ảnh còn lại được
-                                    phân tích như ảnh chụp cận da.
-                                </SkinMessage>
-                            ) : null}
-                            {missingFront ? (
-                                <SkinMessage tone="info">
-                                    Chưa có ảnh nhìn thẳng: vẫn phân tích được
-                                    mụn, nhưng vùng da đỏ và nếp nhăn sẽ không
-                                    được đo. Thêm một ảnh nhìn thẳng nếu bạn
-                                    muốn kết quả đầy đủ hơn.
-                                </SkinMessage>
-                            ) : null}
-                        </div>
-
-                        <div className="mt-4">
+                        <div
+                            className={
+                                page
+                                    ? "mt-5 lg:mt-0 lg:border-l lg:border-[#FFE5ED] lg:pl-8"
+                                    : "mt-5"
+                            }>
                             <KeepPhotosChoice
                                 checked={keepPhotos}
                                 onChange={setKeepPhotos}
                             />
-                            <p className="mt-2 text-xs leading-relaxed text-[#7A6A70]">
-                                Ảnh được gửi tới máy chủ của LuxBerry để phân
-                                tích và không chuyển cho dịch vụ AI bên ngoài.
-                                Bạn vẫn đổi được lựa chọn lưu ảnh ở bước câu
-                                hỏi.
-                            </p>
-                        </div>
-
-                        {error ? (
-                            <SkinMessage className="mt-4">{error}</SkinMessage>
-                        ) : null}
-
-                        <div className="mt-5 flex flex-wrap items-center gap-3">
-                            <button
-                                type="button"
-                                onClick={() => void submit()}
-                                disabled={!canSubmit}
-                                className={SKIN_BTN_PRIMARY}>
-                                <ScanFace
-                                    className="h-4 w-4"
+                            <p className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-[#7A6A70]">
+                                <ShieldCheck
+                                    className="mt-px h-3.5 w-3.5 shrink-0 text-[#B14063]"
                                     aria-hidden="true"
                                 />
-                                Phân tích da
-                            </button>
-                            {pending ? (
-                                <span
-                                    role="status"
-                                    className="inline-flex items-center gap-2 text-sm text-[#7A6A70]">
-                                    <SkinSpinner />
-                                    Đang đọc ảnh…
-                                </span>
+                                Ảnh chỉ gửi tới máy chủ LuxBerry, không chuyển
+                                cho bên thứ ba.
+                            </p>
+
+                            {error ? (
+                                <SkinMessage className="mt-4">{error}</SkinMessage>
                             ) : null}
                         </div>
-                    </section>
+                    </div>
 
-                    <aside
-                        className={`h-fit ${SKIN_CARD}`}
-                        aria-labelledby="skin-tips">
-                        <h2
-                            id="skin-tips"
-                            className="m-0 text-base font-bold text-[#2B1B24]">
-                            Trước khi bắt đầu
-                        </h2>
-                        <ul className="mt-3 list-none space-y-3 p-0">
-                            {TIPS.map(({ icon: Icon, text }) => (
-                                <li key={text} className="flex gap-3">
-                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFF0F5] text-[#B14063]">
-                                        <Icon
-                                            className="h-4 w-4"
-                                            aria-hidden="true"
-                                        />
-                                    </span>
-                                    <span className="pt-1.5 text-sm leading-relaxed text-[#5F5056]">
-                                        {text}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    </aside>
-                </div>
+                    <div className={ctaBarClass} data-skin-cta-bar>
+                        <p
+                            role="status"
+                            className="mb-2 flex min-h-5 items-center justify-center gap-2 text-xs font-medium text-[#7A6A70] sm:mb-0 sm:justify-start">
+                            {pending ? (
+                                <>
+                                    <SkinSpinner className="h-3.5 w-3.5 text-[#F999B7]" />
+                                    Đang đọc ảnh…
+                                </>
+                            ) : (
+                                statusText
+                            )}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => void submit()}
+                            disabled={!canSubmit}
+                            className={`${SKIN_BTN_PRIMARY} min-h-12 w-full text-base sm:w-auto sm:min-w-[14rem]`}>
+                            <ScanFace className="h-5 w-5" aria-hidden="true" />
+                            Phân tích da
+                        </button>
+                    </div>
+                </section>
             ) : null}
 
             {phase === "analyzing" ? (
@@ -444,31 +497,54 @@ export default function SkinStudio() {
                     className={`${SKIN_CARD} text-center`}
                     role="status"
                     aria-live="polite">
-                    {items[0]?.photo?.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                            src={items[0].photo.image}
-                            alt=""
-                            className="mx-auto h-56 w-44 animate-pulse rounded-[24px] object-cover"
-                        />
+                    {previewImage ? (
+                        <div className="relative mx-auto aspect-[3/4] w-44 overflow-hidden rounded-[24px] border-2 border-[#FFD4E1] bg-[#FFF7FA] sm:w-56">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={previewImage}
+                                alt=""
+                                className="h-full w-full object-cover"
+                            />
+                            {reduceMotion ? null : (
+                                <motion.div
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-x-0 h-1/4 bg-gradient-to-b from-transparent via-[#F999B7]/35 to-transparent"
+                                    initial={{ top: "-25%" }}
+                                    animate={{ top: ["-25%", "100%"] }}
+                                    transition={{
+                                        duration: 2.2,
+                                        ease: "easeInOut",
+                                        repeat: Infinity,
+                                        repeatType: "reverse",
+                                    }}>
+                                    <span className="absolute inset-x-0 top-1/2 h-0.5 bg-[#F999B7] shadow-[0_0_12px_2px_rgba(249,153,183,0.9)]" />
+                                </motion.div>
+                            )}
+                        </div>
                     ) : null}
-                    <p className="mt-4 inline-flex items-center gap-2 text-base font-semibold text-[#2B1B24]">
+                    <p className="mt-5 inline-flex items-center gap-2 text-lg font-bold text-[#2B1B24]">
                         <SkinSpinner className="h-5 w-5 text-[#F999B7]" />
                         Đang phân tích làn da…
                     </p>
                     <p className="mt-1 text-sm text-[#7A6A70]">
-                        Việc này có thể mất vài chục giây, bạn đừng đóng trang
-                        nhé.
+                        Thường mất 10–30 giây
                     </p>
                 </section>
             ) : null}
 
             {phase === "questions" && analysis ? (
                 <section className={SKIN_CARD}>
-                    <div className="grid gap-6 md:grid-cols-[auto_minmax(0,1fr)]">
+                    <div
+                        className={
+                            page
+                                ? "grid gap-5 md:grid-cols-[auto_minmax(0,1fr)] md:gap-6"
+                                : "grid gap-4"
+                        }>
                         <ul
                             aria-label="Ảnh đã phân tích"
-                            className="flex list-none flex-wrap content-start gap-3 p-0 md:max-w-[9rem] md:flex-col">
+                            className={`m-0 flex list-none gap-2 overflow-x-auto p-0 ${
+                                page ? "md:flex-col md:overflow-visible" : ""
+                            }`}>
                             {sentPhotos.map((image, index) => {
                                 const label = photoLabel(
                                     (analysis.photos || [])[index] || "",
@@ -476,15 +552,17 @@ export default function SkinStudio() {
                                 return (
                                     <li
                                         key={`${index}-${label}`}
-                                        className="text-center">
+                                        className="shrink-0 text-center">
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img
                                             src={image}
                                             alt={`Ảnh ${index + 1}${label ? `: ${label.toLowerCase()}` : ""}`}
-                                            className="h-28 w-24 rounded-2xl object-cover"
+                                            className={`h-20 w-16 rounded-xl object-cover ${
+                                                page ? "md:h-28 md:w-20" : ""
+                                            }`}
                                         />
                                         {label ? (
-                                            <span className="mt-1 block text-xs text-[#7A6A70]">
+                                            <span className="mt-1 block text-[11px] text-[#7A6A70]">
                                                 {label}
                                             </span>
                                         ) : null}
@@ -525,8 +603,7 @@ export default function SkinStudio() {
                 ) : (
                     <section className={SKIN_CARD}>
                         <SkinMessage>
-                            Máy chủ chưa trả về kết quả cho lần phân tích này.
-                            Bạn thử phân tích lại nhé.
+                            Chưa có kết quả cho lần này. Bạn phân tích lại nhé.
                         </SkinMessage>
                         <button
                             type="button"
@@ -539,14 +616,19 @@ export default function SkinStudio() {
                 )
             ) : null}
 
-            <SkinHistoryList
-                reloadKey={historyKey}
-                onDeleted={handleHistoryDeleted}
-            />
+            {page ? (
+                <SkinHistoryList
+                    reloadKey={historyKey}
+                    onDeleted={handleHistoryDeleted}
+                />
+            ) : null}
 
             {cameraOpen && phase === "pick" ? (
                 <CameraCapture
                     remaining={Math.max(MAX_SKIN_PHOTOS - items.length, 0)}
+                    items={items}
+                    nextKind={nextKind}
+                    checking={pending}
                     onCapture={handleCapture}
                     onPickFile={() => {
                         setCameraOpen(false);

@@ -1,10 +1,14 @@
 "use client";
 
 import { useRef, type ChangeEvent, type RefObject } from "react";
-import { Camera, ImagePlus, X } from "lucide-react";
+import { AlertCircle, Camera, ImagePlus, Plus, X } from "lucide-react";
 import { KIND_LABEL, MAX_SKIN_PHOTOS } from "../../lib/skin/labels";
-import { isUsablePhoto, type PreparedPhoto } from "../../lib/skin/photo";
-import { SKIN_BTN_SECONDARY, SkinSpinner } from "./SkinUi";
+import {
+    isUsablePhoto,
+    type PhotoKind,
+    type PreparedPhoto,
+} from "../../lib/skin/photo";
+import { SKIN_BTN_PRIMARY, SKIN_BTN_SECONDARY, SkinSpinner } from "./SkinUi";
 
 export interface TrayItem {
     id: number;
@@ -15,7 +19,17 @@ export interface TrayItem {
     rejected?: string;
 }
 
-/** Chọn 1–3 ảnh từ máy hoặc mở camera; hiện ảnh nhỏ kèm nhãn góc chụp và nút bỏ từng ảnh. */
+/** Lý do ngắn hiện ngay trên ô ảnh không dùng được (câu đầy đủ nằm dưới các ô). */
+const SHORT_PROBLEM: Partial<Record<PhotoKind, string>> = {
+    many_faces: "Nhiều người",
+    unreadable: "Không mở được",
+};
+
+const TILE =
+    "relative aspect-[3/4] w-full overflow-hidden rounded-[18px] sm:rounded-[22px]";
+
+/** Ba ô ảnh lớn + nút "Chụp ảnh" / "Chọn ảnh có sẵn". Ô đã có ảnh hiện đúng góc máy nhận ra (`photo.kind`),
+ *  vì ảnh có thể tới theo thứ tự bất kỳ; nhãn theo vị trí chỉ là gợi ý trên ô trống. */
 export default function PhotoPicker({
     items,
     disabled = false,
@@ -35,12 +49,17 @@ export default function PhotoPicker({
     const ownRef = useRef<HTMLInputElement>(null);
     const inputRef = fileInputRef || ownRef;
     const full = items.length >= MAX_SKIN_PHOTOS;
+    const hasFront = items.some((item) => item.photo?.kind === "front");
+    const emptyCount = Math.max(MAX_SKIN_PHOTOS - items.length, 0);
 
     const handleFiles = (event: ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(event.target.files || []);
         event.target.value = ""; // chọn lại đúng tệp vừa bỏ vẫn nhận
         if (files.length) onAddFiles(files);
     };
+
+    // Trên điện thoại, hộp chọn tệp ảnh của hệ điều hành cho chọn cả "Chụp ảnh" lẫn "Thư viện".
+    const openFiles = () => inputRef.current?.click();
 
     return (
         <div>
@@ -52,91 +71,146 @@ export default function PhotoPicker({
                 hidden
                 onChange={handleFiles}
             />
-            <div className="flex flex-wrap gap-3">
-                <button
-                    type="button"
-                    onClick={() => inputRef.current?.click()}
-                    disabled={disabled || full}
-                    className={SKIN_BTN_SECONDARY}>
-                    <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                    Chọn ảnh từ máy
-                </button>
-                <button
-                    type="button"
-                    onClick={onOpenCamera}
-                    disabled={disabled || full}
-                    className={SKIN_BTN_SECONDARY}>
-                    <Camera className="h-4 w-4" aria-hidden="true" />
-                    Chụp bằng camera
-                </button>
-            </div>
-            <p className="mt-2 text-xs text-[#7A6A70]">
-                Tối đa {MAX_SKIN_PHOTOS} ảnh: nhìn thẳng, nghiêng trái, nghiêng
-                phải hoặc ảnh chụp cận vùng da. Đã chọn {items.length}/
-                {MAX_SKIN_PHOTOS}.
-            </p>
 
-            {items.length > 0 ? (
-                <ul
-                    aria-label="Ảnh đã chọn"
-                    className="mt-4 flex list-none flex-wrap gap-3 p-0">
-                    {items.map((item, index) => {
-                        const kind = item.photo?.kind;
-                        const bad =
-                            Boolean(item.rejected) ||
-                            (kind !== undefined && !isUsablePhoto(kind));
-                        const label = kind ? KIND_LABEL[kind] : "Đang xem…";
-                        return (
-                            <li key={item.id} className="relative">
-                                <div
-                                    className={`h-28 w-24 overflow-hidden rounded-2xl border-2 bg-[#FFF7FA] ${
-                                        bad
-                                            ? "border-[#e2557f]"
-                                            : "border-[#FFD4E1]"
-                                    }`}>
-                                    {item.photo?.image ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={item.photo.image}
-                                            alt={`Ảnh ${index + 1}: ${label}`}
-                                            className={`h-full w-full object-cover ${
-                                                bad ? "opacity-60" : ""
-                                            }`}
+            <ul
+                aria-label={`Ảnh đã chọn: ${items.length}/${MAX_SKIN_PHOTOS}`}
+                className="m-0 grid list-none grid-cols-3 gap-2 p-0 sm:gap-3">
+                {items.map((item, index) => {
+                    const kind = item.photo?.kind;
+                    const unusable = kind !== undefined && !isUsablePhoto(kind);
+                    const bad = Boolean(item.rejected) || unusable;
+                    const label = kind ? KIND_LABEL[kind] : "Đang đọc…";
+                    const reason = item.rejected
+                        ? "Chưa dùng được"
+                        : kind
+                          ? SHORT_PROBLEM[kind]
+                          : undefined;
+                    return (
+                        <li key={item.id}>
+                            <div
+                                className={`${TILE} border-2 bg-[#FFF7FA] ${
+                                    bad ? "border-[#e2557f]" : "border-[#FFD4E1]"
+                                }`}>
+                                {item.photo?.image ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                        src={item.photo.image}
+                                        alt={`Ảnh ${index + 1}: ${label}`}
+                                        className={`h-full w-full object-cover ${
+                                            bad ? "opacity-50" : ""
+                                        }`}
+                                    />
+                                ) : item.photo ? null : (
+                                    <span
+                                        role="status"
+                                        className="flex h-full w-full flex-col items-center justify-center gap-2 px-1 text-center text-xs font-medium text-[#7A6A70]">
+                                        <SkinSpinner className="h-6 w-6 text-[#F999B7]" />
+                                        Đang đọc ảnh…
+                                    </span>
+                                )}
+
+                                {bad && reason ? (
+                                    <span className="absolute inset-x-1.5 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 rounded-xl bg-white/90 px-1.5 py-2 text-center text-[11px] font-bold leading-tight text-[#b14063] sm:text-xs">
+                                        <AlertCircle
+                                            className="h-4 w-4 shrink-0"
+                                            aria-hidden="true"
                                         />
-                                    ) : (
-                                        <span className="flex h-full w-full items-center justify-center text-[#F999B7]">
-                                            {item.photo ? (
-                                                <X
-                                                    className="h-5 w-5"
-                                                    aria-hidden="true"
-                                                />
-                                            ) : (
-                                                <SkinSpinner className="h-5 w-5" />
-                                            )}
-                                        </span>
-                                    )}
-                                </div>
-                                <span
-                                    className={`absolute inset-x-1 bottom-1 truncate rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold leading-4 ${
-                                        bad
-                                            ? "bg-[#e2557f] text-white"
-                                            : "bg-white/90 text-[#2B1B24]"
-                                    }`}>
-                                    {label}
-                                </span>
+                                        {reason}
+                                    </span>
+                                ) : null}
+
+                                {item.photo && !(bad && reason && !item.rejected) ? (
+                                    <span
+                                        className={`absolute inset-x-1.5 bottom-1.5 truncate rounded-full px-2 py-1 text-center text-[11px] font-bold leading-4 shadow-sm sm:text-xs ${
+                                            bad
+                                                ? "bg-[#e2557f] text-white"
+                                                : "bg-white/95 text-[#2B1B24]"
+                                        }`}>
+                                        {label}
+                                    </span>
+                                ) : null}
+
                                 <button
                                     type="button"
                                     onClick={() => onRemove(item.id)}
                                     disabled={disabled}
                                     aria-label={`Bỏ ảnh ${index + 1}`}
-                                    className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#2B1B24] text-white shadow disabled:opacity-60">
-                                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                    className="group absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-full focus:outline-none disabled:opacity-60">
+                                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2B1B24]/75 text-white shadow transition group-hover:bg-[#2B1B24] group-focus-visible:ring-2 group-focus-visible:ring-white group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[#B14063]">
+                                        <X
+                                            className="h-4 w-4"
+                                            aria-hidden="true"
+                                        />
+                                    </span>
                                 </button>
-                            </li>
-                        );
-                    })}
-                </ul>
-            ) : null}
+                            </div>
+                        </li>
+                    );
+                })}
+
+                {Array.from({ length: emptyCount }, (_, slot) => {
+                    const front = slot === 0 && !hasFront;
+                    const title = front ? "Nhìn thẳng" : "Góc nghiêng";
+                    // Ảnh nhìn thẳng không bắt buộc (thiếu thì vẫn phân tích được mụn) nên chỉ ghi "Nên có".
+                    const hint = front ? "Nên có" : "Không bắt buộc";
+                    return (
+                        <li key={`empty-${slot}`}>
+                            <button
+                                type="button"
+                                onClick={openFiles}
+                                disabled={disabled}
+                                aria-label={`Thêm ảnh ${title.toLowerCase()} (${hint.toLowerCase()}): chọn ảnh có sẵn`}
+                                className={`${TILE} flex flex-col items-center justify-center gap-1.5 border-2 border-dashed px-1.5 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+                                    front
+                                        ? "border-[#F999B7] bg-[#FFF0F5] hover:bg-[#FFE5ED]"
+                                        : "border-[#FFD4E1] bg-[#FFF7FA] hover:border-[#F999B7] hover:bg-[#FFF0F5]"
+                                }`}>
+                                <span
+                                    aria-hidden="true"
+                                    className={`flex h-9 w-9 items-center justify-center rounded-full sm:h-11 sm:w-11 ${
+                                        front
+                                            ? "bg-[#F999B7] text-white"
+                                            : "bg-white text-[#F999B7]"
+                                    }`}>
+                                    <Plus className="h-5 w-5" />
+                                </span>
+                                <span className="text-xs font-bold text-[#2B1B24] sm:text-sm">
+                                    {title}
+                                </span>
+                                <span
+                                    className={`text-[11px] leading-tight sm:text-xs ${
+                                        front
+                                            ? "rounded-full bg-white px-2 py-0.5 font-semibold text-[#B14063]"
+                                            : "text-[#7A6A70]"
+                                    }`}>
+                                    {hint}
+                                </span>
+                            </button>
+                        </li>
+                    );
+                })}
+            </ul>
+
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2 sm:gap-3">
+                <button
+                    type="button"
+                    onClick={onOpenCamera}
+                    disabled={disabled || full}
+                    className={`${
+                        items.length === 0 ? SKIN_BTN_PRIMARY : SKIN_BTN_SECONDARY
+                    } min-h-12 w-full text-base`}>
+                    <Camera className="h-5 w-5" aria-hidden="true" />
+                    Chụp ảnh
+                </button>
+                <button
+                    type="button"
+                    onClick={openFiles}
+                    disabled={disabled || full}
+                    className={`${SKIN_BTN_SECONDARY} min-h-12 w-full text-base`}>
+                    <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                    Chọn ảnh có sẵn
+                </button>
+            </div>
         </div>
     );
 }

@@ -5,11 +5,11 @@ import { Camera, LoaderCircle, Stethoscope } from "lucide-react";
 export const SKIN_CARD =
     "rounded-[24px] bg-white p-5 shadow-[0_10px_30px_rgba(249,153,183,0.15)] md:p-6";
 export const SKIN_BTN_PRIMARY =
-    "inline-flex items-center justify-center gap-2 rounded-2xl bg-[#F999B7] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#f587aa] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:cursor-not-allowed disabled:opacity-60";
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#F999B7] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#f587aa] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:cursor-not-allowed disabled:opacity-60";
 export const SKIN_BTN_SECONDARY =
-    "inline-flex items-center justify-center gap-2 rounded-2xl border border-[#FFD4E1] bg-white px-5 py-3 text-sm font-semibold text-[#2B1B24] transition hover:bg-[#FFF7FA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:cursor-not-allowed disabled:opacity-60";
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-[#FFD4E1] bg-white px-5 py-3 text-sm font-semibold text-[#2B1B24] transition hover:bg-[#FFF7FA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:cursor-not-allowed disabled:opacity-60";
 export const SKIN_BTN_GHOST =
-    "inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-[#7A6A70] transition hover:bg-[#FFF7FA] hover:text-[#B14063] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:cursor-not-allowed disabled:opacity-60";
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-[#7A6A70] transition hover:bg-[#FFF7FA] hover:text-[#B14063] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:cursor-not-allowed disabled:opacity-60";
 
 export function SkinSpinner({ className = "h-4 w-4" }: { className?: string }) {
     return (
@@ -94,27 +94,31 @@ export function KeepPhotosChoice({
     checked,
     onChange,
     disabled = false,
+    className = "",
 }: {
     checked: boolean;
     onChange: (checked: boolean) => void;
     disabled?: boolean;
+    className?: string;
 }) {
     return (
-        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#FFD4E1] bg-[#FFF7FA] px-4 py-3 text-sm">
+        <label
+            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-[#FFD4E1] bg-[#FFF7FA] px-3.5 py-2.5 text-sm transition focus-within:ring-2 focus-within:ring-[#B14063] hover:border-[#F999B7] ${
+                disabled ? "cursor-not-allowed opacity-70" : ""
+            } ${className}`}>
             <input
                 type="checkbox"
                 checked={checked}
                 disabled={disabled}
                 onChange={(event) => onChange(event.target.checked)}
-                className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#F999B7]"
+                className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#F999B7] focus:outline-none"
             />
-            <span>
-                <span className="font-semibold text-[#2B1B24]">
-                    Tôi đồng ý lưu ảnh để so sánh các lần sau
+            <span className="min-w-0">
+                <span className="block font-semibold leading-snug text-[#2B1B24]">
+                    Lưu ảnh để so sánh lần sau
                 </span>
-                <span className="mt-0.5 block leading-relaxed text-[#7A6A70]">
-                    Không chọn thì ảnh bị xoá ngay khi có kết quả, chỉ lưu số
-                    liệu phân tích.
+                <span className="mt-0.5 block text-xs leading-relaxed text-[#7A6A70]">
+                    Không chọn: ảnh bị xoá ngay sau khi phân tích.
                 </span>
             </span>
         </label>
