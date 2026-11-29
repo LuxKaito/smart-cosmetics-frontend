@@ -99,7 +99,10 @@ export interface BookingSettings {
     /** Giờ kết thúc nhận lịch tư vấn, HH:mm. */
     close: string;
     slotMinutes: number;
+    /** Số phòng tư vấn nhận lịch cùng lúc; luôn bằng `rooms.length` (backend tính, không sửa trực tiếp). */
     consultants: number;
+    /** Tên các phòng tư vấn theo thứ tự; ghế (seat) i của lịch hẹn là `rooms[i - 1]`. */
+    rooms: string[];
     leadMinutes: number;
     maxDaysAhead: number;
     maxActivePerCustomer: number;
@@ -173,6 +176,9 @@ export const SHOP_ANNOUNCEMENT_MAX_LENGTH = 120;
 export const SHIPPING_INNER_PROVINCES_MAX = 20;
 export const SHIPPING_PROVINCE_MAX_LENGTH = 60;
 export const SHIPPING_DAYS_MAX = 30;
+export const BOOKING_ROOMS_MIN = 1;
+export const BOOKING_ROOMS_MAX = 20;
+export const BOOKING_ROOM_NAME_MAX = 60;
 export const BOOKING_SERVICE_CODE_PATTERN = /^[a-z0-9_]{2,40}$/;
 export const BOOKING_SERVICES_MIN = 1;
 export const BOOKING_SERVICES_MAX = 20;

@@ -16,6 +16,7 @@ import {
     Boxes,
     CalendarClock,
     CreditCard,
+    DoorOpen,
     Globe,
     ListChecks,
     MapPinned,
@@ -56,7 +57,7 @@ import {
     type SettingsTabKey,
 } from "./settingsSchema";
 import { Field, FieldMessage, Section, Switch, TagInput } from "./SettingsFields";
-import { AnnouncementsEditor, HighlightsEditor, ServicesEditor, TiersEditor } from "./SettingsListEditors";
+import { AnnouncementsEditor, HighlightsEditor, RoomsEditor, ServicesEditor, TiersEditor } from "./SettingsListEditors";
 
 // Trang Cài đặt cửa hàng (/admin/settings): nạp GET /admin/settings, lưu PUT /admin/settings (chỉ gửi trường đã đổi).
 // Luật zod (settingsSchema.ts) giống luật kiểm tra của backend; catalog kiểm tra lại khi ghi, lỗi trả về gắn theo ô.
@@ -558,15 +559,6 @@ export default function SettingsForm() {
                                     ))}
                                 </select>
                             </Field>
-                            <Field label="Số chuyên viên tư vấn cùng lúc" hint="Từ 1 đến 20." error={errors.booking?.consultants?.message}>
-                                <input
-                                    {...register("booking.consultants", { valueAsNumber: true })}
-                                    className="admin-input"
-                                    type="number"
-                                    min={1}
-                                    max={20}
-                                />
-                            </Field>
                             <Field
                                 label="Phải đặt trước ít nhất (phút)"
                                 hint="Từ 0 đến 2.880 phút (2 ngày). Cũng là hạn khách tự đổi / huỷ."
@@ -600,6 +592,14 @@ export default function SettingsForm() {
                                     max={10}
                                 />
                             </Field>
+                        </Section>
+
+                        <Section
+                            icon={DoorOpen}
+                            title="Phòng tư vấn"
+                            description="Số phòng là số lịch nhận cùng lúc trong một khung giờ (1 – 20 phòng, tên không trùng, tối đa 60 ký tự)."
+                            columns={false}>
+                            <RoomsEditor />
                         </Section>
 
                         <Section

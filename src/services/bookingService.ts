@@ -8,7 +8,11 @@ import {
     type BookingSlot,
     type BookingSlotsResult,
     type CreateAppointmentPayload,
+    type StaffAppointment,
     type StaffAppointmentUpdatePayload,
+    type StaffCreateAppointmentPayload,
+    type StaffSchedule,
+    type StaffScheduleResult,
 } from "../types/booking";
 
 // Lịch hẹn tư vấn qua BFF (dịch vụ booking).
@@ -68,6 +72,7 @@ export const normalizeAppointment = (raw: unknown): Appointment | null => {
         customerName: text(raw.customerName),
         customerEmail: nullableText(raw.customerEmail),
         customerPhone: nullableText(raw.customerPhone),
+        roomName: text(raw.roomName),
         createdAt: text(raw.createdAt),
         canReschedule: raw.canReschedule === true,
         canCancel: raw.canCancel === true,
@@ -132,15 +137,71 @@ export const bookingService = {
     },
 };
 
+/** Lịch ở route nhân viên: thêm ghế (từ 1) và mã khách; ghế thiếu / sai thì coi là phòng 1. */
+export const normalizeStaffAppointment = (raw: unknown): StaffAppointment | null => {
+    const appointment = normalizeAppointment(raw);
+    if (!appointment || !isRecord(raw)) return null;
+    const seat = Math.floor(count(raw.seat));
+    return { ...appointment, seat: seat >= 1 ? seat : 1, customerCode: text(raw.customerCode) };
+};
+
+const requireStaffAppointment = (raw: unknown) => {
+    const appointment = normalizeStaffAppointment(raw);
+    if (!appointment) throw new Error("Phản hồi lịch hẹn không hợp lệ.");
+    return appointment;
+};
+
+const HM_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const normalizeSchedule = (raw: unknown): StaffSchedule => {
+    const value = isRecord(raw) ? raw : {};
+    const rooms = Array.isArray(value.rooms) ? value.rooms.map(text).filter(Boolean) : [];
+    const consultants = Math.floor(count(value.consultants));
+    const open = text(value.open);
+    const close = text(value.close);
+    const slotMinutes = Math.floor(count(value.slotMinutes));
+    if (!HM_PATTERN.test(open) || !HM_PATTERN.test(close) || !slotMinutes) {
+        // Không có lưới giờ thì không dựng được lịch: coi như cài đặt chưa đọc được (nơi gọi hiện lỗi + "Thử lại").
+        throw new ApiError("Chưa đọc được lưới giờ của cửa hàng.", 503, {
+            success: false,
+            data: { code: "SETTINGS_UNAVAILABLE" },
+        });
+    }
+    return {
+        open,
+        close,
+        slotMinutes,
+        consultants: rooms.length || consultants || 1,
+        // BFF cũ chưa trả `rooms`: sinh tên theo số phòng.
+        rooms: rooms.length ? rooms : Array.from({ length: consultants || 1 }, (_, index) => `Phòng tư vấn ${index + 1}`),
+        timezone: text(value.timezone) || "Asia/Ho_Chi_Minh",
+    };
+};
+
 export const staffBookingService = {
-    /** `GET /staff/appointments?date=` → `{ date, items }`, theo giờ bắt đầu tăng dần. */
-    async list(date: string): Promise<{ date: string; items: Appointment[] }> {
-        const data = await apiRequest<unknown>({ url: "/staff/appointments", params: { date } });
-        return { date: isRecord(data) ? text(data.date) || date : date, items: normalizeList(data) };
+    /** `GET /staff/appointments?from=&to=` (tối đa 7 ngày, tính cả hai đầu) → lưới giờ + mọi lịch trong khoảng. */
+    async schedule(from: string, to: string): Promise<StaffScheduleResult> {
+        const data = await apiRequest<unknown>({ url: "/staff/appointments", params: { from, to } });
+        const value = isRecord(data) ? data : {};
+        const items = Array.isArray(value.items) ? value.items : [];
+        return {
+            from: text(value.from) || from,
+            to: text(value.to) || to,
+            schedule: normalizeSchedule(value.schedule),
+            items: items
+                .map(normalizeStaffAppointment)
+                .filter((item): item is StaffAppointment => Boolean(item)),
+        };
     },
-    /** `PATCH /staff/appointments/:code` → AppointmentDto. */
-    async update(code: string, payload: StaffAppointmentUpdatePayload): Promise<Appointment> {
-        return requireAppointment(
+    /** `POST /staff/appointments`: nhân viên đặt hộ khách (source = staff). */
+    async create(payload: StaffCreateAppointmentPayload): Promise<StaffAppointment> {
+        return requireStaffAppointment(
+            await apiRequest<unknown>({ url: "/staff/appointments", method: "POST", data: payload }),
+        );
+    },
+    /** `PATCH /staff/appointments/:code` → StaffAppointmentDto. */
+    async update(code: string, payload: StaffAppointmentUpdatePayload): Promise<StaffAppointment> {
+        return requireStaffAppointment(
             await apiRequest<unknown>({ url: `/staff/appointments/${codePath(code)}`, method: "PATCH", data: payload }),
         );
     },
@@ -199,4 +260,49 @@ export function bookingErrorMessage(error: unknown, fallback = "Không thực hi
 export const isSlotGoneError = (error: unknown) => {
     const { code } = bookingErrorOf(error);
     return code === "SLOT_UNAVAILABLE" || code === "BOOKING_TOO_LATE";
+};
+
+// ---------- Lỗi khi nhân viên đặt hộ ----------
+// Giọng của nhân viên (nói về "khách"), khác thông báo cho khách tự đặt ở trên.
+
+const STAFF_SLOT_REASON_MESSAGE: Record<string, string> = {
+    SEAT_TAKEN: "Phòng này vừa có lịch khác vào giờ đó. Lịch đã được tải lại, bạn chọn phòng hoặc giờ khác nhé.",
+    SLOT_TAKEN: "Khung giờ này đã kín hết phòng. Lịch đã được tải lại, bạn chọn giờ khác nhé.",
+    OVERLAP_SELF: "Khách đã có một lịch khác trùng khung giờ này. Chọn giờ khác hoặc đổi giờ lịch cũ của khách.",
+    OUTSIDE_HOURS: "Giờ này nằm ngoài khung giờ nhận tư vấn (hoặc dịch vụ kết thúc sau giờ đóng). Chọn giờ khác nhé.",
+};
+
+const STAFF_CODE_MESSAGE: Record<string, string> = {
+    CUSTOMER_NOT_FOUND: "Không tìm thấy khách hàng này. Tìm lại khách theo email, số điện thoại hoặc mã KH.",
+    CUSTOMER_BLOCKED: "Tài khoản khách này đang bị khoá nên không đặt lịch được.",
+    SERVICE_NOT_FOUND: "Dịch vụ này đã tạm ngừng nhận lịch. Chọn dịch vụ khác nhé.",
+    BOOKING_LIMIT_REACHED:
+        "Khách đã có đủ số lịch đang chờ theo Cài đặt. Hãy huỷ hoặc chốt bớt một lịch cũ của khách trước khi đặt thêm.",
+    BOOKING_TOO_LATE: "Giờ hẹn này đã qua. Chọn một giờ trong tương lai.",
+    SLOT_UNAVAILABLE: "Khung giờ này không còn trống. Lịch đã được tải lại, bạn chọn giờ khác nhé.",
+    SETTINGS_UNAVAILABLE: "Hệ thống đặt lịch đang bận, chưa đọc được cài đặt cửa hàng. Thử lại sau ít phút.",
+    SERVICE_UNAVAILABLE: "Hệ thống đặt lịch hoặc dữ liệu khách hàng đang bận. Thử lại sau ít phút.",
+};
+
+/** Thông báo tiếng Việt cho lỗi khi nhân viên đặt hộ (`POST /staff/appointments`), theo từng mã lỗi của backend. */
+export function staffCreateErrorMessage(error: unknown): string {
+    const { code, details, status } = getApiErrorInfo(error);
+    const reason = text(details.reason);
+    if (code === "SLOT_UNAVAILABLE" && STAFF_SLOT_REASON_MESSAGE[reason]) return STAFF_SLOT_REASON_MESSAGE[reason];
+    if (code === "VALIDATION_ERROR" && text(details.field) === "seat") {
+        const max = count(details.max);
+        return max
+            ? `Cửa hàng hiện chỉ có ${max} phòng tư vấn. Chọn một phòng từ 1 đến ${max}.`
+            : "Phòng đã chọn không còn trong Cài đặt. Chọn phòng khác nhé.";
+    }
+    if (STAFF_CODE_MESSAGE[code]) return STAFF_CODE_MESSAGE[code];
+    if (status === 403) return "Tài khoản của bạn không có quyền đặt lịch hộ khách.";
+    if (status === 503) return STAFF_CODE_MESSAGE.SERVICE_UNAVAILABLE;
+    return bookingErrorMessage(error, "Không đặt được lịch. Bạn thử lại nhé.");
+}
+
+/** Lỗi do chỗ vừa bị chiếm / giờ không còn hợp lệ: nơi gọi tải lại lịch, giữ hộp thoại mở. */
+export const isStaffSlotError = (error: unknown) => {
+    const { code } = getApiErrorInfo(error);
+    return code === "SLOT_UNAVAILABLE" || code === "BOOKING_TOO_LATE" || code === "VALIDATION_ERROR";
 };

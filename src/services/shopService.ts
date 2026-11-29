@@ -120,11 +120,18 @@ const normalizeBookingService = (raw: unknown): BookingServiceSetting | null => 
 
 export const normalizeBooking = (raw: unknown): BookingSettings => {
     const value = isRecord(raw) ? raw : {};
+    const consultants = amount(value.consultants);
+    const listed = textList(value.rooms);
+    // BFF cũ chưa có `rooms`: sinh "Phòng tư vấn 1…n" từ số phòng (giống mapper của backend).
+    const rooms = listed.length
+        ? listed
+        : Array.from({ length: consultants }, (_, index) => `Phòng tư vấn ${index + 1}`);
     return {
         open: text(value.open),
         close: text(value.close),
         slotMinutes: amount(value.slotMinutes),
-        consultants: amount(value.consultants),
+        consultants: rooms.length || consultants,
+        rooms,
         leadMinutes: amount(value.leadMinutes),
         maxDaysAhead: amount(value.maxDaysAhead),
         maxActivePerCustomer: amount(value.maxActivePerCustomer),

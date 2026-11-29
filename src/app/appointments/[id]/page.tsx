@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarPlus, Clock3, MapPin, NotebookPen, UserRound } from "lucide-react";
+import { CalendarPlus, Clock3, DoorOpen, MapPin, NotebookPen, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import AccountLayout from "../../../components/account/AccountLayout";
@@ -58,6 +58,11 @@ export default function AppointmentDetailPage() {
                             {appointmentWhen(item.startsAt, item.endsAt)}
                             {item.durationMinutes ? ` (${item.durationMinutes} phút)` : ""}
                         </DetailRow>
+                        {item.roomName ? (
+                            <DetailRow icon={DoorOpen} label="Phòng">
+                                {item.roomName}
+                            </DetailRow>
+                        ) : null}
                         <DetailRow icon={UserRound} label="Khách hàng">
                             {item.customerName || "--"}
                             {item.customerPhone ? ` · ${item.customerPhone}` : ""}

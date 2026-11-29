@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarCheck2, CalendarPlus, Clock3, RefreshCw } from "lucide-react";
+import { CalendarCheck2, CalendarPlus, Clock3, DoorOpen, RefreshCw } from "lucide-react";
 import AccountLayout from "./AccountLayout";
 import AppointmentStatusBadge from "../booking/AppointmentStatusBadge";
 import { useCustomerAppointmentDialogs } from "../booking/useCustomerAppointmentDialogs";
@@ -166,6 +166,12 @@ export default function MyAppointmentsPage() {
                                     {appointmentWhen(item.startsAt, item.endsAt)}
                                     {item.durationMinutes ? ` · ${item.durationMinutes} phút` : ""}
                                 </p>
+                                {item.roomName ? (
+                                    <p className="mt-1 flex items-center gap-1.5 text-sm text-[#2B1B24]">
+                                        <DoorOpen className="h-4 w-4 shrink-0 text-[#F999B7]" aria-hidden="true" />
+                                        Phòng: {item.roomName}
+                                    </p>
+                                ) : null}
                                 {item.note ? <p className="mt-1 truncate text-sm text-[#7A6A70]">Ghi chú: {item.note}</p> : null}
                                 <CancelInfo item={item} />
                                 <div className="mt-3 flex flex-wrap gap-2">

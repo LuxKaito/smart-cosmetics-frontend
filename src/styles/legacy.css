@@ -20,7 +20,10 @@
 html,
 body {
     width: 100%;
+    /* clip chặn tràn ngang như hidden nhưng không biến html/body thành khung cuộn, nên position: sticky (panel lịch
+       nhân viên, header) vẫn dính. hidden để lại cho trình duyệt cũ chưa hỗ trợ clip. */
     overflow-x: hidden;
+    overflow-x: clip;
 }
 
 body {

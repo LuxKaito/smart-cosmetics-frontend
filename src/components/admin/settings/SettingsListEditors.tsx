@@ -5,6 +5,8 @@ import { ArrowDown, ArrowUp, ArrowDownWideNarrow, Plus, Trash2 } from "lucide-re
 import { HIGHLIGHT_ICONS } from "../../layout/shopIcons";
 import { fillThreshold, formatShopMoney, formatThresholdMoney } from "../../../services/shopService";
 import {
+    BOOKING_ROOM_NAME_MAX,
+    BOOKING_ROOMS_MAX,
     BOOKING_SERVICE_MINUTES_MAX,
     BOOKING_SERVICE_MINUTES_MIN,
     BOOKING_SERVICE_MINUTES_STEP,
@@ -298,6 +300,81 @@ export function AnnouncementsEditor() {
             <FieldMessage error={arrayMessage(errors)} />
             <AddButton onClick={() => append({ value: "" })} disabled={fields.length >= SHOP_ANNOUNCEMENTS_MAX}>
                 <Plus size={16} aria-hidden="true" /> Thêm dòng ({fields.length}/{SHOP_ANNOUNCEMENTS_MAX})
+            </AddButton>
+        </div>
+    );
+}
+
+/**
+ * Phòng tư vấn (`booking.rooms`): thêm / xoá / đổi tên / sắp xếp. Lịch hẹn gắn theo SỐ THỨ TỰ phòng (ghế), nên đổi tên
+ * giữ nguyên lịch; đưa lên / xuống hay xoá phòng ở giữa làm lịch đã đặt mang tên phòng ở vị trí mới.
+ */
+export function RoomsEditor() {
+    const { control, register, formState, getValues } = useFormContext<SettingsFormValues>();
+    const { fields, append, remove, move } = useFieldArray({ control, name: "booking.rooms" });
+    const items = useWatch({ control, name: "booking.rooms" }) ?? [];
+    const errors = formState.errors.booking?.rooms;
+
+    const nextName = () => {
+        const taken = new Set(getValues("booking.rooms").map((room) => room.value.trim().toLowerCase()));
+        let index = fields.length + 1;
+        while (taken.has(`phòng tư vấn ${index}`)) index += 1;
+        return `Phòng tư vấn ${index}`;
+    };
+
+    return (
+        <div className="space-y-3">
+            <p className="rounded-xl bg-[#FFF7FA] px-3 py-2 text-xs leading-5 text-[#574650] ring-1 ring-[#FFE3EC]">
+                Mỗi phòng nhận <strong>một lịch</strong> cùng lúc, nên số phòng là số lịch tối đa trong một khung giờ. Tên phòng hiện
+                trên lịch của nhân viên và trong email gửi khách. Lịch đã đặt gắn theo <strong>thứ tự phòng</strong> (phòng 1, 2…):
+                đổi tên thì lịch giữ nguyên; sắp xếp lại hay xoá phòng ở giữa thì lịch cũ mang tên phòng ở vị trí mới.
+            </p>
+            <ol className="space-y-2">
+                {fields.map((field, index) => {
+                    const value = items[index]?.value ?? "";
+                    return (
+                        <li key={field.id}>
+                            <div className="flex items-start gap-2">
+                                <span className="mt-3 w-6 shrink-0 text-right text-sm font-semibold text-[#9A8890]">{index + 1}.</span>
+                                <div className="min-w-0 flex-1">
+                                    <input
+                                        {...register(`booking.rooms.${index}.value`)}
+                                        maxLength={BOOKING_ROOM_NAME_MAX}
+                                        aria-label={`Tên phòng tư vấn ${index + 1}`}
+                                        className={inputClass}
+                                        placeholder="Ví dụ: Phòng tư vấn 1"
+                                    />
+                                    <FieldMessage
+                                        error={errors?.[index]?.value?.message}
+                                        hint={value.length > BOOKING_ROOM_NAME_MAX - 10 ? `${value.length}/${BOOKING_ROOM_NAME_MAX} ký tự` : undefined}
+                                    />
+                                </div>
+                                <div className="mt-1.5 flex gap-1.5">
+                                    <RowButton label={`Đưa phòng ${index + 1} lên`} onClick={() => move(index, index - 1)} disabled={index === 0}>
+                                        <ArrowUp size={16} />
+                                    </RowButton>
+                                    <RowButton
+                                        label={`Đưa phòng ${index + 1} xuống`}
+                                        onClick={() => move(index, index + 1)}
+                                        disabled={index === fields.length - 1}>
+                                        <ArrowDown size={16} />
+                                    </RowButton>
+                                    <RowButton
+                                        label={`Xoá phòng ${index + 1}`}
+                                        onClick={() => remove(index)}
+                                        disabled={fields.length <= 1}
+                                        danger>
+                                        <Trash2 size={16} />
+                                    </RowButton>
+                                </div>
+                            </div>
+                        </li>
+                    );
+                })}
+            </ol>
+            <FieldMessage error={arrayMessage(errors)} />
+            <AddButton onClick={() => append({ value: nextName() })} disabled={fields.length >= BOOKING_ROOMS_MAX}>
+                <Plus size={16} aria-hidden="true" /> Thêm phòng ({fields.length}/{BOOKING_ROOMS_MAX})
             </AddButton>
         </div>
     );

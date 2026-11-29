@@ -1,5 +1,8 @@
 import { z } from "zod";
 import {
+    BOOKING_ROOM_NAME_MAX,
+    BOOKING_ROOMS_MAX,
+    BOOKING_ROOMS_MIN,
     BOOKING_SERVICE_CODE_PATTERN,
     BOOKING_SERVICE_DESCRIPTION_MAX,
     BOOKING_SERVICE_MINUTES_MAX,
@@ -150,7 +153,11 @@ export const settingsSchema = z
                     (value) => (SETTINGS_SLOT_MINUTES as readonly number[]).includes(value),
                     "Khung giờ chỉ được 15, 30, 45 hoặc 60 phút.",
                 ),
-            consultants: integer(1, 20, " người"),
+            // Phòng tư vấn: mỗi phòng nhận một lịch cùng lúc; số phòng = số lịch tối đa trong một khung giờ.
+            rooms: z
+                .array(z.object({ value: requiredText("tên phòng", BOOKING_ROOM_NAME_MAX) }))
+                .min(BOOKING_ROOMS_MIN, "Cần ít nhất một phòng tư vấn.")
+                .max(BOOKING_ROOMS_MAX, `Tối đa ${BOOKING_ROOMS_MAX} phòng tư vấn.`),
             leadMinutes: integer(0, 2880, " phút"),
             maxDaysAhead: integer(1, 90, " ngày"),
             maxActivePerCustomer: integer(1, 10, " lịch"),
@@ -215,6 +222,14 @@ export const settingsSchema = z
         // "HH:mm" cùng độ dài nên so sánh chuỗi đúng thứ tự thời gian.
         const timesValid = SETTINGS_TIME_PATTERN.test(open) && SETTINGS_TIME_PATTERN.test(close);
         if (timesValid && open >= close) issue(["booking", "close"], "Giờ kết thúc phải sau giờ bắt đầu.");
+
+        // Tên phòng không trùng (bỏ khoảng trắng hai đầu, không phân biệt hoa thường) như backend.
+        const roomNames = new Set<string>();
+        data.booking.rooms.forEach((room, index) => {
+            const name = room.value.trim().toLowerCase();
+            if (name && roomNames.has(name)) issue(["booking", "rooms", index, "value"], "Tên phòng bị trùng.");
+            roomNames.add(name);
+        });
 
         const window = timesValid ? minutesOfDay(close) - minutesOfDay(open) : 0;
         const codes = new Set<string>();
@@ -281,7 +296,8 @@ export const toFormValues = (settings: ShopSettings): SettingsFormValues => ({
         open: settings.booking.open,
         close: settings.booking.close,
         slotMinutes: settings.booking.slotMinutes,
-        consultants: settings.booking.consultants,
+        // Cài đặt cũ chưa có `rooms` (normalizeBooking đã sinh từ số phòng); vẫn rỗng thì gợi ý một phòng để form lưu được.
+        rooms: (settings.booking.rooms.length ? settings.booking.rooms : ["Phòng tư vấn 1"]).map((value) => ({ value })),
         leadMinutes: settings.booking.leadMinutes,
         maxDaysAhead: settings.booking.maxDaysAhead,
         maxActivePerCustomer: settings.booking.maxActivePerCustomer,
@@ -331,6 +347,7 @@ const toPayloadValue = (group: keyof SettingsFormValues, field: string, values: 
             active: service.active,
         }));
     }
+    if (group === "booking" && field === "rooms") return values.booking.rooms.map((room) => room.value.trim());
     if (group === "loyalty" && field === "tiers") {
         return values.loyalty.tiers.map((tier) => ({ name: tier.name.trim(), minSpent: tier.minSpent }));
     }
@@ -389,9 +406,10 @@ const FORM_FIELDS = new Set<string>([
     "shipping.nationwideDays.max",
     "payment.holdMinutes",
     "payment.methods.cod",
-    ...["open", "close", "slotMinutes", "consultants", "leadMinutes", "maxDaysAhead", "maxActivePerCustomer"].map(
+    ...["open", "close", "slotMinutes", "leadMinutes", "maxDaysAhead", "maxActivePerCustomer"].map(
         (field) => `booking.${field}`,
     ),
+    "booking.rooms.*.value",
     ...["code", "name", "minutes", "description", "prepareText", "active"].map((field) => `booking.services.*.${field}`),
     "loyalty.tiers.*.name",
     "loyalty.tiers.*.minSpent",
@@ -410,6 +428,9 @@ const FIELD_ALIASES: Record<string, string> = {
     "shipping.nationwideDays": "shipping.nationwideDays.max",
     "payment.methods": "payment.methods.cod",
     "payment.methods.sepay": "payment.methods.cod",
+    "booking.consultants": "booking.rooms.root",
+    "booking.rooms": "booking.rooms.root",
+    "booking.rooms.*": "booking.rooms.*.value",
     "booking.services": "booking.services.root",
     "booking.services.*": "booking.services.root",
     "booking.services.*.prepare": "booking.services.*.prepareText",

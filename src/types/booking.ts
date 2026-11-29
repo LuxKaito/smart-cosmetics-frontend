@@ -55,10 +55,54 @@ export interface Appointment {
     customerName: string;
     customerEmail: string | null;
     customerPhone: string | null;
+    /** Phòng tư vấn của lịch (tính từ Cài đặt `booking.rooms`); BFF cũ chưa trả thì chuỗi rỗng. */
+    roomName: string;
     createdAt: string;
-    /** Khách còn được đổi giờ (lịch confirmed, còn trước giờ hẹn ít nhất leadMinutes). */
+    /**
+     * Khách còn được TỰ đổi giờ / huỷ (lịch confirmed, còn trước giờ hẹn ít nhất leadMinutes).
+     * Nhân viên không dựa vào hai cờ này: nhân viên đổi / huỷ được mọi lịch `confirmed`.
+     */
     canReschedule: boolean;
     canCancel: boolean;
+}
+
+/** Lịch hẹn ở route nhân viên: thêm ghế (= phòng tư vấn thứ mấy, từ 1; lịch huỷ vẫn giữ ghế) và mã khách. */
+export interface StaffAppointment extends Appointment {
+    seat: number;
+    customerCode: string;
+}
+
+/** Lưới lịch lấy từ Cài đặt (`schedule` của `GET /staff/appointments`). */
+export interface StaffSchedule {
+    /** HH:mm giờ Việt Nam. */
+    open: string;
+    close: string;
+    slotMinutes: number;
+    /** Số phòng tư vấn (= rooms.length). */
+    consultants: number;
+    /** Ghế i = rooms[i - 1]. */
+    rooms: string[];
+    timezone: string;
+}
+
+/** `GET /staff/appointments?from=&to=` (khoảng tối đa 7 ngày, tính cả hai đầu). */
+export interface StaffScheduleResult {
+    from: string;
+    to: string;
+    schedule: StaffSchedule;
+    items: StaffAppointment[];
+}
+
+/** Thân `POST /staff/appointments`: nhân viên đặt hộ khách đã có tài khoản. */
+export interface StaffCreateAppointmentPayload {
+    /** Mã khách dạng KH0001. */
+    customerCode: string;
+    serviceCode: string;
+    /** ISO có múi giờ, ví dụ 2026-12-01T09:00:00+07:00. */
+    startsAt: string;
+    /** Phòng (ghế) cụ thể, từ 1; bỏ trống thì backend chọn phòng trống. */
+    seat?: number;
+    note?: string;
 }
 
 export interface CreateAppointmentPayload {
@@ -84,6 +128,13 @@ export const APPOINTMENT_SOURCE_LABEL: Record<AppointmentSource, string> = {
     web: "Website",
     chatbot: "Trợ lý AI",
     staff: "Nhân viên",
+};
+
+/** Nhãn nguồn kèm biểu tượng, dùng ở lịch nhân viên và chú thích (đúng như bản mẫu đã duyệt). */
+export const APPOINTMENT_SOURCE_TAG: Record<AppointmentSource, string> = {
+    web: "🌐 Web",
+    chatbot: "🤖 Trợ lý AI",
+    staff: "🧑‍💼 Nhân viên",
 };
 
 export const appointmentStatusLabel = (status: string) =>

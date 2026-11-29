@@ -107,6 +107,8 @@ export interface StaffOrderStats {
 }
 
 export interface StaffCustomer extends User {
+    /** Mã khách hàng (KH0001); tài khoản chưa có mã thì null. */
+    customerCode?: string | null;
     isBlocked?: boolean;
     phone?: string;
     createdAt?: string;
