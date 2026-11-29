@@ -7,6 +7,7 @@ import {
     streamChatDecision,
     streamChatMessage,
     type ChatEvent,
+    type ChatFinalData,
     type ChatPendingAction,
     type ChatThreadSummary,
     type ChatbotProduct,
@@ -25,6 +26,29 @@ const INTRO_TEXT =
 const CONNECTION_ERROR =
     "Mất kết nối với máy chủ tư vấn. Bạn thử gửi lại nhé.";
 
+/** Một lần trợ lý tra cứu (gọi công cụ) trong lượt trả lời. */
+export interface ChatToolRun {
+    id: string;
+    name: string;
+    args: Record<string, unknown>;
+    status: "running" | "ok" | "failed";
+    ms?: number;
+}
+
+/** Đường đi của lượt gần nhất qua hệ thống, dựng từ các sự kiện chatbot gửi về (cho cột "Luồng xử lý"). */
+export interface ChatTurn {
+    /** Lượt dừng ở tầng chặn (1) hoặc câu trả lời soạn sẵn (2), không gọi AI. */
+    guard: { tier: number; group: string } | null;
+    tools: ChatToolRun[];
+    evaluators: { kind: string; verdict: string }[];
+    /** Chữ trả lời đã bắt đầu về. */
+    writing: boolean;
+    /** Lượt dừng chờ khách xác nhận. */
+    interrupted: boolean;
+    failed: boolean;
+    final: ChatFinalData | null;
+}
+
 export interface ChatMessage {
     id: string;
     role: "user" | "bot";
@@ -35,6 +59,47 @@ export interface ChatMessage {
     image?: string;
     /** working: chưa có chữ · streaming: chữ đang về · done */
     phase?: "working" | "streaming" | "done";
+    /** Các lần tra cứu trước khi trả lời (chỉ có với lượt vừa chạy, lịch sử tải lại không có). */
+    steps?: ChatToolRun[];
+    /** Thời gian cả lượt, mili giây. */
+    totalMs?: number;
+}
+
+const newTurn = (): ChatTurn => ({
+    guard: null,
+    tools: [],
+    evaluators: [],
+    writing: false,
+    interrupted: false,
+    failed: false,
+    final: null,
+});
+
+/** Áp sự kiện tool_start / tool_end vào danh sách lần tra cứu. */
+function applyTool(
+    tools: ChatToolRun[],
+    event: Extract<ChatEvent, { event: "tool_start" | "tool_end" }>,
+): ChatToolRun[] {
+    const id = event.data.id || `${event.data.name || "tool"}-${tools.length}`;
+    if (event.event === "tool_start") {
+        if (tools.some((tool) => tool.id === id)) return tools;
+        return [
+            ...tools,
+            {
+                id,
+                name: event.data.name || "",
+                args: event.data.args || {},
+                status: "running",
+            },
+        ];
+    }
+    const done = {
+        status: event.data.ok === false ? ("failed" as const) : ("ok" as const),
+        ms: event.data.ms,
+    };
+    return tools.some((tool) => tool.id === id)
+        ? tools.map((tool) => (tool.id === id ? { ...tool, ...done } : tool))
+        : [...tools, { id, name: event.data.name || "", args: {}, ...done }];
 }
 
 let messageCounter = 0;
@@ -95,6 +160,7 @@ export function useChatbot(active = true) {
     const [isLoading, setIsLoading] = useState(false);
     const [isRestoring, setIsRestoring] = useState(false);
     const [activity, setActivity] = useState("");
+    const [turn, setTurn] = useState<ChatTurn | null>(null);
     const [error, setError] = useState("");
     const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
     const [threadsLoading, setThreadsLoading] = useState(false);
@@ -121,6 +187,7 @@ export function useChatbot(active = true) {
         setMessages([introMessage()]);
         setPending(null);
         setActivity("");
+        setTurn(null);
         setError("");
         setIsLoading(false);
         restoringRef.current = false;
@@ -157,6 +224,7 @@ export function useChatbot(active = true) {
         restoringRef.current = true;
         setError("");
         setActivity("");
+        setTurn(null);
         try {
             const view = await fetchChatThread(id);
             if (identityRef.current !== owner) return;
@@ -230,6 +298,7 @@ export function useChatbot(active = true) {
             setError("");
             setActivity("");
             setPending(null);
+            setTurn(newTurn());
             setMessages((prev) => [
                 ...prev,
                 ...(userText
@@ -257,6 +326,8 @@ export function useChatbot(active = true) {
                         message.id === botId ? update(message) : message,
                     ),
                 );
+            const patchTurn = (update: (current: ChatTurn) => ChatTurn) =>
+                setTurn((current) => update(current ?? newTurn()));
 
             try {
                 for await (const event of createStream(controller.signal)) {
@@ -264,14 +335,50 @@ export function useChatbot(active = true) {
                         case "meta":
                             adoptThread(event.data.thread_id);
                             break;
-                        case "tool_start":
-                            setActivity("Đang tra cứu thông tin...");
+                        case "guard": {
+                            const guard = {
+                                tier: Number(event.data.tier) || 2,
+                                group: event.data.group || "",
+                            };
+                            patchTurn((current) => ({ ...current, guard }));
                             break;
+                        }
+                        case "evaluator": {
+                            const evaluator = {
+                                kind: event.data.kind || "",
+                                verdict: String(event.data.verdict ?? ""),
+                            };
+                            patchTurn((current) => ({
+                                ...current,
+                                evaluators: [...current.evaluators, evaluator],
+                            }));
+                            break;
+                        }
+                        case "tool_start":
+                        case "tool_end": {
+                            const toolEvent = event;
+                            if (toolEvent.event === "tool_start") {
+                                setActivity("Đang tra cứu thông tin...");
+                            }
+                            patchTurn((current) => ({
+                                ...current,
+                                tools: applyTool(current.tools, toolEvent),
+                            }));
+                            patchBot((message) => ({
+                                ...message,
+                                steps: applyTool(message.steps || [], toolEvent),
+                            }));
+                            break;
+                        }
                         case "interrupt":
                             setPending(event.data.actions);
+                            patchTurn((current) => ({ ...current, interrupted: true }));
                             break;
                         case "token":
                             setActivity("");
+                            patchTurn((current) =>
+                                current.writing ? current : { ...current, writing: true },
+                            );
                             patchBot((message) => ({
                                 ...message,
                                 text: message.text + event.data.text,
@@ -284,17 +391,26 @@ export function useChatbot(active = true) {
                                 products: event.data.items,
                             }));
                             break;
-                        case "final":
+                        case "final": {
+                            const final = event.data;
                             // Lượt dừng ở thẻ xác nhận: nội dung nằm trong thẻ, không lặp lại thành tin nhắn.
                             patchBot((message) => ({
                                 ...message,
-                                text: event.data.interrupted
+                                text: final.interrupted
                                     ? message.text
-                                    : event.data.answer || message.text,
+                                    : final.answer || message.text,
+                                totalMs: final.ms,
+                            }));
+                            patchTurn((current) => ({
+                                ...current,
+                                final,
+                                interrupted: current.interrupted || final.interrupted,
                             }));
                             break;
+                        }
                         case "error":
                             setError(event.data.message);
+                            patchTurn((current) => ({ ...current, failed: true }));
                             break;
                         default:
                             break;
@@ -302,6 +418,7 @@ export function useChatbot(active = true) {
                 }
             } catch (requestError) {
                 if (controller.signal.aborted) return;
+                patchTurn((current) => ({ ...current, failed: true }));
                 setError(
                     requestError instanceof ChatApiError
                         ? requestError.message
@@ -315,7 +432,18 @@ export function useChatbot(active = true) {
                         if (!message.text && !message.products?.length) {
                             return [];
                         }
-                        return [{ ...message, phase: "done" as const }];
+                        // Luồng đứt giữa chừng: lần tra cứu chưa báo xong coi như không lấy được.
+                        return [
+                            {
+                                ...message,
+                                phase: "done" as const,
+                                steps: message.steps?.map((step) =>
+                                    step.status === "running"
+                                        ? { ...step, status: "failed" as const }
+                                        : step,
+                                ),
+                            },
+                        ];
                     }),
                 );
                 if (abortRef.current === controller) {
@@ -438,6 +566,7 @@ export function useChatbot(active = true) {
     return {
         messages,
         pending,
+        turn,
         threadId,
         isLoading,
         isRestoring,

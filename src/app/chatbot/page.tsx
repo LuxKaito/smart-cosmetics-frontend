@@ -1,29 +1,19 @@
 "use client";
 
 import Header from "../../components/layout/Header";
-import Footer from "../../components/layout/Footer";
 import ChatbotWidget from "./ChatbotWidget";
 
+/**
+ * Trang trợ lý dạng ứng dụng: cao đúng một màn hình (header cửa hàng ở trên, phần còn lại là khung chat), không có
+ * footer để ô nhập tin luôn nằm sát đáy. Nút phóng to của khung chat nổi dẫn tới đây, tiếp tục đúng cuộc trò chuyện.
+ */
 export default function ChatbotPage() {
     return (
-        <div className="page-shell bg-[#FFF7FA]">
+        <div className="flex h-dvh flex-col overflow-hidden bg-[#FFF7FA]">
             <Header />
-            <main className="container grid gap-4 py-6">
-                <section className="max-w-2xl">
-                    <p className="text-sm font-bold uppercase tracking-[0.12em] text-[#F999B7]">
-                        Trợ lý AI
-                    </p>
-                    <h1 className="mt-2 text-3xl font-bold text-[#2B1B24]">
-                        LuxBerry Assistant
-                    </h1>
-                    <p className="mt-2 text-sm text-[#7A6A70]">
-                        Hỏi về sản phẩm, loại da, đơn hàng hay đặt lịch tư vấn. Trợ lý dùng đúng tài
-                        khoản bạn đang đăng nhập ở cửa hàng.
-                    </p>
-                </section>
+            <main className="flex min-h-0 flex-1 flex-col sm:px-4 sm:pb-4 sm:pt-3">
                 <ChatbotWidget variant="page" />
             </main>
-            <Footer />
         </div>
     );
 }

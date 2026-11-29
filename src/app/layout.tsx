@@ -11,6 +11,7 @@ import { Nunito, Vollkorn, Barlow_Condensed } from "next/font/google";
 import AppProviders from "../providers/AppProviders";
 import SiteMotion from "../components/layout/SiteMotion";
 import ChatbotWidget from "../app/chatbot/ChatbotWidget";
+import { ChatProvider } from "../components/chatbot/ChatProvider";
 
 // Chỉ tải sẵn (preload) font của chữ nội dung — chữ màn hình đầu. `subsets` của next/font chỉ quyết định file nào
 // được preload (CSS vẫn khai báo mọi bảng chữ); tiếng Việt cần cả "latin" (a–z) lẫn "vietnamese" (dấu).
@@ -53,9 +54,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <html lang="vi" className={`${siteFont.variable} ${headingFont.variable} ${displayFont.variable}`} suppressHydrationWarning>
             <body className="font-sans antialiased" suppressHydrationWarning>
                 <AppProviders>
-                    {children}
-                    <SiteMotion />
-                    <ChatbotWidget />
+                    {/* Một cuộc trò chuyện chung cho khung chat nổi và trang /chatbot. */}
+                    <ChatProvider>
+                        {children}
+                        <SiteMotion />
+                        <ChatbotWidget />
+                    </ChatProvider>
                 </AppProviders>
             </body>
         </html>

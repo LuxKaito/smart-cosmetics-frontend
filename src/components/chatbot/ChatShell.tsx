@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
+    ArrowLeft,
     Bot,
     Brain,
     CalendarCheck2,
@@ -14,7 +15,6 @@ import {
     LogIn,
     Maximize2,
     MessageSquarePlus,
-    Minimize2,
     PackageCheck,
     PanelLeft,
     ScanFace,
@@ -22,9 +22,11 @@ import {
     ShieldCheck,
     Sparkles,
     Trash2,
+    Workflow,
     X,
 } from "lucide-react";
-import { useChatbot, type ChatMessage } from "../../hooks/useChatbot";
+import type { ChatMessage } from "../../hooks/useChatbot";
+import { useAuthStore } from "../../stores/authStore";
 import { useCartStore } from "../../stores/cartStore";
 import type {
     ChatThreadSummary,
@@ -35,7 +37,9 @@ import {
     photoToDataUrl,
     searchProductsByPhoto,
 } from "../../services/visionService";
+import type { SkinAnalysis } from "../../types/skin";
 import ChatMarkdown from "../../app/chatbot/ChatMarkdown";
+import SkinStudio from "../skin/SkinStudio";
 import {
     AssistantAvatar,
     ConfirmCard,
@@ -43,12 +47,23 @@ import {
     formatThreadDate,
     formatTime,
 } from "./ChatParts";
+import { useSharedChat } from "./ChatProvider";
 import IdentityBar, { useChatIdentity } from "./IdentityBar";
 import { OPEN_CHAT_EVENT, type OpenChatDetail } from "../../lib/chatEvents";
 import MemoryDialog from "./MemoryDialog";
+import ToolSteps from "./ToolSteps";
+import TracePanel from "./TracePanel";
 
-/** closed: chỉ còn nút tròn · compact: khung nhỏ góc phải · full: toàn màn hình. */
-export type ChatMode = "closed" | "compact" | "full";
+/** Khung nổi: closed = chỉ còn nút tròn · compact = khung nhỏ góc phải. Bản đầy đủ là trang /chatbot. */
+export type ChatMode = "closed" | "compact";
+
+/** Cột giữa của trang trợ lý: trò chuyện, hoặc phân tích da ngay trong trang. */
+type CenterView = "chat" | "skin";
+
+const CHAT_PAGE = "/chatbot";
+const SKIN_IN_CHAT = `${CHAT_PAGE}?view=skin`;
+/** Màn hình đủ rộng để cột "Luồng xử lý" nằm cạnh khung chat (Tailwind `xl`). */
+const WIDE_SCREEN = "(min-width: 1280px)";
 
 const quickSuggestions = [
     { label: "Tư vấn sản phẩm phù hợp", icon: Sparkles },
@@ -59,6 +74,45 @@ const quickSuggestions = [
 
 const iconButton =
     "grid h-9 w-9 place-items-center rounded-full text-white/90 transition hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/60";
+
+const chipClass =
+    "inline-flex min-h-12 items-center gap-2 rounded-full border border-[#FFD4E1] bg-white px-3 py-2 text-left text-xs font-medium leading-snug text-[#2B1B24] transition hover:bg-[#fff0f5] hover:text-[#B14063] focus:outline-none focus:ring-2 focus:ring-[#FFD4E1] disabled:cursor-not-allowed disabled:opacity-60";
+
+/** Câu gửi trợ lý sau khi phân tích da: mang theo kết quả nên khách vãng lai (trợ lý không đọc được hồ sơ) vẫn được tư vấn đúng. */
+function skinQuestion(analysis: SkinAnalysis): string {
+    const result = analysis.result;
+    if (!result) return "Mình vừa phân tích da xong, tư vấn giúp mình sản phẩm phù hợp nhé.";
+    const concerns = result.concerns
+        .slice(0, 5)
+        .map((concern) => `${concern.label.toLowerCase()} (${concern.level})`)
+        .join(", ");
+    return [
+        `Mình vừa phân tích da: ${result.display_type.toLowerCase()}`,
+        concerns ? `, cần lưu ý ${concerns}` : "",
+        ". Gợi ý giúp mình sản phẩm và các bước chăm da phù hợp nhé.",
+    ]
+        .join("")
+        .slice(0, 2000);
+}
+
+/** Tin nhắn tóm tắt kết quả phân tích da, thêm vào cuộc trò chuyện ngay khi có kết quả. */
+function skinSummary(analysis: SkinAnalysis): string {
+    const result = analysis.result;
+    const report = `[Xem báo cáo đầy đủ](/skin/report/${encodeURIComponent(analysis.analysis_id)})`;
+    if (!result) return `Đã phân tích xong. ${report}`;
+    const concerns = result.concerns
+        .slice(0, 4)
+        .map((concern) => `- ${concern.label}: ${concern.level}`)
+        .join("\n");
+    return [
+        `**Kết quả phân tích da:** ${result.display_type}`,
+        concerns,
+        report,
+        "Bạn muốn mình gợi ý sản phẩm theo kết quả này không?",
+    ]
+        .filter(Boolean)
+        .join("\n\n");
+}
 
 function ThreadList({
     threads,
@@ -162,23 +216,31 @@ function MessageBubble({
         );
     }
 
-    // Lượt đang chờ chưa có chữ: chỉ hiện chấm chờ ở cuối, không hiện bong bóng rỗng.
-    if (!message.text && !message.products?.length) return null;
+    const steps = message.steps ?? [];
+    // Lượt đang chờ chưa có chữ và chưa tra cứu gì: chỉ hiện chấm chờ ở cuối, không hiện bong bóng rỗng.
+    if (!message.text && !message.products?.length && !steps.length) return null;
 
     return (
         <div className="space-y-2">
             <div className="flex items-start gap-2">
                 <AssistantAvatar small />
                 <div className="min-w-0 flex-1">
+                    <ToolSteps
+                        steps={steps}
+                        working={message.phase === "working"}
+                        totalMs={message.totalMs}
+                    />
                     {message.text ? (
                         <div
                             className={`${wide ? "max-w-[85%]" : "max-w-[82%]"} rounded-[22px] rounded-bl-md bg-white px-4 py-3 text-sm leading-relaxed text-[#2B1B24] shadow-sm ring-1 ring-[#FFD4E1]/55`}>
                             <ChatMarkdown>{message.text}</ChatMarkdown>
                         </div>
                     ) : null}
-                    <span suppressHydrationWarning className="mt-1 block px-1 text-[11px] text-[#7A6A70]">
-                        {formatTime(message.createdAt)}
-                    </span>
+                    {message.text || message.phase === "done" ? (
+                        <span suppressHydrationWarning className="mt-1 block px-1 text-[11px] text-[#7A6A70]">
+                            {formatTime(message.createdAt)}
+                        </span>
+                    ) : null}
                 </div>
             </div>
             {message.products?.length ? (
@@ -193,32 +255,39 @@ function MessageBubble({
 }
 
 /**
- * Trợ lý LuxBerry trong cửa hàng. Một instance `useChatbot` cho cả ba trạng thái: phóng to / thu nhỏ không làm mất
- * lượt đang trả lời. `floating`: nút tròn góc phải mọi trang khách (trừ /admin, /staff, /chatbot).
- * `page`: trang /chatbot, luôn ở bố cục rộng, nằm trong trang.
+ * Trợ lý LuxBerry trong cửa hàng. Cuộc trò chuyện nằm ở ChatProvider (layout gốc) nên khung nổi và trang /chatbot
+ * dùng chung: phóng to = sang trang /chatbot, cuộc trò chuyện (kể cả lượt đang trả lời) vẫn tiếp tục.
+ * `floating`: nút tròn góc phải mọi trang khách (trừ /admin, /staff, /chatbot).
+ * `page`: trang /chatbot, ba cột Lịch sử | Trò chuyện (hoặc Phân tích da) | Luồng xử lý.
  */
 export default function ChatShell({ variant = "floating" }: { variant?: "floating" | "page" }) {
     const pathname = usePathname();
+    const router = useRouter();
     const isPage = variant === "page";
-    const [mode, setMode] = useState<ChatMode>(isPage ? "full" : "closed");
-    const wide = mode === "full";
-    const overlay = !isPage && mode === "full";
+    const [mode, setMode] = useState<ChatMode>("closed");
+    const wide = isPage;
 
-    const [input, setInput] = useState("");
     const [notice, setNotice] = useState("");
     const [showHistory, setShowHistory] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [traceOpen, setTraceOpen] = useState(false);
+    const [view, setView] = useState<CenterView>("chat");
+    const [skinResult, setSkinResult] = useState<SkinAnalysis | null>(null);
+    const [skinKey, setSkinKey] = useState(0);
     const [showMemory, setShowMemory] = useState(false);
     const [photoBusy, setPhotoBusy] = useState(false);
     const fileRef = useRef<HTMLInputElement | null>(null);
     const addCartItem = useCartStore((state) => state.addItem);
+    const role = useAuthStore((state) => state.user?.role);
+    const technical = role === "admin" || role === "staff";
     const identityState = useChatIdentity();
     const isCustomer = identityState.status === "ready" && !identityState.identity.isGuest;
 
-    const chat = useChatbot(mode !== "closed");
+    const chat = useSharedChat(isPage || mode !== "closed");
     const {
         messages,
         pending,
+        turn,
         threadId,
         isLoading,
         isRestoring,
@@ -235,62 +304,82 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
         openThread,
         removeThread,
         endRef,
+        draft: input,
+        setDraft: setInput,
     } = chat;
 
     const lastMessage = messages[messages.length - 1];
+    const lastHasSteps = lastMessage?.role === "bot" && Boolean(lastMessage.steps?.length);
     const isWaitingForText =
-        isLoading && !(lastMessage?.role === "bot" && Boolean(lastMessage.text));
+        isLoading && !(lastMessage?.role === "bot" && Boolean(lastMessage.text)) && !lastHasSteps;
     const hasUserMessage = messages.some((message) => message.role === "user");
     const busy = isLoading || isRestoring || photoBusy;
 
-    // Chế độ toàn màn hình: khoá cuộn trang phía sau, Esc thu về khung nhỏ.
+    // Trang trợ lý: màn hình rộng mở sẵn cột "Luồng xử lý"; ?view=skin (từ khung nhỏ) mở ngay phần phân tích da.
     useEffect(() => {
-        if (!overlay) return;
-        const previous = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
+        if (!isPage) return;
+        if (window.matchMedia(WIDE_SCREEN).matches) setTraceOpen(true);
+        if (new URLSearchParams(window.location.search).get("view") === "skin") setView("skin");
+    }, [isPage]);
+
+    // Ngăn kéo (thanh bên, luồng xử lý trên màn hình hẹp): Esc để đóng.
+    useEffect(() => {
+        if (!isPage || (!sidebarOpen && !traceOpen)) return;
         const onKey = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setMode("compact");
+            if (event.key !== "Escape") return;
+            setSidebarOpen(false);
+            if (!window.matchMedia(WIDE_SCREEN).matches) setTraceOpen(false);
         };
         window.addEventListener("keydown", onKey);
-        return () => {
-            document.body.style.overflow = previous;
-            window.removeEventListener("keydown", onKey);
-        };
-    }, [overlay]);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [isPage, sidebarOpen, traceOpen]);
+
+    const goToChatPage = useCallback(
+        (href: string = CHAT_PAGE) => {
+            setShowHistory(false);
+            setMode("closed");
+            router.push(href);
+        },
+        [router],
+    );
 
     // Trang khác (ví dụ Lịch hẹn) mở trợ lý kèm câu soạn sẵn: chỉ điền vào ô nhập, khách tự gửi.
     useEffect(() => {
         if (isPage) return;
         const onOpen = (event: Event) => {
             const detail = (event as CustomEvent<OpenChatDetail>).detail || {};
-            setShowHistory(false);
-            setMode(detail.mode || "compact");
             if (detail.draft) setInput(detail.draft);
+            if (detail.mode === "full") {
+                goToChatPage();
+                return;
+            }
+            setShowHistory(false);
+            setMode("compact");
         };
         window.addEventListener(OPEN_CHAT_EVENT, onOpen);
         return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
-    }, [isPage]);
+    }, [isPage, setInput, goToChatPage]);
 
-    // Bấm vào thẻ sản phẩm / liên kết thì trang đổi: thu về khung nhỏ để khách thấy trang mới.
+    // Bấm thẻ sản phẩm / liên kết thì trang đổi: đóng thanh bên.
     const lastPathRef = useRef(pathname);
     useEffect(() => {
         if (lastPathRef.current === pathname) return;
         lastPathRef.current = pathname;
-        if (!isPage) setMode((current) => (current === "full" ? "compact" : current));
         setSidebarOpen(false);
-    }, [pathname, isPage]);
+    }, [pathname]);
 
     // Bố cục rộng luôn có danh sách hội thoại ở thanh bên: tải khi mở, khi đổi tài khoản, khi có hội thoại mới.
     const identityKey =
         identityState.status === "ready" ? identityState.identity.customerId ?? "guest" : null;
     useEffect(() => {
-        if (mode === "full" && identityKey !== null) void loadThreads();
-    }, [mode, identityKey, threadId, loadThreads]);
+        if (isPage && identityKey !== null) void loadThreads();
+    }, [isPage, identityKey, threadId, loadThreads]);
 
     const handleNewConversation = useCallback(() => {
         setShowHistory(false);
         setSidebarOpen(false);
         setNotice("");
+        setView("chat");
         startNewConversation();
     }, [startNewConversation]);
 
@@ -298,6 +387,7 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
         (id: string) => {
             setShowHistory(false);
             setSidebarOpen(false);
+            setView("chat");
             void openThread(id);
         },
         [openThread],
@@ -311,8 +401,39 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
             setNotice("");
             await sendMessage(message);
         },
-        [busy, sendMessage],
+        [busy, sendMessage, setInput],
     );
+
+    const openSkin = useCallback(() => {
+        setSidebarOpen(false);
+        if (!isPage) {
+            goToChatPage(SKIN_IN_CHAT);
+            return;
+        }
+        // Lần trước đã có kết quả: bắt đầu một lần phân tích mới.
+        if (skinResult) {
+            setSkinResult(null);
+            setSkinKey((key) => key + 1);
+        }
+        setView("skin");
+    }, [isPage, goToChatPage, skinResult]);
+
+    const handleSkinResult = useCallback(
+        (analysis: SkinAnalysis) => {
+            setSkinResult(analysis);
+            appendLocalTurn({
+                userText: "Mình vừa phân tích da bằng ảnh",
+                botText: skinSummary(analysis),
+            });
+        },
+        [appendLocalTurn],
+    );
+
+    const askAboutSkin = useCallback(() => {
+        if (!skinResult) return;
+        setView("chat");
+        void send(skinQuestion(skinResult));
+    }, [skinResult, send]);
 
     const handleProductAction = useCallback(
         async (product: ChatbotProduct) => {
@@ -338,7 +459,7 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
         [addCartItem, sendMessage],
     );
 
-    // Ảnh sản phẩm: tìm sản phẩm giống trong cửa hàng. Ảnh da / khuôn mặt: mời sang Phân tích da.
+    // Ảnh sản phẩm: tìm sản phẩm giống trong cửa hàng. Ảnh da / khuôn mặt: mời phân tích da ngay trong trang trợ lý.
     const handlePhoto = useCallback(
         async (file: File) => {
             setPhotoBusy(true);
@@ -350,9 +471,11 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     appendLocalTurn({
                         userText: "Mình gửi một ảnh",
                         image,
-                        botText:
-                            "Ảnh này có vẻ là ảnh da hoặc khuôn mặt. Bạn dùng [Phân tích da](/skin) để nhận báo cáo tình trạng da và gợi ý quy trình chăm sóc nhé.",
+                        botText: isPage
+                            ? "Ảnh này có vẻ là ảnh da hoặc khuôn mặt. Mình mở phần **Phân tích da** để bạn nhận kết quả và các bước chăm sóc phù hợp nhé."
+                            : `Ảnh này có vẻ là ảnh da hoặc khuôn mặt. Bạn dùng [Phân tích da](${SKIN_IN_CHAT}) để nhận kết quả và các bước chăm sóc phù hợp nhé.`,
                     });
+                    if (isPage) setView("skin");
                     return;
                 }
                 const result = await searchProductsByPhoto(image);
@@ -375,17 +498,20 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                 if (fileRef.current) fileRef.current.value = "";
             }
         },
-        [appendLocalTurn],
+        [appendLocalTurn, isPage],
     );
 
     if (pathname?.startsWith("/admin") || pathname?.startsWith("/staff")) return null;
-    if (!isPage && pathname?.startsWith("/chatbot")) return null;
+    if (!isPage && pathname?.startsWith(CHAT_PAGE)) return null;
+
+    const navItem =
+        "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[#2B1B24] hover:bg-[#FFF0F5]";
 
     const sidebar = (
         <aside
             className={`flex w-[280px] shrink-0 flex-col border-r border-[#FFD4E1]/70 bg-white ${
                 sidebarOpen
-                    ? "absolute inset-y-0 left-0 z-20 shadow-[12px_0_40px_rgba(43,27,36,0.15)]"
+                    ? "absolute inset-y-0 left-0 z-30 shadow-[12px_0_40px_rgba(43,27,36,0.15)]"
                     : "hidden lg:flex"
             }`}
             aria-label="Cuộc trò chuyện và tiện ích">
@@ -415,30 +541,25 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                 </button>
 
                 <nav className="mt-4 space-y-1 text-sm" aria-label="Tiện ích">
-                    <Link
-                        href="/skin"
-                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-[#2B1B24] hover:bg-[#FFF0F5]">
+                    <button
+                        type="button"
+                        onClick={openSkin}
+                        aria-current={view === "skin" ? "page" : undefined}
+                        className={`${navItem} ${view === "skin" ? "bg-[#FFF0F5] font-semibold text-[#B14063]" : ""}`}>
                         <ScanFace className="h-4 w-4 text-[#F999B7]" />
                         Phân tích da bằng ảnh
-                    </Link>
+                    </button>
                     {isCustomer ? (
                         <>
-                            <Link
-                                href="/account/orders"
-                                className="flex items-center gap-2 rounded-xl px-3 py-2 text-[#2B1B24] hover:bg-[#FFF0F5]">
+                            <Link href="/account/orders" className={navItem}>
                                 <PackageCheck className="h-4 w-4 text-[#F999B7]" />
                                 Đơn hàng của tôi
                             </Link>
-                            <Link
-                                href="/account/appointments"
-                                className="flex items-center gap-2 rounded-xl px-3 py-2 text-[#2B1B24] hover:bg-[#FFF0F5]">
+                            <Link href="/account/appointments" className={navItem}>
                                 <CalendarCheck2 className="h-4 w-4 text-[#F999B7]" />
                                 Lịch hẹn tư vấn
                             </Link>
-                            <button
-                                type="button"
-                                onClick={() => setShowMemory(true)}
-                                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[#2B1B24] hover:bg-[#FFF0F5]">
+                            <button type="button" onClick={() => setShowMemory(true)} className={navItem}>
                                 <Brain className="h-4 w-4 text-[#F999B7]" />
                                 Trợ lý nhớ gì về bạn
                             </button>
@@ -458,9 +579,9 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     </div>
                 ) : null}
 
-                <h4 className="mt-5 text-xs font-bold uppercase tracking-[0.08em] text-[#7A6A70]">
+                <h2 className="mt-5 text-xs font-bold uppercase tracking-[0.08em] text-[#7A6A70]">
                     Các cuộc trò chuyện
-                </h4>
+                </h2>
                 <ThreadList
                     threads={threads}
                     activeId={threadId}
@@ -500,13 +621,14 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                 ) : null}
 
                 {!hasUserMessage && !isRestoring ? (
-                    <div className={`grid grid-cols-1 gap-2 ${wide ? "sm:grid-cols-2" : "sm:grid-cols-2"}`}>
-                        <Link
-                            href="/skin"
-                            className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#FFD4E1] bg-white px-3 py-2 text-left text-xs font-medium leading-snug text-[#2B1B24] transition hover:bg-[#fff0f5] hover:text-[#F999B7] focus:outline-none focus:ring-2 focus:ring-[#FFD4E1] sm:col-span-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <button
+                            type="button"
+                            onClick={openSkin}
+                            className={`${chipClass} sm:col-span-2`}>
                             <ScanFace className="h-4 w-4 shrink-0 text-[#F999B7]" />
                             <span>Phân tích da bằng ảnh</span>
-                        </Link>
+                        </button>
                         {quickSuggestions.map((suggestion) => {
                             const Icon = suggestion.icon;
                             return (
@@ -515,7 +637,7 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                                     type="button"
                                     onClick={() => void send(suggestion.label)}
                                     disabled={busy}
-                                    className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[#FFD4E1] bg-white px-3 py-2 text-left text-xs font-medium leading-snug text-[#2B1B24] transition hover:bg-[#fff0f5] hover:text-[#F999B7] focus:outline-none focus:ring-2 focus:ring-[#FFD4E1] disabled:cursor-not-allowed disabled:opacity-60">
+                                    className={chipClass}>
                                     <Icon className="h-4 w-4 shrink-0 text-[#F999B7]" />
                                     <span>{suggestion.label}</span>
                                 </button>
@@ -550,6 +672,35 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     </div>
                 ) : null}
                 <div ref={endRef} />
+            </div>
+        </div>
+    );
+
+    const skinArea = (
+        <div className="flex min-h-0 flex-1 flex-col bg-[#FFF7FA]">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#FFD4E1]/70 bg-white px-4 py-2.5">
+                <button
+                    type="button"
+                    onClick={() => setView("chat")}
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-sm font-semibold text-[#7A6A70] transition hover:bg-[#FFF0F5] hover:text-[#B14063] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F999B7]">
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    Quay lại trò chuyện
+                </button>
+                {skinResult ? (
+                    <button
+                        type="button"
+                        onClick={askAboutSkin}
+                        disabled={busy}
+                        className="inline-flex items-center gap-2 rounded-full bg-[#F999B7] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_18px_rgba(249,153,183,0.35)] transition hover:bg-[#f27fa4] disabled:opacity-60">
+                        <Sparkles className="h-4 w-4" aria-hidden="true" />
+                        Tư vấn theo kết quả này
+                    </button>
+                ) : null}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-5" data-skin-scroll>
+                <div className="mx-auto w-full max-w-3xl">
+                    <SkinStudio key={skinKey} variant="embedded" onResult={handleSkinResult} />
+                </div>
             </div>
         </div>
     );
@@ -631,6 +782,8 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
         </footer>
     );
 
+    // Trang trợ lý: đây là tiêu đề chính của trang. Khung nổi nằm trên mọi trang nên không dùng h1.
+    const Title = isPage ? "h1" : "h2";
     const header = (
         <header className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-r from-[#F999B7] to-[#FFD4E1] px-4 py-3 text-white">
             <div className="flex min-w-0 items-center gap-3">
@@ -645,7 +798,7 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                 ) : null}
                 <AssistantAvatar small={wide} />
                 <div className="min-w-0">
-                    <h3 className="truncate text-base font-bold leading-tight">LuxBerry Assistant</h3>
+                    <Title className="truncate text-base font-bold leading-tight">LuxBerry Assistant</Title>
                     <div className="mt-1 flex items-center gap-1.5 text-xs font-medium text-white/95">
                         <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.2)]" />
                         Đang hoạt động
@@ -653,7 +806,19 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                 </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-                {!wide ? (
+                {isPage ? (
+                    <button
+                        type="button"
+                        onClick={() => setTraceOpen((open) => !open)}
+                        aria-expanded={traceOpen}
+                        aria-controls="chat-trace-panel"
+                        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-white/60 ${
+                            traceOpen ? "bg-white text-[#B14063]" : "bg-white/20 text-white hover:bg-white/30"
+                        }`}>
+                        <Workflow className="h-4 w-4" aria-hidden="true" />
+                        <span className="hidden sm:inline">Luồng xử lý</span>
+                    </button>
+                ) : (
                     <>
                         <button
                             type="button"
@@ -677,92 +842,88 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                         </button>
                         <button
                             type="button"
-                            onClick={() => {
-                                setShowHistory(false);
-                                setMode("full");
-                            }}
+                            onClick={() => goToChatPage()}
                             className={iconButton}
-                            aria-label="Phóng to toàn màn hình"
-                            title="Phóng to toàn màn hình">
+                            aria-label="Mở trang trợ lý"
+                            title="Mở trang trợ lý (rộng hơn, có luồng xử lý)">
                             <Maximize2 className="h-5 w-5" />
                         </button>
+                        <button
+                            type="button"
+                            onClick={() => setMode("closed")}
+                            className={iconButton}
+                            aria-label="Đóng trợ lý">
+                            <X className="h-5 w-5" />
+                        </button>
                     </>
-                ) : !isPage ? (
-                    <button
-                        type="button"
-                        onClick={() => setMode("compact")}
-                        className={iconButton}
-                        aria-label="Thu nhỏ"
-                        title="Thu nhỏ (Esc)">
-                        <Minimize2 className="h-5 w-5" />
-                    </button>
-                ) : null}
-                {!isPage ? (
-                    <button
-                        type="button"
-                        onClick={() => setMode("closed")}
-                        className={iconButton}
-                        aria-label="Đóng trợ lý">
-                        <X className="h-5 w-5" />
-                    </button>
-                ) : null}
+                )}
             </div>
         </header>
     );
+
+    const tracePanel = isPage && traceOpen ? (
+        <>
+            <button
+                type="button"
+                aria-label="Đóng luồng xử lý"
+                className="fixed inset-0 z-[55] bg-[#2B1B24]/30 xl:hidden"
+                onClick={() => setTraceOpen(false)}
+            />
+            <aside
+                id="chat-trace-panel"
+                aria-label="Luồng xử lý"
+                className="fixed inset-y-0 right-0 z-[60] flex w-[min(24rem,92vw)] flex-col bg-white shadow-[-12px_0_40px_rgba(43,27,36,0.18)] animate-in slide-in-from-right-8 duration-300 motion-reduce:animate-none xl:static xl:z-auto xl:w-[22rem] xl:shrink-0 xl:border-l xl:border-[#FFD4E1]/70 xl:shadow-none">
+                <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#FFD4E1]/70 px-4">
+                    <h2 className="flex items-center gap-2 text-sm font-bold text-[#2B1B24]">
+                        <Workflow className="h-4 w-4 text-[#F999B7]" aria-hidden="true" />
+                        Luồng xử lý
+                    </h2>
+                    <button
+                        type="button"
+                        aria-label="Đóng luồng xử lý"
+                        onClick={() => setTraceOpen(false)}
+                        className="grid h-8 w-8 place-items-center rounded-full text-[#7A6A70] hover:bg-[#FFF0F5] hover:text-[#B14063] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F999B7]">
+                        <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+                    <TracePanel turn={turn} busy={isLoading} technical={technical} />
+                </div>
+            </aside>
+        </>
+    ) : null;
+
+    const center = isPage && view === "skin" ? skinArea : !wide && showHistory ? historyArea : messageArea;
 
     const mainColumn = (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {header}
             <IdentityBar state={identityState} />
-            {!wide && showHistory ? historyArea : messageArea}
-            {composer}
+            {center}
+            {isPage && view === "skin" ? null : composer}
         </div>
     );
 
-    const panel = (
-        <section
-            className={
-                wide
-                    ? `relative flex h-full w-full overflow-hidden bg-white ${
-                          isPage
-                              ? "rounded-[24px] border border-[#FFD4E1] shadow-[0_20px_60px_rgba(43,27,36,0.1)]"
-                              : "sm:rounded-[24px] shadow-[0_28px_80px_rgba(43,27,36,0.25)]"
-                      }`
-                    : "flex h-[580px] max-h-[calc(100svh_-_48px)] w-[430px] max-w-[calc(100vw_-_24px)] flex-col overflow-hidden rounded-[24px] border border-white/70 bg-white shadow-[0_28px_80px_rgba(43,27,36,0.18)] ring-1 ring-[#FFD4E1]/70 animate-in fade-in slide-in-from-bottom-4 zoom-in-95 duration-300"
-            }
-            role={overlay ? "dialog" : "region"}
-            aria-modal={overlay ? true : undefined}
-            aria-label="LuxBerry Assistant"
-            data-chat-mode={mode}>
-            {wide ? (
-                <>
-                    {sidebarOpen ? (
-                        <button
-                            type="button"
-                            aria-label="Đóng thanh bên"
-                            className="absolute inset-0 z-10 bg-[#2B1B24]/20 lg:hidden"
-                            onClick={() => setSidebarOpen(false)}
-                        />
-                    ) : null}
-                    {sidebar}
-                    {mainColumn}
-                </>
-            ) : (
-                mainColumn
-            )}
-            {showMemory ? <MemoryDialog onClose={() => setShowMemory(false)} /> : null}
-        </section>
-    );
-
     if (isPage) {
-        return <div className="h-[calc(100svh_-_220px)] min-h-[600px] w-full">{panel}</div>;
-    }
-
-    if (overlay) {
         return (
-            <div className="fixed inset-0 z-[1500] bg-[#2B1B24]/30 sm:p-4" data-testid="chat-overlay">
-                {panel}
-            </div>
+            <section
+                className="relative flex min-h-0 w-full flex-1 overflow-hidden bg-white sm:rounded-[24px] sm:border sm:border-[#FFD4E1] sm:shadow-[0_20px_60px_rgba(43,27,36,0.1)]"
+                role="region"
+                aria-label="LuxBerry Assistant"
+                data-chat-mode="page">
+                {sidebarOpen ? (
+                    <button
+                        type="button"
+                        aria-label="Đóng thanh bên"
+                        className="absolute inset-0 z-20 bg-[#2B1B24]/20 lg:hidden"
+                        onClick={() => setSidebarOpen(false)}
+                    />
+                ) : null}
+                {sidebar}
+                {mainColumn}
+                {tracePanel}
+                {showMemory ? <MemoryDialog onClose={() => setShowMemory(false)} /> : null}
+            </section>
         );
     }
 
@@ -770,7 +931,13 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
         <div data-chat-launcher className="pointer-events-none fixed bottom-3 right-3 z-[1400] transition-[bottom] sm:bottom-6 sm:right-6">
             <div className="pointer-events-auto">
                 {mode === "compact" ? (
-                    panel
+                    <section
+                        className="flex h-[580px] max-h-[calc(100svh_-_48px)] w-[430px] max-w-[calc(100vw_-_24px)] flex-col overflow-hidden rounded-[24px] border border-white/70 bg-white shadow-[0_28px_80px_rgba(43,27,36,0.18)] ring-1 ring-[#FFD4E1]/70 animate-in fade-in slide-in-from-bottom-4 zoom-in-95 duration-300"
+                        role="region"
+                        aria-label="LuxBerry Assistant"
+                        data-chat-mode={mode}>
+                        {mainColumn}
+                    </section>
                 ) : (
                     <button
                         type="button"

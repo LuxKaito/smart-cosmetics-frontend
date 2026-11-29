@@ -44,18 +44,44 @@ export interface ChatThreadView {
 }
 
 /** Các sự kiện SSE của POST /chat/stream và POST /chat/threads/:id/decision (theo docs/api.md của chatbot). */
+/** Số token của một mô hình trong một lượt. */
+export interface ChatModelUsage {
+    input_tokens: number;
+    output_tokens: number;
+    cached_tokens: number;
+}
+
+/**
+ * Sự kiện kết thúc lượt. `usage`, `cost_usd`, `run_id` là số liệu nội bộ: BFF chỉ gửi cho quản trị viên, nhân viên.
+ */
+export interface ChatFinalData {
+    thread_id?: string;
+    answer: string;
+    interrupted: boolean;
+    ms?: number;
+    usage?: Record<string, ChatModelUsage>;
+    cost_usd?: number | null;
+    run_id?: string | null;
+}
+
 export type ChatEvent =
     | { event: "meta"; data: { thread_id: string } }
     | { event: "guard"; data: { tier?: number; group?: string } }
-    | { event: "tool_start"; data: { id?: string; name?: string } }
-    | { event: "tool_end"; data: { id?: string; name?: string; ok?: boolean } }
+    | {
+          event: "tool_start";
+          data: { id?: string; name?: string; args?: Record<string, unknown> };
+      }
+    | {
+          event: "tool_end";
+          data: { id?: string; name?: string; ok?: boolean; ms?: number };
+      }
     | { event: "evaluator"; data: { kind?: string; verdict?: string } }
     | { event: "interrupt"; data: { actions: ChatPendingAction[] } }
     | { event: "token"; data: { text: string } }
     | { event: "products"; data: { items: ChatbotProduct[] } }
     | {
           event: "final";
-          data: { thread_id?: string; answer: string; interrupted: boolean };
+          data: ChatFinalData;
       }
     | { event: "error"; data: { code: string; message: string } };
 
@@ -125,6 +151,28 @@ const normalizeActions = (items: unknown): ChatPendingAction[] =>
           }))
         : [];
 
+const tokenCount = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) ? value : 0;
+
+function normalizeUsage(value: unknown): Record<string, ChatModelUsage> | undefined {
+    if (!isRecord(value)) return undefined;
+    const entries = Object.entries(value).flatMap(([model, usage]) =>
+        isRecord(usage)
+            ? [
+                  [
+                      model,
+                      {
+                          input_tokens: tokenCount(usage.input_tokens),
+                          output_tokens: tokenCount(usage.output_tokens),
+                          cached_tokens: tokenCount(usage.cached_tokens),
+                      },
+                  ] as const,
+              ]
+            : [],
+    );
+    return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
 function toChatEvent(name: string, data: unknown): ChatEvent | null {
     if (!isRecord(data)) return null;
     switch (name) {
@@ -167,6 +215,11 @@ function toChatEvent(name: string, data: unknown): ChatEvent | null {
                     thread_id: readText(data.thread_id) || undefined,
                     answer: typeof data.answer === "string" ? data.answer : "",
                     interrupted: data.interrupted === true,
+                    ms: typeof data.ms === "number" ? data.ms : undefined,
+                    usage: normalizeUsage(data.usage),
+                    cost_usd:
+                        typeof data.cost_usd === "number" ? data.cost_usd : undefined,
+                    run_id: readText(data.run_id) || undefined,
                 },
             };
         case "error":
