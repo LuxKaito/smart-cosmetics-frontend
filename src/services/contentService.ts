@@ -2,16 +2,21 @@
 // Dùng được ở cả server component (trang bài viết) và trình duyệt (trang chủ, nút "Xem thêm").
 // API là nguồn duy nhất: không có bài thì trả rỗng hoặc null (404), API lỗi thì ném ContentRequestError để trang
 // hiện trạng thái lỗi; không thay bằng dữ liệu tĩnh trong src/data.
+import { bannerDisplayStatus } from "../lib/content/bannerSlots";
 import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
 import type {
+    AdminBannerPosition,
     EditorialArticle,
     EditorialArticlePage,
     PostContentFormat,
 } from "../types/content";
 
 export type PostType = "NEWS" | "REVIEW" | "POLICY";
-/** BESTSELLER: ảnh bên trái mục "Top bán chạy" của trang chủ. */
-export type BannerPosition = "HERO" | "BRAND" | "PROMO" | "BESTSELLER";
+/** BESTSELLER: ảnh bên trái mục "Top bán chạy"; HOT: thẻ "LuxBerry có gì HOT?" (liên kết là một danh mục). */
+export type BannerPosition = AdminBannerPosition;
+
+/** Tag Data Cache của Next cho mọi fetch banner / bài viết có cache phía server (`POST /api/revalidate/content`). */
+export const CONTENT_CACHE_TAG = "content";
 
 export interface ContentBanner {
     id: string;
@@ -20,6 +25,8 @@ export interface ContentBanner {
     linkUrl: string;
     position: string;
     sortOrder: number;
+    /** Dòng chữ nhỏ trên thẻ HOT; rỗng thì trang chủ dùng tên danh mục cha. */
+    caption: string;
 }
 
 /** Lỗi khi gọi API nội dung; `status` là mã HTTP (không có khi mất kết nối hoặc hết thời gian chờ). */
@@ -82,7 +89,7 @@ async function getData(
         response = await fetch(`${prefix()}${path}${suffix}`, {
             headers: { Accept: "application/json" },
             ...(revalidate !== undefined
-                ? { next: { revalidate } }
+                ? { next: { revalidate, tags: [CONTENT_CACHE_TAG] } }
                 : // Trang bài viết render động: admin gỡ hay sửa bài thì lần mở sau thấy ngay, không qua cache của Next.
                   { cache: "no-store" as const }),
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -178,6 +185,7 @@ function toArticle(
 
     return {
         slug,
+        type: readPostType(raw) || fallbackType,
         title,
         summary: text(raw.excerpt),
         category: POST_TYPE_LABELS[readPostType(raw) || fallbackType],
@@ -245,6 +253,45 @@ export async function fetchPostArticles(
     }
 }
 
+/** Số bài ở "Góc làm đẹp" trang chủ (cũng là số bài ghim tối đa). */
+export const HOME_EDITORIAL_LIMIT = 8;
+
+/**
+ * Bài ghim của "Góc làm đẹp" (`GET /content/posts?pinned=true`), theo `pinnedOrder`. Chỉ nhận bài có `pinnedOrder` là
+ * số và không phải chính sách: BFF cũ bỏ qua `pinned` và trả bài mới nhất, khi đó danh sách rỗng.
+ */
+export async function fetchPinnedArticles(limit = HOME_EDITORIAL_LIMIT): Promise<EditorialArticle[]> {
+    const data = await getData("/content/posts", { pinned: "true", limit });
+    return readItems(data)
+        .filter(isRecord)
+        .filter((item) => typeof item.pinnedOrder === "number" && readPostType(item) !== "POLICY")
+        .sort((a, b) => Number(a.pinnedOrder) - Number(b.pinnedOrder))
+        .map((item, index) => toArticle(item, index, "REVIEW"))
+        .filter((item): item is EditorialArticle => Boolean(item))
+        .slice(0, limit);
+}
+
+/**
+ * "Góc làm đẹp" trang chủ: bài ghim trước, rồi bài review mới nhất lấp cho đủ `limit`, không trùng. Bài ghim lỗi thì chỉ
+ * còn bài mới nhất; cả hai lỗi thì ném lỗi (mục tự ẩn).
+ */
+export async function fetchHomeEditorialArticles(limit = HOME_EDITORIAL_LIMIT): Promise<EditorialArticle[]> {
+    const [pinned, latest] = await Promise.allSettled([
+        fetchPinnedArticles(limit),
+        fetchPostPage("REVIEW", 1, limit),
+    ]);
+    if (pinned.status === "rejected" && latest.status === "rejected") throw latest.reason;
+    const result = pinned.status === "fulfilled" ? [...pinned.value] : [];
+    const seen = new Set(result.map((item) => item.slug));
+    for (const item of latest.status === "fulfilled" ? latest.value.items : []) {
+        if (result.length >= limit) break;
+        if (seen.has(item.slug)) continue;
+        seen.add(item.slug);
+        result.push(item);
+    }
+    return result.slice(0, limit);
+}
+
 /**
  * Một bài đã xuất bản theo slug. Trả null khi không có bài (404) hoặc bài thuộc loại khác, để trang gọi notFound();
  * API lỗi thì ném ContentRequestError.
@@ -270,8 +317,10 @@ export async function fetchPostArticle(
 }
 
 /**
- * Banner đang bật, đã sắp theo thứ tự; trả mảng rỗng khi API lỗi (vị trí đó không hiện banner).
- * `revalidate` (giây) chỉ dùng ở server component: cho phép giữ kết quả trong Data Cache của Next.
+ * Banner đang hiện (LIVE), đã sắp theo thứ tự; trả mảng rỗng khi API lỗi (vị trí đó không hiện banner).
+ * BFF mới chỉ trả banner LIVE; vẫn lọc lại theo `displayStatus` / `startsAt` / `endsAt` nếu có (banner cũ không có hai
+ * trường thời gian thì coi như không giới hạn).
+ * `revalidate` (giây) chỉ dùng ở server component: cho phép giữ kết quả trong Data Cache của Next (tag `content`).
  */
 export async function fetchBanners(
     position?: BannerPosition,
@@ -281,7 +330,19 @@ export async function fetchBanners(
         const data = await getData("/content/banners", { position }, revalidate);
         return readItems(data)
             .filter(isRecord)
-            .filter((item) => item.isActive !== false)
+            .filter((item) => {
+                // Trạng thái của backend là lúc trả lời; dữ liệu có thể đang nằm trong cache (60 giây server, 5 phút
+                // React Query) nên kiểm lại khoảng giờ ở thời điểm dùng.
+                const status = text(item.displayStatus).toUpperCase();
+                if (status && status !== "LIVE") return false;
+                return (
+                    bannerDisplayStatus({
+                        isActive: item.isActive !== false,
+                        startsAt: text(item.startsAt) || null,
+                        endsAt: text(item.endsAt) || null,
+                    }) === "LIVE"
+                );
+            })
             .map((item, index) => ({
                 id: text(item._id) || `banner-${index}`,
                 title: text(item.title),
@@ -289,6 +350,7 @@ export async function fetchBanners(
                 linkUrl: text(item.linkUrl),
                 position: text(item.position).toUpperCase(),
                 sortOrder: Number(item.sortOrder ?? index) || 0,
+                caption: text(item.caption),
             }))
             .filter((item) => item.imageUrl)
             .sort((a, b) => a.sortOrder - b.sortOrder);

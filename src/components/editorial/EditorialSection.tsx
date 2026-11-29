@@ -7,11 +7,14 @@ export default function EditorialSection({
     articles,
     viewAllHref,
     articleBaseHref,
+    articleHref,
 }: {
     title: string;
     articles: EditorialArticle[];
     viewAllHref: string;
     articleBaseHref?: string;
+    /** Link của từng bài (trộn nhiều loại bài); có thì dùng thay cho `articleBaseHref`. */
+    articleHref?: (article: EditorialArticle) => string;
 }) {
     return (
         <section className="home-editorial-section py-5">
@@ -20,9 +23,11 @@ export default function EditorialSection({
             </div>
             <div className="home-editorial-mosaic">
                 {articles.slice(0, 8).map((article) => {
-                    const href = articleBaseHref
-                        ? `${articleBaseHref}/${article.slug}`
-                        : `${viewAllHref}#${article.slug}`;
+                    const href = articleHref
+                        ? articleHref(article)
+                        : articleBaseHref
+                          ? `${articleBaseHref}/${article.slug}`
+                          : `${viewAllHref}#${article.slug}`;
 
                     return (
                         <Link

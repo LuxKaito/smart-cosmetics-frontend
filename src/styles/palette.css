@@ -599,6 +599,42 @@ main,
     mix-blend-mode: multiply;
 }
 
+/* Thẻ admin đặt (banner HOT): ảnh phủ kín thẻ, lớp mờ bên trái để chữ đọc được trên ảnh bất kỳ. */
+.hot-products-banner--admin {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+}
+
+.hot-products-banner--admin::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.7) 38%, rgba(255, 255, 255, 0) 70%);
+    content: "";
+    pointer-events: none;
+}
+
+.hot-products-banner--admin:focus-visible {
+    outline: 2px solid #B14063;
+    outline-offset: 3px;
+}
+
+.hot-products-skeleton {
+    min-width: 0;
+    min-height: 260px;
+    border: 1px solid #f4e2e9;
+    border-radius: 9px;
+    background: linear-gradient(100deg, #fff7fa 25%, #fff 45%, #fff7fa 65%);
+    background-size: 220% 100%;
+    animation: comprehensive-care-shimmer 1.3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hot-products-skeleton {
+        animation: none;
+    }
+}
+
 .hot-products-banner-caption {
     position: absolute;
     z-index: 1;

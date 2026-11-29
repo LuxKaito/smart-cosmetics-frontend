@@ -17,11 +17,13 @@ import {
 } from "../../services/authService";
 import { getErrorMessage } from "../../lib/errors";
 import { readRedirectParam } from "../../lib/safeRedirect";
+import { readRememberedEmail, saveRememberedEmail } from "../../lib/auth/rememberedEmail";
 import { useCartStore } from "../../stores/cartStore";
 
 const loginSchema = z.object({
     email: z.string().email("Email không hợp lệ."),
     password: z.string().min(8, "Mật khẩu tối thiểu 8 ký tự."),
+    rememberMe: z.boolean(),
 });
 
 export default function LoginPage() {
@@ -40,13 +42,23 @@ export default function LoginPage() {
         register,
         handleSubmit,
         watch,
+        setValue,
         formState: { errors, isSubmitting },
     } = useForm<z.infer<typeof loginSchema>>({
         resolver: zodResolver(loginSchema),
-        defaultValues: { email: "", password: "" },
+        defaultValues: { email: "", password: "", rememberMe: false },
     });
 
     const emailValue = watch("email");
+    const rememberMe = watch("rememberMe");
+
+    // Lần trước có chọn "Ghi nhớ đăng nhập": điền sẵn email và giữ ô đã chọn (đọc sau khi gắn để không lệch với HTML server).
+    useEffect(() => {
+        const remembered = readRememberedEmail();
+        if (!remembered) return;
+        setValue("email", remembered);
+        setValue("rememberMe", true);
+    }, [setValue]);
 
     useEffect(() => {
         if (typeof window === "undefined") return;
@@ -97,10 +109,13 @@ export default function LoginPage() {
         setStatus({ type: "", message: "" });
         setShowResend(false);
         try {
+            const email = values.email.trim();
             const result = await loginUser({
-                email: values.email.trim(),
+                email,
                 password: values.password,
+                rememberMe: values.rememberMe,
             });
+            saveRememberedEmail(values.rememberMe ? email : null);
 
             toast.success(result?.message || "Đăng nhập thành công.");
             await refreshCart();
@@ -154,7 +169,7 @@ export default function LoginPage() {
                         id="login-email"
                         aria-describedby={errors.email ? "login-email-error" : undefined}
                         type="email"
-                        autoComplete="email"
+                        autoComplete="username"
                         aria-invalid={Boolean(errors.email)}
                         placeholder="ten@example.com"
                         className="h-12 w-full rounded-lg border border-gray-200 bg-gray-50 px-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-300 focus:border-gray-400 focus:bg-white focus:ring-4 focus:ring-lux-pinkLight"
@@ -193,6 +208,24 @@ export default function LoginPage() {
                         </button>
                     </div>
                 </FormField>
+
+                <label
+                    htmlFor="login-remember"
+                    className="flex w-fit cursor-pointer items-center gap-2.5 text-sm text-gray-700">
+                    <input
+                        {...register("rememberMe")}
+                        id="login-remember"
+                        type="checkbox"
+                        aria-describedby="login-remember-hint"
+                        className="size-4 cursor-pointer rounded border-gray-300 accent-[#D9487A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lux-pink focus-visible:ring-offset-2"
+                    />
+                    Ghi nhớ đăng nhập
+                </label>
+                <p id="login-remember-hint" className="-mt-3 text-xs text-gray-500">
+                    {rememberMe
+                        ? "Giữ đăng nhập tối đa 30 ngày và nhớ email trên máy này."
+                        : "Không nên chọn trên máy dùng chung: đóng trình duyệt là tự đăng xuất."}
+                </p>
 
                 {status.message ? (
                     <div
@@ -243,6 +276,7 @@ export default function LoginPage() {
                 <GoogleSignInButton
                     text="signin_with"
                     redirect={redirect}
+                    remember={rememberMe}
                     className="!rounded-lg !border-gray-200 !bg-white !text-gray-700 hover:!bg-gray-50"
                 />
             </form>

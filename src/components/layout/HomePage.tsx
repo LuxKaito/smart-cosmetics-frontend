@@ -105,6 +105,8 @@ export default function HomePage() {
               }
             : null;
     }, [banners]);
+    // Thẻ "LuxBerry có gì HOT?" do admin đặt (banner HOT đang hiện); nhóm tự động lấp phần còn lại.
+    const hotBanners = useMemo(() => banners.filter((item) => item.position === "HOT"), [banners]);
 
     return (
         <div className="page-shell beauty-storefront">
@@ -136,9 +138,13 @@ export default function HomePage() {
                     <HomeFlashSaleOrDeals />
                 </LazySection>
 
-                {subcategoryGroups.length ? (
+                {subcategoryGroups.length || hotBanners.length ? (
                     <LazySection className="container hot-products-container" minHeight={720} label="LuxBerry có gì HOT?">
-                        <HotProductsSection groups={subcategoryGroups} />
+                        <HotProductsSection
+                            groups={subcategoryGroups}
+                            banners={hotBanners}
+                            collections={categoryTree?.collections}
+                        />
                     </LazySection>
                 ) : null}
 

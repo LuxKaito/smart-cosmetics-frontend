@@ -3,7 +3,7 @@
 ## Nền tảng
 
 - Frontend riêng ở thư mục gốc của repo, dùng Next.js App Router, React 18 và TypeScript strict.
-- Route được tạo từ `src/app/**/page.tsx`; layout lồng nhau dùng `layout.tsx`; API route hiện có là `src/app/api/address/route.ts`.
+- Route được tạo từ `src/app/**/page.tsx`; layout lồng nhau dùng `layout.tsx`; API route hiện có là `src/app/api/address/route.ts` và `src/app/api/revalidate/content/route.ts` (làm mới cache nội dung trang chủ sau khi admin lưu).
 - Tailwind CSS 3 được cấu hình trong `tailwind.config.ts`. Giao diện đồng thời dùng CSS toàn cục và class CSS truyền thống.
 - Các lệnh dự án trong `package.json`: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`. Không có script test khai báo ở đây.
 

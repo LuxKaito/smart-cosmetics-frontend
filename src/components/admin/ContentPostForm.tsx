@@ -5,10 +5,11 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { formatVnShort, fromVnInputValue, toVnInputValue } from "../../lib/content/bannerSlots";
 import { adminContentService } from "../../services/adminContentService";
 import type { AdminPost, AdminPostPayload } from "../../types/content";
 import ConfirmDialog from "./ConfirmDialog";
-import ImageUploadField from "./ImageUploadField";
+import ImageCropField from "./content/ImageCropField";
 import RichTextEditor from "./content/RichTextEditor";
 import {
     isBlankHtml,
@@ -20,6 +21,9 @@ import {
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_CONTENT_LENGTH = 200_000;
+/** Ảnh bìa 4:3 (thẻ "Góc làm đẹp", danh sách bài); xuất tối đa 1200×900. */
+const COVER_ASPECT = 4 / 3;
+const COVER_SIZE = { width: 1200, height: 900 };
 
 // Giới hạn khớp với catalog (normalizePostInput) để lỗi hiện ngay trên form thay vì đợi backend trả về.
 const postSchema = z.object({
@@ -48,6 +52,8 @@ const postSchema = z.object({
             (value) => !value || isSafeLink(value),
             "Đường dẫn ảnh phải bắt đầu bằng http://, https:// hoặc /",
         ),
+    // Ô `datetime-local` theo giờ Việt Nam; ở tương lai cùng trạng thái Xuất bản = lên lịch đăng.
+    publishedAt: z.string(),
     content: z
         .string()
         .refine((value) => !isBlankHtml(value), "Nhập nội dung bài viết.")
@@ -68,6 +74,7 @@ const emptyValues: PostFormValues = {
     slogan: "",
     metaDescription: "",
     thumbnailUrl: "",
+    publishedAt: "",
     content: "",
 };
 
@@ -80,6 +87,7 @@ const toFormValues = (post: AdminPost): PostFormValues => ({
     slogan: post.slogan,
     metaDescription: post.metaDescription,
     thumbnailUrl: post.thumbnailUrl,
+    publishedAt: toVnInputValue(post.publishedAt),
     // Bài TEXT cũ được đổi tạm sang HTML để soạn; chỉ khi sửa nội dung thì bài mới lưu thành HTML.
     content:
         post.contentFormat === "HTML"
@@ -119,6 +127,7 @@ export default function ContentPostForm({
     const [slugTouched, setSlugTouched] = useState(false);
     const [submitError, setSubmitError] = useState("");
     const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const [coverBusy, setCoverBusy] = useState(false);
 
     const {
         register,
@@ -180,6 +189,8 @@ export default function ContentPostForm({
     if (!open) return null;
 
     const thumbnailUrl = watch("thumbnailUrl");
+    const publishedIso = fromVnInputValue(watch("publishedAt"));
+    const scheduled = watch("status") === "PUBLISHED" && Boolean(publishedIso && publishedIso > new Date().toISOString());
     const titleField = register("title");
     const slugField = register("slug");
     const isLegacyText = loadedPost?.contentFormat === "TEXT";
@@ -201,6 +212,13 @@ export default function ContentPostForm({
             thumbnailUrl: values.thumbnailUrl || null,
             status: values.status,
         };
+        // Ngày đăng chỉ gửi khi đã chọn / đổi (API không nhận null; bài mới để trống thì backend lấy lúc xuất bản).
+        // Sửa bài mà xoá ngày đăng (vd bỏ lịch của bài đang lên lịch) thì đăng ngay: gửi thời điểm hiện tại.
+        const publishedAt = fromVnInputValue(values.publishedAt);
+        if (publishedAt && (mode === "create" || dirtyFields.publishedAt)) payload.publishedAt = publishedAt;
+        else if (!publishedAt && mode === "edit" && dirtyFields.publishedAt && values.status === "PUBLISHED") {
+            payload.publishedAt = new Date().toISOString();
+        }
         // Sửa bài mà không đụng nội dung thì không gửi lại: bài TEXT cũ giữ nguyên dạng và ảnh trong bài.
         if (mode === "create" || dirtyFields.content) {
             payload.content = values.content;
@@ -309,18 +327,34 @@ export default function ContentPostForm({
                                 placeholder="vi-du-bai-viet-moi"
                             />
                         </Field>
-                        <Field label="Ảnh bìa" error={errors.thumbnailUrl?.message}>
-                            <ImageUploadField
+                        <Field
+                            label="Ngày đăng (giờ Việt Nam)"
+                            hint={
+                                scheduled && publishedIso
+                                    ? `Lên lịch: bài tự hiện cho khách lúc ${formatVnShort(publishedIso)}.`
+                                    : "Để trống thì lấy lúc xuất bản. Chọn ngày giờ ở tương lai để lên lịch đăng."
+                            }>
+                            <input
+                                type="datetime-local"
+                                aria-label="Ngày đăng (giờ Việt Nam)"
+                                {...register("publishedAt")}
+                                disabled={isSubmitting}
+                                className={`${inputClass} sm:max-w-xs`}
+                            />
+                        </Field>
+                        <Field label="Ảnh bìa (tỉ lệ 4:3)" error={errors.thumbnailUrl?.message}>
+                            <ImageCropField
                                 value={thumbnailUrl}
-                                onChange={(url) =>
-                                    setValue("thumbnailUrl", url, {
-                                        shouldDirty: true,
-                                        shouldValidate: true,
-                                    })
-                                }
+                                aspect={COVER_ASPECT}
+                                outputSize={COVER_SIZE}
                                 folder="content"
                                 disabled={isSubmitting}
-                                previewClassName="h-44 w-full"
+                                invalid={Boolean(errors.thumbnailUrl)}
+                                onBusyChange={setCoverBusy}
+                                onUploaded={(media) =>
+                                    setValue("thumbnailUrl", media.url, { shouldDirty: true, shouldValidate: true })
+                                }
+                                onClear={() => setValue("thumbnailUrl", "", { shouldDirty: true, shouldValidate: true })}
                             />
                         </Field>
                         <div className="grid gap-4 md:grid-cols-2">
@@ -376,7 +410,8 @@ export default function ContentPostForm({
                             </button>
                             <button
                                 type="submit"
-                                disabled={isSubmitting || !ready}
+                                disabled={isSubmitting || !ready || coverBusy}
+                                title={coverBusy ? "Bấm \"Dùng ảnh này\" để xong bước cắt ảnh bìa trước" : undefined}
                                 className="rounded-xl bg-[#F999B7] px-5 py-2 text-sm font-semibold text-white disabled:opacity-65">
                                 {isSubmitting ? "Đang lưu..." : "Lưu bài viết"}
                             </button>
