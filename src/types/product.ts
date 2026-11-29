@@ -5,6 +5,7 @@ export interface Product {
     _id?: string;
     id?: string;
     name: string;
+    /** Đường dẫn trang sản phẩm `/products/{slug}`; thiếu thì link dùng mã SP (`_id`), trang tự chuyển hướng sang slug. */
     slug?: string;
     sku?: string;
     product_name_vn?: string;
@@ -23,6 +24,8 @@ export interface Product {
     variants?: ProductVariant[];
     category?: string;
     categories?: string[];
+    /** Slug các cấp danh mục, cùng thứ tự với `categories` (từ cấp 1); link trang danh mục là `/collections/{slug}`. */
+    category_slugs?: string[];
     subcategory?: string;
     category_level_1?: string;
     category_level_2?: string;
@@ -85,6 +88,8 @@ export interface ProductQuery {
     page?: number;
     limit?: number;
     search?: string;
+    /** Slug trang danh mục (`/collections/{slug}`); `all` = không lọc. Có `collection` thì backend bỏ qua category / subcategory. */
+    collection?: string;
     category?: string;
     subcategory?: string;
     brand?: string;

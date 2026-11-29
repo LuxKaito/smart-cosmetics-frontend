@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { ALL_PRODUCTS_HREF } from "../../lib/catalogLinks";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -22,7 +23,7 @@ export default function HeroBanners() {
     const toSlide = (banner: (typeof remoteBanners)[number]) => ({
         image: banner.imageUrl,
         label: banner.title || "Ưu đãi LuxBerry",
-        href: banner.linkUrl || "/products",
+        href: banner.linkUrl || ALL_PRODUCTS_HREF,
     });
     const heroSlides = remoteBanners
         .filter((banner) => banner.position === "HERO")

@@ -40,6 +40,8 @@ const GRID_CLASS = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 xl:grid-c
 
 export interface ProductSectionProps {
     title: string;
+    /** Nội dung ngay dưới tiêu đề, ví dụ danh mục con của trang danh mục. */
+    headerExtra?: ReactNode;
     filters: CatalogFilters;
     products: Product[];
     pagination?: Pagination;
@@ -66,6 +68,7 @@ export interface ProductSectionProps {
 /** Danh sách sản phẩm có bộ lọc: sidebar trên desktop, ngăn kéo từ dưới lên trên mobile; trạng thái nằm trên URL. */
 export default function ProductSection({
     title,
+    headerExtra,
     filters,
     products,
     pagination,
@@ -151,6 +154,7 @@ export default function ProductSection({
                         </p>
                     ) : null}
                 </div>
+                {headerExtra}
 
                 <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-[#F8F5F6] p-2 sm:flex-nowrap">
                     <button

@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useShopInfo } from "../../hooks/useShopInfo";
 import { getErrorMessage } from "../../lib/errors";
+import { collectionHref } from "../../lib/catalogLinks";
 import { canOptimizeImage } from "../../lib/images";
 import { resolveDisplayPricing } from "../../lib/flashSale";
 import { useCurrentFlashSale, useFlashWindowOpen } from "../../hooks/useFlashSale";
@@ -25,6 +26,7 @@ import { removeFavoriteProduct, saveFavoriteProduct } from "../../services/favor
 import { formatShopMoney, toTelHref } from "../../services/shopService";
 import { useAuthStore } from "../../stores/authStore";
 import { useCartStore } from "../../stores/cartStore";
+import { useRequireLogin } from "../auth/LoginPromptProvider";
 import type { Product, ProductVariant } from "../../types/product";
 import ProductGallery from "./ProductGallery";
 import ProductVoucherStrip from "./ProductVoucherStrip";
@@ -83,6 +85,7 @@ interface ProductOverviewProps {
 export default function ProductOverview({ product, images }: ProductOverviewProps) {
     const router = useRouter();
     const user = useAuthStore((state) => state.user);
+    const requireLogin = useRequireLogin();
     const addCartItem = useCartStore((state) => state.addItem);
     const { data: shopInfo } = useShopInfo();
 
@@ -162,8 +165,10 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                 brand: product.brand,
                 stock,
             });
-            if (goToCheckout) router.push("/checkout");
-            else toast.success("Đã thêm sản phẩm vào giỏ hàng.");
+            if (!goToCheckout) toast.success("Đã thêm sản phẩm vào giỏ hàng.");
+            // "Mua ngay" khi chưa đăng nhập: hàng đã vào giỏ; mời đăng nhập rồi đi thẳng tới thanh toán, thay vì để
+            // trang thanh toán tự đẩy sang /login.
+            else if (requireLogin("checkout", { redirectTo: "/checkout" })) router.push("/checkout");
         } catch (error) {
             toast.error(getErrorMessage(error, "Không thể thêm sản phẩm vào giỏ hàng."));
         } finally {
@@ -173,10 +178,8 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
 
     const handleFavorite = async () => {
         if (!productId) return;
-        if (!user) {
-            toast.error("Vui lòng đăng nhập để lưu sản phẩm yêu thích.");
-            return;
-        }
+        // Khách chưa đăng nhập: mở hộp mời đăng nhập (đăng nhập xong quay lại đúng sản phẩm này).
+        if (!requireLogin("favorites")) return;
         setFavoriteBusy(true);
         try {
             if (isFavorite) {
@@ -238,14 +241,15 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                         {product.brand ? (
                             <Link
-                                href={`/products?brands=${encodeURIComponent(product.brand)}`}
+                                href={collectionHref(null, { brands: product.brand })}
                                 className="rounded-full bg-[#FFE3EC] px-3 py-1 font-bold text-[#B8325F] hover:bg-[#FFD4E1]">
                                 {product.brand}
                             </Link>
                         ) : null}
                         {product.category ? (
                             <Link
-                                href={`/products?category=${encodeURIComponent(product.category)}`}
+                                // Danh mục cấp 2 (thiếu thì cấp 1), cùng cấp với `product.category`.
+                                href={collectionHref(product.category_slugs?.[1] ?? product.category_slugs?.[0])}
                                 className="rounded-full bg-[#EEF4FF] px-3 py-1 font-semibold text-[#3D4B67] hover:bg-[#E0EAFF]">
                                 {product.category}
                             </Link>

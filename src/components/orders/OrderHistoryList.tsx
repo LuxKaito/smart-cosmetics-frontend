@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ALL_PRODUCTS_HREF } from "../../lib/catalogLinks";
 import type { OrderItem } from "../../services/orderService";
 import OrderStatusBadge from "./OrderStatusBadge";
 import {
@@ -52,7 +53,7 @@ export default function OrderHistoryList({
                     Bạn chưa có đơn hàng nào.
                 </p>
                 <Link
-                    href="/products"
+                    href={ALL_PRODUCTS_HREF}
                     className="mt-4 inline-flex rounded-xl bg-[#F999B7] px-4 py-2 text-sm font-semibold text-white">
                     Khám phá sản phẩm
                 </Link>

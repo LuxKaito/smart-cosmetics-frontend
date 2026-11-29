@@ -11,8 +11,10 @@ import type { Product } from "../../types/product";
 import { useShopInfo } from "../../hooks/useShopInfo";
 import { useCurrentFlashSale, useFlashWindowOpen } from "../../hooks/useFlashSale";
 import { canOptimizeImage } from "../../lib/images";
+import { productHref } from "../../lib/catalogLinks";
 import { formatShopMoney } from "../../services/shopService";
 import { useAuthStore } from "../../stores/authStore";
+import { useRequireLogin } from "../auth/LoginPromptProvider";
 import { useCartStore } from "../../stores/cartStore";
 import {
     removeFavoriteProduct,
@@ -93,6 +95,7 @@ export default function ProductCard({
 }) {
     const productId = item._id || item.id;
     const user = useAuthStore((state) => state.user);
+    const requireLogin = useRequireLogin();
     const addCartItem = useCartStore((state) => state.addItem);
     const [isUpdatingFavorite, setIsUpdatingFavorite] = useState(false);
     const [isAddingToCart, setIsAddingToCart] = useState(false);
@@ -146,10 +149,8 @@ export default function ProductCard({
 
     const handleFavoriteClick = async () => {
         if (!productId) return;
-        if (!user) {
-            toast.error("Vui lòng đăng nhập để lưu sản phẩm yêu thích.");
-            return;
-        }
+        // Khách chưa đăng nhập: mở hộp mời đăng nhập (đăng nhập xong quay lại đúng trang này).
+        if (!requireLogin("favorites")) return;
 
         setIsUpdatingFavorite(true);
         try {
@@ -255,7 +256,7 @@ export default function ProductCard({
             </div>
 
             <Link
-                href={`/products/${productId}`}
+                href={productHref(item)}
                 className="product-link"
                 aria-label={item.name}>
                 <div className={`product-hero${realDataOnly ? " product-hero--real-data" : ""}`}>
@@ -348,7 +349,7 @@ export default function ProductCard({
 
             {item.brand ? <p className="brand">{item.brand}</p> : null}
             <h3>
-                <Link href={`/products/${productId}`}>{item.name}</Link>
+                <Link href={productHref(item)}>{item.name}</Link>
             </h3>
 
             <div className="product-card-bottom-info">

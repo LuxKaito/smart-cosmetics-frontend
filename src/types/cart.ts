@@ -1,5 +1,7 @@
 export interface CartItem {
     productId: string;
+    /** Slug trang sản phẩm (`/products/{slug}`); thiếu thì link dùng mã SP và trang tự chuyển hướng. */
+    slug?: string;
     name: string;
     price: number;
     originalPrice?: number | null;

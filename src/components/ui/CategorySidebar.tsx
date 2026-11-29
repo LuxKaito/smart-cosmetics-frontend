@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { collectionHref, collectionSlugOf, type CollectionSummary } from "../../lib/catalogLinks";
 import { fetchProductCategories } from "../../services/productService";
 
 /** Cây danh mục ít đổi: dùng lại trong 5 phút (cùng khoá với trang /products và trang chủ). */
@@ -11,28 +12,30 @@ interface CategorySidebarProps {
     showHeader?: boolean;
 }
 
-function productsHref(filters: { category?: string; subcategory?: string; sort?: string }) {
-    const params = new URLSearchParams();
-    Object.entries(filters).forEach(([key, value]) => {
-        if (value) params.set(key, value);
-    });
-    const query = params.toString();
-    return query ? `/products?${query}` : "/products";
-}
+/**
+ * Link trang danh mục `/collections/{slug}` của một tên danh mục (cấp 2–4), tìm trong nhánh `parent` nếu có; chưa biết
+ * slug thì tất cả sản phẩm.
+ */
+const collectionLink = (collections: CollectionSummary[] | undefined, name: string, parent?: string) =>
+    collectionHref(
+        collectionSlugOf(collections, name, parent ? collectionSlugOf(collections, parent) : undefined) ??
+            collectionSlugOf(collections, name),
+    );
 
 /**
  * Mega menu kiểu Hasaki: mỗi danh mục con (cấp 3) là một nhóm có tiêu đề, bên dưới là các loại sản phẩm (cấp 4).
- * Các nhóm xếp theo cột báo (CSS columns) nên nhóm dài, nhóm ngắn tự cân cột. Loại sản phẩm lọc bằng chính tham số
- * `subcategory` (backend nhận cả cấp 3 và cấp 4, tìm trong danh mục cha).
+ * Các nhóm xếp theo cột báo (CSS columns) nên nhóm dài, nhóm ngắn tự cân cột. Mỗi mục là trang danh mục của chính nó.
  */
 function MegaMenu({
     category,
     subcategories,
     typesBySubcategory,
+    collections,
 }: {
     category: string;
     subcategories: string[];
     typesBySubcategory: Record<string, string[]>;
+    collections: CollectionSummary[] | undefined;
 }) {
     return (
         <div className="category-mega-menu" aria-label={`Danh mục con của ${category}`}>
@@ -44,7 +47,7 @@ function MegaMenu({
                             <h4>
                                 <Link
                                     className="mega-menu-heading-link"
-                                    href={productsHref({ category, subcategory })}>
+                                    href={collectionLink(collections, subcategory, category)}>
                                     {subcategory}
                                 </Link>
                             </h4>
@@ -54,7 +57,7 @@ function MegaMenu({
                                         <li key={type}>
                                             <Link
                                                 className="mega-menu-link"
-                                                href={productsHref({ category, subcategory: type })}>
+                                                href={collectionLink(collections, type, subcategory)}>
                                                 {type}
                                             </Link>
                                         </li>
@@ -102,7 +105,7 @@ export default function CategorySidebar({ showHeader = true }: CategorySidebarPr
                     return (
                         <li key={category} className={hasSubmenu ? "has-submenu" : undefined}>
                             <span className="category-item-left">
-                                <Link className="category-link" href={productsHref({ category })}>
+                                <Link className="category-link" href={collectionLink(data?.collections, category)}>
                                     {category}
                                 </Link>
                             </span>
@@ -113,6 +116,7 @@ export default function CategorySidebar({ showHeader = true }: CategorySidebarPr
                                         category={category}
                                         subcategories={subcategories}
                                         typesBySubcategory={data?.typesBySubcategory[category] ?? {}}
+                                        collections={data?.collections}
                                     />
                                 </>
                             ) : null}
@@ -121,7 +125,7 @@ export default function CategorySidebar({ showHeader = true }: CategorySidebarPr
                 })}
                 <li>
                     <span className="category-item-left">
-                        <Link className="category-link" href={productsHref({ sort: "-soldCount" })}>
+                        <Link className="category-link" href={collectionHref(null, { sort: "-soldCount" })}>
                             Sản Phẩm Bán Chạy
                         </Link>
                     </span>

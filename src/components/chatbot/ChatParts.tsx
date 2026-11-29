@@ -82,7 +82,8 @@ function ProductImage({
     );
 }
 
-// Liên kết luôn là trang sản phẩm của cửa hàng (/products/SP…), dựng từ mã sản phẩm trong chatbotService.
+// Liên kết luôn là trang sản phẩm của cửa hàng (/products/{slug}, hoặc /products/SP… rồi tự chuyển hướng), dựng trong
+// chatbotService từ product_url của chatbot hoặc mã sản phẩm.
 function ProductLink({
     product,
     children,

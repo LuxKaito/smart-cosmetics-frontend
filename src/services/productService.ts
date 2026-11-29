@@ -1,4 +1,5 @@
 import { apiRequest } from "../lib/apiClient";
+import type { CollectionSummary } from "../lib/catalogLinks";
 import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
 import { normalizeFlashInfo } from "../lib/flashSale";
 import { getOriginalPrice, getSalePrice } from "../lib/pricing";
@@ -141,6 +142,7 @@ export async function fetchProducts(
                 : 20,
         sort: query.sort || undefined,
         search: query.search?.trim() || undefined,
+        collection: query.collection?.trim() || undefined,
         category: query.category?.trim() || undefined,
         subcategory: query.subcategory?.trim() || undefined,
         brand: query.brand?.trim() || undefined,
@@ -217,12 +219,27 @@ export interface ProductCategoryTree {
     subcategoriesByCategory: Record<string, string[]>;
     /** Danh mục cấp 2 → danh mục cấp 3 → các loại cấp 4. Lọc theo loại: gửi tên loại ở tham số `subcategory`. */
     typesBySubcategory: Record<string, Record<string, string[]>>;
+    /** Mọi trang danh mục cấp 2–4 kèm slug: đổi tên danh mục trong menu, bộ lọc thành link `/collections/{slug}`. */
+    collections: CollectionSummary[];
 }
+
+const toCollections = (value: unknown): CollectionSummary[] =>
+    Array.isArray(value)
+        ? value
+              .map((item) => ({
+                  slug: String(item?.slug ?? "").trim(),
+                  name: String(item?.name ?? "").trim(),
+                  level: Number(item?.level ?? 0),
+                  parent_slug: item?.parent_slug ? String(item.parent_slug) : null,
+              }))
+              .filter((item) => item.slug && item.name)
+        : [];
 
 const toCategoryTree = (data: Partial<ProductCategoryTree> | null | undefined): ProductCategoryTree => ({
     categories: data?.categories || [],
     subcategoriesByCategory: data?.subcategoriesByCategory || {},
     typesBySubcategory: data?.typesBySubcategory || {},
+    collections: toCollections(data?.collections),
 });
 
 /**
@@ -266,6 +283,7 @@ export async function fetchProductCategories(): Promise<ProductCategoryTree> {
             categories: Array.from(categorySet),
             subcategoriesByCategory: {},
             typesBySubcategory: {},
+            collections: [],
         };
     }
 }
@@ -393,4 +411,54 @@ export async function requestProductList(query: {
 export async function requestProductCategories(revalidate?: number): Promise<ProductCategoryTree> {
     const data = (await getProductJson("/products/categories", undefined, revalidate)) as Partial<ProductCategoryTree> | null;
     return toCategoryTree(data);
+}
+
+/** Một mục của breadcrumb / danh mục con trên trang danh mục. */
+export interface CollectionLink {
+    name: string;
+    slug: string;
+}
+
+/** `GET /products/collections/{slug}`: tiêu đề, breadcrumb (cấp 2 → chính nó) và danh mục con của trang danh mục. */
+export interface CollectionPage {
+    slug: string;
+    name: string;
+    /** 0 với `all` (tất cả sản phẩm). */
+    level: number;
+    breadcrumb: CollectionLink[];
+    children: CollectionLink[];
+    /**
+     * Tối đa 8 loại sản phẩm bán chạy nhất trong danh mục (loại cấp 4, hoặc danh mục cấp 3 không chia loại), chỉ tính
+     * hàng còn bán, bỏ dụng cụ / phụ kiện. BFF cũ chưa có trường này thì rỗng.
+     */
+    popular_types: CollectionLink[];
+}
+
+const toCollectionLinks = (value: unknown): CollectionLink[] =>
+    Array.isArray(value)
+        ? value
+              .map((item) => ({ name: String(item?.name ?? "").trim(), slug: String(item?.slug ?? "").trim() }))
+              .filter((item) => item.name && item.slug)
+        : [];
+
+/**
+ * Trang danh mục theo slug (server component); null khi không có danh mục đó (404). Lỗi khác ném `ProductRequestError`.
+ * Không cache: sau khi đổi slug, trang mới phải mở được ngay.
+ */
+export async function requestCollection(slug: string): Promise<CollectionPage | null> {
+    try {
+        const data = (await getProductJson(`/products/collections/${encodeURIComponent(slug)}`)) as Partial<CollectionPage> | null;
+        if (!data?.slug) return null;
+        return {
+            slug: String(data.slug),
+            name: String(data.name ?? ""),
+            level: Number(data.level ?? 0),
+            breadcrumb: toCollectionLinks(data.breadcrumb),
+            children: toCollectionLinks(data.children),
+            popular_types: toCollectionLinks(data.popular_types),
+        };
+    } catch (error) {
+        if (error instanceof ProductRequestError && error.status === 404) return null;
+        throw error;
+    }
 }

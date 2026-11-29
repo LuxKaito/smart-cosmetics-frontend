@@ -2,6 +2,7 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import { ALL_PRODUCTS_HREF } from "../../../lib/catalogLinks";
 import { useEffect, useState } from "react";
 import Header from "../../../components/layout/Header";
 import Footer from "../../../components/layout/Footer";
@@ -111,7 +112,7 @@ export default function CheckoutSuccessPage() {
                             Xem chi tiết đơn hàng
                         </Link>
                         <Link
-                            href="/products"
+                            href={ALL_PRODUCTS_HREF}
                             className="rounded-2xl border border-[#FFD4E1] px-5 py-3 text-sm font-semibold text-[#2B1B24]">
                             Tiếp tục mua sắm
                         </Link>
