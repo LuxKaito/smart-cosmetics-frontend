@@ -68,7 +68,7 @@ export default function FavoritesPage() {
                     <p>Đang tải danh sách sản phẩm yêu thích...</p>
                 ) : !user ? (
                     <p>
-                        Vui lòng <Link href="/login">đăng nhập</Link> để xem sản
+                        Vui lòng <Link href="/login?redirect=/favorites">đăng nhập</Link> để xem sản
                         phẩm yêu thích.
                     </p>
                 ) : errorMessage ? (
