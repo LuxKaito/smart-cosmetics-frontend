@@ -85,6 +85,7 @@ src/app/layout.tsx
 | `components/booking/RescheduleDialog.tsx`, `useCustomerAppointmentDialogs.tsx` | Hộp thoại đổi giờ dùng lại dải ngày + lưới giờ (nhân viên: thêm ô lý do bắt buộc); hook mở hộp thoại đổi giờ / huỷ (`OrderReasonDialog`, lý do 3–300) cho trang của khách. |
 | `components/booking/AppointmentStatusBadge.tsx`, `BookingPromo.tsx` | Nhãn trạng thái lịch hẹn dùng chung khách / nhân viên; khối lối vào đặt lịch (`banner` ở trang chủ, `/skin`; `inline` ở trang chi tiết sản phẩm). |
 | `components/auth/GoogleSignInButton.tsx` | Nút đăng nhập Google. |
+| `components/auth/PasswordStrengthMeter.tsx` | Thanh độ mạnh mật khẩu (`passwordStrength` trong `lib/passwordRules.ts`), dùng ở `/register` và `/reset-password`. |
 | `components/orders/OrderHistoryPage.tsx`, `OrderHistoryList.tsx` | Trang/danh sách lịch sử đơn; danh sách có trạng thái tải. |
 | `components/orders/OrderDetailPage.tsx`, `OrderDetail.tsx` | Trang và nội dung chi tiết đơn. |
 | `components/orders/OrderStatusBadge.tsx` | Badge trạng thái đơn dùng chung cho khách, nhân viên, admin (nhận `failureReason` để hiện "Hết hạn thanh toán"). |

@@ -44,6 +44,33 @@ export async function verifyEmailToken(payload: {
     });
 }
 
+/** Quên mật khẩu: luôn trả cùng một câu dù email có tài khoản hay không. */
+export async function requestPasswordReset(payload: {
+    email: string;
+}): Promise<{ message?: string }> {
+    return apiRequest<{ message?: string }>({
+        url: "/auth/forgot-password",
+        method: "POST",
+        data: payload,
+    });
+}
+
+/** Đặt mật khẩu mới bằng mã trong thư; máy chủ đăng xuất mọi phiên của tài khoản. */
+export async function resetPassword(payload: {
+    token: string;
+    newPassword: string;
+}): Promise<{ passwordReset: boolean }> {
+    const data = await apiRequest<{ passwordReset: boolean }>({
+        url: "/auth/reset-password",
+        method: "POST",
+        data: payload,
+    });
+    // Mọi phiên đã bị thu hồi: bỏ người dùng đang lưu ở trình duyệt (nếu có) để giao diện không hiện như còn đăng nhập.
+    clearAuthStorage();
+    useAuthStore.getState().clear();
+    return data;
+}
+
 export async function loginUser(payload: AuthPayload): Promise<AuthResult> {
     const data = await apiRequest<AuthResult>({
         url: "/auth/login",

@@ -18,7 +18,7 @@ smart-cosmetics-frontend/
 │  ├─ components/
 │  │  ├─ account/           # Các màn hình tài khoản và AccountLayout
 │  │  ├─ admin/             # Khung quản trị, biểu mẫu, bảng, bộ lọc, số liệu
-│  │  ├─ auth/              # GoogleSignInButton
+│  │  ├─ auth/              # GoogleSignInButton, PasswordStrengthMeter
 │  │  ├─ booking/           # Đặt lịch tư vấn (/appointments/new), lưới giờ, đổi giờ, lối vào đặt lịch
 │  │  ├─ checkout/          # Thành phần trang thanh toán (hộp "Huỷ thanh toán" ở trang mã QR)
 │  │  ├─ editorial/         # Bài review/tin tức: card, danh sách, chi tiết, section

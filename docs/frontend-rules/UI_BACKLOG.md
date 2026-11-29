@@ -61,8 +61,8 @@ Cách đọc:
 | L9 | Component `Field` chép trong từng form | Một `Field` chung | |
 | L10 | Chỉ nút trong khu phân tích da có viền tiêu điểm bàn phím | Thêm `focus-visible` vào `Button` chung (đi cùng M3) | |
 | L14 | Khách chưa đăng nhập: mỗi trang gọi `/auth/me` (401) rồi `/auth/refresh` (401) — thừa 2 lời gọi | Chỉ gọi khi có dấu hiệu đã đăng nhập (ví dụ cờ trong store) | |
-| L15 | Khung chat gọi trí nhớ, lịch hẹn khi khách chưa đăng nhập → chatbot trả 401 `LOGIN_REQUIRED` (in đỏ trong console) | Chỉ gọi khi đã đăng nhập | |
-| L16 | Thiếu `favicon.ico` (404 ở mọi trang) | Thêm biểu tượng LuxBerry | |
+| L15 | Khung chat gọi trí nhớ khi khách chưa đăng nhập → chatbot trả 401 `LOGIN_REQUIRED` (in đỏ trong console). Lịch hẹn không còn gọi qua chatbot (đọc `GET /appointments/my`) | Chỉ gọi khi đã đăng nhập | |
+| L16 | Thiếu `favicon.ico` (404 ở mọi trang) | Thêm biểu tượng LuxBerry | Đã làm 29/11: `app/icon.png`, `app/apple-icon.png` |
 
 ## D. Chờ chốt — nghiệp vụ
 
@@ -70,11 +70,11 @@ Cách đọc:
 |---|---|---|
 | Mục "Flash sale" ở trang chủ có đồng hồ đếm ngược nhưng backend không có khái niệm flash sale | (1) giữ như trang trí; (2) đổi tên thành "Ưu đãi nổi bật", bỏ đồng hồ; (3) làm flash sale thật (giá theo khung giờ, giới hạn số lượng) | Đổi thành "Deal hot" (giảm giá thật, bỏ đồng hồ) — 29/11 |
 | Thư viện ảnh: ảnh đã tải lên không có chỗ xem lại hay xoá | (1) để nguyên; (2) thêm trang liệt kê ảnh, xoá ảnh không còn dùng | |
-| Khách đăng ký trước khi nối chatbot chưa có email nhận lịch hẹn bên chatbot (API `/ai/account/email` đã có) | (1) đồng bộ lại một lần toàn bộ khách cũ; (2) để khách tự xác nhận email khi đặt lịch | |
+| Khách đăng ký trước khi nối chatbot chưa có email nhận lịch hẹn bên chatbot (API `/ai/account/email` đã có) | (1) đồng bộ lại một lần toàn bộ khách cũ; (2) để khách tự xác nhận email khi đặt lịch | Hết áp dụng 29/11: lịch hẹn ở dịch vụ booking, thư gửi tới email tài khoản cửa hàng |
 | Đổi vai trò và phòng ban người dùng đang là hai lần gọi riêng | (1) để nguyên; (2) gộp một lần gọi để không lệch khi một bên lỗi | |
 | Câu báo cho khách khi huỷ đơn đã trả tiền: "Cửa hàng sẽ liên hệ để hoàn tiền cho bạn" (là một cam kết) | (1) giữ; (2) đổi câu khác, ví dụ kèm thời hạn hoàn tiền | |
 | Khách nay thấy nhãn trạng thái giống nhân viên: "Đang xử lý" (trước là "Đang chuẩn bị hàng"), "Hoàn thành" (trước là "Giao hàng thành công"); dòng thời gian chỉ hiện bước đã xảy ra | (1) giữ nhãn chung; (2) cho khách nhãn riêng thân thiện hơn | |
 | Trợ lý AI đọc nhãn đơn khác cửa hàng: CONFIRMED là "Đã xác nhận" (cửa hàng: "Đang xử lý"), "Đã huỷ" viết kiểu cũ | (1) đổi bảng nhãn của ai-bridge cho khớp (đơn cũ bên chatbot cần đồng bộ lại); (2) để nguyên | |
-| Ngưỡng "sắp hết hàng" ở trang sản phẩm admin đổi từ 20 xuống 10 cho khớp backend và thẻ thống kê | (1) giữ 10; (2) quay lại 20 (phải đổi cả backend) | |
+| Ngưỡng "sắp hết hàng" ở trang sản phẩm admin đổi từ 20 xuống 10 cho khớp backend và thẻ thống kê | (1) giữ 10; (2) quay lại 20 (phải đổi cả backend) | Backend nay đọc ngưỡng từ `/admin/settings` (Ngưỡng tồn kho, mặc định 10), nhưng nhãn ở `app/admin/products/page.tsx` vẫn viết cứng `LOW_STOCK_THRESHOLD = 10`: đổi Cài đặt thì nhãn lệch thẻ thống kê, cần đọc `inventory.lowStockThreshold` từ `GET /shop` |
 | Thẻ sản phẩm không có thương hiệu không còn hiện chữ "TK Beauty" thay thế | (1) giữ (chỉ hiện "Chính hãng"); (2) hiện "LuxBerry" | |
 | Form sản phẩm: không sửa được loại da; xoá danh mục cấp 3/4 khi sửa không có tác dụng | (1) để nguyên; (2) bổ sung sửa loại da và cho chuyển sản phẩm lên cấp danh mục cao hơn | |

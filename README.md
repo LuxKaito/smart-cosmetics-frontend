@@ -14,7 +14,17 @@ Một trong ba repository của LuxBerry:
 | **smart-cosmetics-frontend** (repo này) | Giao diện web, chỉ gọi BFF |
 | [smart-cosmetics-chatbot](https://github.com/LuxKaito/smart-cosmetics-chatbot) | Dịch vụ AI (FastAPI, LangGraph), nằm sau BFF |
 
-Trình duyệt chỉ gọi BFF của backend; thông tin cửa hàng (địa chỉ, hotline, email, phí giao hàng…) lấy từ `GET /api/v1/shop`, admin sửa ở `/admin/settings`.
+Trình duyệt chỉ gọi BFF của backend. Frontend không giữ số liệu viết cứng: thông tin cửa hàng (địa chỉ, hotline, email, phí giao hàng, ngưỡng miễn phí giao, COD / SePay, giờ nhận lịch, 5 ô cam kết, mạng xã hội, dòng chữ chạy…) lấy từ `GET /api/v1/shop`, admin sửa ở `/admin/settings`; trang chủ, menu lấy từ API sản phẩm và nội dung; "Chính sách đổi trả" là bài loại `POLICY`.
+
+## Trang chính
+
+| Khu vực | Route |
+|---|---|
+| Khách | `/`, `/products`, `/cart`, `/checkout`, `/checkout/payment?orderId=DH…` (mã QR SePay: nội dung chuyển khoản `LB…`, đếm ngược, nút "Huỷ thanh toán"), `/appointments/new` (đặt lịch tư vấn), `/account/*` (đơn hàng, lịch hẹn `/account/appointments`, voucher, địa chỉ), `/appointments/<mã>`, `/chatbot`, `/skin` |
+| Nhân viên | `/staff`, `/staff/orders` (chi tiết đơn có khối thanh toán và nút "Đã hoàn tiền"), `/staff/appointments` (lịch hẹn theo ngày), `/staff/customers` |
+| Quản trị | `/admin/overview`, `/admin/products`, `/admin/vouchers`, `/admin/users`, `/admin/content`, `/admin/payments` (đối soát SePay), `/admin/settings` (Cài đặt cửa hàng) |
+
+Lịch hẹn tư vấn (đặt trên web hay trong chat) đều nằm ở dịch vụ `booking` của backend; frontend gọi `/api/v1/appointments/*` và `/api/v1/staff/appointments`. Bản đồ đầy đủ: `docs/frontend-rules/PAGE_MAP.md`.
 
 ## Chạy
 
@@ -48,7 +58,7 @@ npm run build
 
 ```
 src/
-  app/          route (App Router): trang khách, /account, /staff, /admin, /chatbot, /skin
+  app/          route (App Router): trang khách, /appointments, /account, /staff, /admin, /chatbot, /skin
   components/   component theo khu vực (layout, admin, staff, checkout, chatbot…)
   services/     gọi API BFF (apiClient + *Service.ts)
   hooks/        hook React Query (useShopInfo…)

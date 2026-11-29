@@ -66,6 +66,13 @@ export default function LoginPage() {
             GOOGLE_LOGIN_UNAVAILABLE:
                 "Đăng nhập bằng Google chưa được cấu hình trên hệ thống.",
         };
+        // Trang đặt lại mật khẩu chuyển về /login?reset=1 sau khi đổi thành công.
+        if (new URLSearchParams(window.location.search).get("reset") === "1") {
+            setStatus({
+                type: "success",
+                message: "Đã đổi mật khẩu, mời đăng nhập lại",
+            });
+        }
         if (errorParam && errorMessages[errorParam]) {
             setStatus({ type: "error", message: errorMessages[errorParam] });
         } else if (errorParam) {
@@ -230,7 +237,7 @@ export default function LoginPage() {
 
                             <div className="flex items-center justify-between text-sm text-[#7A6A70]">
                                 <Link
-                                    href="/account/change-password"
+                                    href="/forgot-password"
                                     className="hover:text-[#F999B7]">
                                     Quên mật khẩu?
                                 </Link>

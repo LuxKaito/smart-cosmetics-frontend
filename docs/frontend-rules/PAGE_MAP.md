@@ -33,9 +33,11 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 
 | Route | File | Điểm vào chính |
 | --- | --- | --- |
-| `/login` | `src/app/login/page.tsx` | Form inline, `GoogleSignInButton`, auth/cart services và stores. Quay lại theo `?next=` hoặc `?redirect=` (chỉ đường dẫn nội bộ, `lib/safeRedirect.ts`); link Đăng ký giữ tham số này. |
-| `/register` | `src/app/register/page.tsx` | Form inline, `GoogleSignInButton`, `authService`. |
+| `/login` | `src/app/login/page.tsx` | Form inline, `GoogleSignInButton`, auth/cart services và stores. Quay lại theo `?next=` hoặc `?redirect=` (chỉ đường dẫn nội bộ, `lib/safeRedirect.ts`); link Đăng ký giữ tham số này. Link "Quên mật khẩu?" → `/forgot-password`; `?reset=1` hiện "Đã đổi mật khẩu, mời đăng nhập lại". |
+| `/register` | `src/app/register/page.tsx` | Form inline, `GoogleSignInButton`, `authService`; luật mật khẩu `lib/passwordRules.ts` (8–72 ký tự) và `PasswordStrengthMeter`. |
 | `/verify-email` | `src/app/verify-email/page.tsx` | Xác minh email inline, dùng `authService`. |
+| `/forgot-password` | `src/app/forgot-password/page.tsx` | Form email (react-hook-form + zod) → `requestPasswordReset` (`POST /auth/forgot-password`); luôn hiện câu trả lời chung của BFF, nút "Gửi lại" khoá 60 giây. `layout.tsx` đặt tiêu đề. |
+| `/reset-password` | `src/app/reset-password/page.tsx` | Đọc `?token=`; mật khẩu mới + nhập lại (luật `lib/passwordRules.ts`, `PasswordStrengthMeter`) → `resetPassword` (`POST /auth/reset-password`) → `/login?reset=1`. Thiếu token hoặc lỗi `RESET_TOKEN_INVALID` → lời giải thích + nút "Gửi lại link" (`/forgot-password`); lỗi khác giữ form để thử lại. `layout.tsx` đặt `referrer: no-referrer`, `noindex`. |
 | `/change-password` | `src/app/change-password/page.tsx` | Trang cũ: `redirect('/account/change-password')`. |
 | `/account` | `src/app/account/page.tsx` | `ProfilePage` trong `AccountLayout`. |
 | `/account/address` | `src/app/account/address/page.tsx` | `AddressBookPage` trong luồng account. |

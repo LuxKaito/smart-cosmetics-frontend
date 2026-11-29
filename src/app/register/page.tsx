@@ -15,12 +15,14 @@ import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { registerUser } from "../../services/authService";
 import { getErrorMessage } from "../../lib/errors";
 import { readRedirectParam } from "../../lib/safeRedirect";
+import { newPasswordField } from "../../lib/passwordRules";
+import PasswordStrengthMeter from "../../components/auth/PasswordStrengthMeter";
 
 const registerSchema = z
     .object({
         name: z.string().min(2, "Vui lòng nhập họ và tên."),
         email: z.string().email("Email không hợp lệ."),
-        password: z.string().min(8, "Mật khẩu tối thiểu 8 ký tự."),
+        password: newPasswordField,
         confirmPassword: z.string().min(8, "Vui lòng xác nhận mật khẩu."),
     })
     .refine((data) => data.password === data.confirmPassword, {
@@ -35,6 +37,7 @@ export default function RegisterPage() {
     const {
         register,
         handleSubmit,
+        watch,
         formState: { errors, isSubmitting },
     } = useForm<z.infer<typeof registerSchema>>({
         resolver: zodResolver(registerSchema),
@@ -45,6 +48,8 @@ export default function RegisterPage() {
             confirmPassword: "",
         },
     });
+
+    const passwordValue = watch("password");
 
     useEffect(() => {
         if (typeof window === "undefined") return;
@@ -144,6 +149,7 @@ export default function RegisterPage() {
                                     placeholder="Nhập mật khẩu"
                                     className="h-12 w-full rounded-2xl border border-[#FFD4E1] bg-white px-4 outline-none focus:border-[#F999B7]"
                                 />
+                                <PasswordStrengthMeter value={passwordValue} />
                             </FormField>
 
                             <FormField
