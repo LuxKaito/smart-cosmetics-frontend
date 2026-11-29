@@ -2,15 +2,13 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
-import Image from "next/image";
+import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import Header from "../../components/layout/Header";
-import Footer from "../../components/layout/Footer";
-import TactileButton from "../../components/ui/TactileButton";
+import { LightLogin } from "../../components/ui/sign-in";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { registerUser } from "../../services/authService";
 import { getErrorMessage } from "../../lib/errors";
@@ -34,6 +32,7 @@ export default function RegisterPage() {
     const [redirect, setRedirect] = useState("/");
     const [statusMessage, setStatusMessage] = useState("");
     const [isRegistered, setIsRegistered] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
     const {
         register,
         handleSubmit,
@@ -79,158 +78,93 @@ export default function RegisterPage() {
         }
     };
 
+    const loginHref = redirect === "/" ? "/login" : `/login?next=${encodeURIComponent(redirect)}`;
+
     return (
-        <div className="min-h-screen bg-[#FFF7FA] text-[#2B1B24]">
-            <Header />
-            <main className="mx-auto max-w-6xl px-4 py-8 md:py-12">
-                <section className="grid gap-6 rounded-[28px] bg-white p-5 shadow-[0_10px_30px_rgba(249,153,183,0.15)] md:grid-cols-2 md:p-8">
-                    <div>
-                        <p className="text-sm font-semibold text-[#7A6A70]">
-                            LuxBerry Beauty
-                        </p>
-                        <h1 className="mt-2 text-3xl font-bold">
-                            Đăng ký tài khoản
-                        </h1>
-                        <p className="mt-2 text-sm text-[#7A6A70]">
-                            Tạo tài khoản để lưu đơn hàng, giỏ hàng và nhận ưu
-                            đãi thành viên.
-                        </p>
+        <LightLogin title="Đăng ký tài khoản" description="Tạo tài khoản để mua sắm tại LuxBerry.">
+            <form className="space-y-5" onSubmit={handleSubmit(onSubmit)}>
+                <FormField id="register-name" label="Họ và tên" error={errors.name?.message}>
+                    <input {...register("name")} id="register-name" autoComplete="name"
+                        placeholder="Nhập họ và tên" className={inputClassName}
+                        aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "register-name-error" : undefined} />
+                </FormField>
 
-                        <form
-                            className="mt-6 space-y-4"
-                            onSubmit={handleSubmit(onSubmit)}>
-                            <GoogleSignInButton
-                                text="signup_with"
-                                redirect={redirect}
-                            />
+                <FormField id="register-email" label="Email" error={errors.email?.message}>
+                    <input {...register("email")} id="register-email" type="email" autoComplete="email"
+                        placeholder="ten@example.com" className={inputClassName}
+                        aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "register-email-error" : undefined} />
+                </FormField>
 
-                            <button
-                                type="button"
-                                disabled
-                                className="h-12 w-full rounded-2xl border border-[#FFD4E1] bg-white px-4 text-sm font-semibold text-[#7A6A70] opacity-70">
-                                Đăng ký với Facebook (sắp có)
-                            </button>
-
-                            <div className="relative py-1">
-                                <div className="h-px bg-[#FFD4E1]" />
-                                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-sm text-[#7A6A70]">
-                                    hoặc đăng ký với email
-                                </span>
-                            </div>
-
-                            <FormField
-                                label="Họ và tên"
-                                error={errors.name?.message}>
-                                <input
-                                    {...register("name")}
-                                    type="text"
-                                    placeholder="Nhập họ và tên"
-                                    className="h-12 w-full rounded-2xl border border-[#FFD4E1] bg-white px-4 outline-none focus:border-[#F999B7]"
-                                />
-                            </FormField>
-
-                            <FormField
-                                label="Email"
-                                error={errors.email?.message}>
-                                <input
-                                    {...register("email")}
-                                    type="email"
-                                    placeholder="Nhập email"
-                                    className="h-12 w-full rounded-2xl border border-[#FFD4E1] bg-white px-4 outline-none focus:border-[#F999B7]"
-                                />
-                            </FormField>
-
-                            <FormField
-                                label="Mật khẩu"
-                                error={errors.password?.message}>
-                                <input
-                                    {...register("password")}
-                                    type="password"
-                                    placeholder="Nhập mật khẩu"
-                                    className="h-12 w-full rounded-2xl border border-[#FFD4E1] bg-white px-4 outline-none focus:border-[#F999B7]"
-                                />
-                                <PasswordStrengthMeter value={passwordValue} />
-                            </FormField>
-
-                            <FormField
-                                label="Xác nhận mật khẩu"
-                                error={errors.confirmPassword?.message}>
-                                <input
-                                    {...register("confirmPassword")}
-                                    type="password"
-                                    placeholder="Nhập lại mật khẩu"
-                                    className="h-12 w-full rounded-2xl border border-[#FFD4E1] bg-white px-4 outline-none focus:border-[#F999B7]"
-                                />
-                            </FormField>
-
-                            {statusMessage ? (
-                                <div
-                                    className={`rounded-2xl border px-4 py-3 text-sm ${
-                                        isRegistered
-                                            ? "border-[#FFD4E1] bg-[#FFF7FA] text-[#2B1B24]"
-                                            : "border-[#f0a3b6] bg-[#fff3f7] text-[#b14063]"
-                                    }`}>
-                                    {statusMessage}
-                                </div>
-                            ) : null}
-
-                            <TactileButton
-                                type="submit"
-                                disabled={isSubmitting}
-                                fullWidth>
-                                {isSubmitting ? "Đang xử lý..." : "Đăng ký"}
-                            </TactileButton>
-
-                            <p className="text-center text-sm text-[#7A6A70]">
-                                Đã có tài khoản?{" "}
-                                <Link
-                                    href={redirect && redirect !== "/" ? `/login?next=${encodeURIComponent(redirect)}` : "/login"}
-                                    className="font-semibold text-[#F999B7]">
-                                    Đăng nhập
-                                </Link>
-                            </p>
-
-                            {isRegistered ? (
-                                <Link
-                                    href={redirect && redirect !== "/" ? `/login?next=${encodeURIComponent(redirect)}` : "/login"}
-                                    className="block rounded-2xl border border-[#FFD4E1] px-4 py-3 text-center text-sm font-semibold text-[#2B1B24]">
-                                    Chuyển sang đăng nhập
-                                </Link>
-                            ) : null}
-                        </form>
+                <FormField id="register-password" label="Mật khẩu" error={errors.password?.message}>
+                    <div className="relative">
+                        <input {...register("password")} id="register-password"
+                            type={showPassword ? "text" : "password"} autoComplete="new-password"
+                            placeholder="Nhập mật khẩu" className={inputClassName + " pr-12"}
+                            aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? "register-password-error" : undefined} />
+                        <button
+                            type="button"
+                            aria-label="Hiện mật khẩu và mật khẩu xác nhận"
+                            aria-pressed={showPassword}
+                            onClick={() => setShowPassword((visible) => !visible)}
+                            className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-lg text-gray-500 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lux-pink">
+                            {showPassword ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
+                        </button>
                     </div>
+                    <PasswordStrengthMeter value={passwordValue} />
+                </FormField>
 
-                    <aside className="overflow-hidden rounded-3xl bg-[#FFF7FA]">
-                        <Image
-                            src="/img/img_register.png"
-                            alt="Quyền lợi thành viên LuxBerry khi đăng ký tài khoản"
-                            width={1024}
-                            height={1536}
-                            priority
-                            className="h-full max-h-[920px] min-h-[420px] w-full object-cover object-top"
-                        />
-                    </aside>
-                </section>
-            </main>
-            <Footer />
-        </div>
+                <FormField id="register-confirm-password" label="Xác nhận mật khẩu" error={errors.confirmPassword?.message}>
+                    <input {...register("confirmPassword")} id="register-confirm-password"
+                        type={showPassword ? "text" : "password"} autoComplete="new-password"
+                        placeholder="Nhập lại mật khẩu" className={inputClassName}
+                        aria-invalid={Boolean(errors.confirmPassword)}
+                        aria-describedby={errors.confirmPassword ? "register-confirm-password-error" : undefined} />
+                </FormField>
+
+                {statusMessage ? (
+                    <div role={isRegistered ? "status" : "alert"}
+                        className={`rounded-xl border px-4 py-3 text-sm ${isRegistered ? "border-gray-200 bg-gray-50 text-gray-700" : "border-red-200 bg-red-50 text-red-700"}`}>
+                        {statusMessage}
+                    </div>
+                ) : null}
+
+                <button type="submit" disabled={isSubmitting}
+                    className="h-12 w-full rounded-lg bg-lux-pinkLight text-sm font-bold text-gray-900 shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lux-pink focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+                    {isSubmitting ? "Đang xử lý..." : "Đăng ký"}
+                </button>
+
+                <p className="pt-1 text-center text-sm text-gray-500">
+                    {isRegistered ? null : "Đã có tài khoản? "}
+                    <Link href={loginHref} className="font-bold text-gray-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lux-pink">
+                        {isRegistered ? "Chuyển sang đăng nhập" : "Đăng nhập"}
+                    </Link>
+                </p>
+
+                <div className="flex items-center gap-3 text-xs font-medium text-gray-500">
+                    <span aria-hidden="true" className="h-px flex-1 bg-gray-200" />
+                    hoặc
+                    <span aria-hidden="true" className="h-px flex-1 bg-gray-200" />
+                </div>
+                <GoogleSignInButton text="signup_with" redirect={redirect}
+                    className="!rounded-lg !border-gray-200 !bg-white !text-gray-700 hover:!bg-gray-50" />
+            </form>
+        </LightLogin>
     );
 }
 
-function FormField({
-    label,
-    error,
-    children,
-}: {
+const inputClassName = "h-12 w-full rounded-lg border border-gray-200 bg-gray-50 px-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-300 focus:border-gray-400 focus:bg-white focus:ring-4 focus:ring-lux-pinkLight";
+
+function FormField({ id, label, error, children }: {
+    id: string;
     label: string;
     error?: string;
     children: ReactNode;
 }) {
     return (
-        <label className="block">
-            <span className="mb-2 block text-sm font-medium">{label}</span>
+        <div className="space-y-1.5">
+            <label htmlFor={id} className="block text-sm font-semibold text-gray-700">{label}</label>
             {children}
-            {error ? <span className="mt-1 block text-xs text-[#b14063]">{error}</span> : null}
-        </label>
+            {error ? <p id={id + "-error"} className="text-xs text-red-600">{error}</p> : null}
+        </div>
     );
 }

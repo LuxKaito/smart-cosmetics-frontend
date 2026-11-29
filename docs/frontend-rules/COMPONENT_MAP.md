@@ -36,7 +36,7 @@ src/app/layout.tsx
 | `src/hooks/useFlashSale.ts`, `src/lib/flashSale.ts`, `src/lib/serverClock.ts` | Query `["flash-sale","current"]` (`live` cho trang chủ, còn lại chỉ để đo lệch giờ), `useServerNow`, `useFlashWindowOpen`; hàm thuần giá hiển thị (`resolveDisplayPricing`, `resolveFlashCardPricing`), tiến độ suất, cờ dòng flash, thông báo `FLASH_SALE_LIMIT_EXCEEDED` / `FLASH_SALE_UNAVAILABLE`; độ lệch đồng hồ máy chủ dùng chung. |
 | `src/components/layout/Header.tsx` | Header storefront, tìm kiếm, tài khoản/giỏ hàng và điều hướng; render `CategorySidebar`. Hotline và dòng chữ chạy (`shop.announcements`, `{ngưỡng}` thay bằng ngưỡng miễn phí giao qua `fillThreshold`) lấy từ `useShopInfo`; API lỗi hoặc không có câu nào thì ẩn dòng chạy. |
 | `src/components/ui/CategorySidebar.tsx` | Danh mục gốc và Mega Menu danh mục con lấy từ `GET /products/categories` (React Query, khoá `product-categories`, staleTime 5 phút); `MegaMenu` định nghĩa nội bộ. |
-| `src/components/layout/Footer.tsx` | Footer storefront (client component, `useShopInfo`): dải cam kết `shop.highlights` (cuộn ngang trên mobile), logo, tên, địa chỉ, hotline, email, giờ mở cửa, mạng xã hội `shop.socials` (null thì ẩn), 3 cột link (accordion trên mobile), năm bản quyền theo ngày hiện tại. Icon trong `layout/shopIcons.tsx`. |
+| `src/components/layout/Footer.tsx` | Footer storefront (client component, `useShopInfo`): logo, tên, địa chỉ, hotline, email, giờ mở cửa, mạng xã hội `shop.socials` (null thì ẩn), 3 cột link (accordion trên mobile), năm bản quyền theo ngày hiện tại. Icon trong `layout/shopIcons.tsx`. |
 | `src/components/layout/SiteMotion.tsx` | Animation GSAP cho nội dung khi cuộn/chuyển route. |
 | `src/components/ui/HeroBanners.tsx` | Banner HERO/PROMO từ API; vị trí không có banner thì ẩn. |
 | `src/components/ui/CategoryIcons.tsx` | "Danh mục nổi bật": `variant="tiles"` khi admin đã chọn `shop.featuredCategories` (thẻ trắng, icon PNG đã có vòng tròn hồng, máy tính tối đa 8 thẻ/hàng, tablet/mobile một hàng cuộn ngang; CSS `.category-tile-*` trong `palette.css`); rỗng thì `circles`: 8 danh mục con bán chạy nhất, ảnh là sản phẩm bán chạy nhất của danh mục. |
@@ -60,6 +60,7 @@ src/app/layout.tsx
 | `src/components/ui/BrandStrip.tsx` | Thương hiệu nổi bật từ banner `BRAND` của API (dùng chung khoá `content-banners`); không có thì ẩn. |
 | `src/components/ui/ComprehensiveCareSection.tsx` | Section “CHĂM SÓC TOÀN DIỆN”; nhóm = danh mục gốc (cây `GET /products/categories`), tab = `popular_types` của `GET /products/collections/{slug nhóm}` (không có “Tất cả”, chọn sẵn loại đầu; không có thì danh mục con trực tiếp), sản phẩm `collection={tab}&sort=-soldCount&inStock=true`; linh vật/màu chỉ là trang trí theo tên danh mục. |
 | `src/components/ui/TactileButton.tsx` | Nút có hiệu ứng nhấn, dùng Framer Motion. |
+| `src/components/ui/sign-in.tsx` | Khung trắng dùng chung cho `/login` và `/register`, có logo LuxBerry và Header/Footer của cửa hàng. |
 | `src/components/ui/CopyButton.tsx` | Nút chép một giá trị (số tài khoản, mã thanh toán, mã tham chiếu ngân hàng); `compact` chỉ hiện biểu tượng; báo bằng toast. |
 | `src/components/checkout/CancelPaymentDialog.tsx` | Hộp xác nhận "Huỷ thanh toán" ở trang mã QR (alertdialog, portal, `useModalDialog`). |
 
