@@ -11,12 +11,16 @@ import { flashSaleTargetIso, useCurrentFlashSale } from "../../hooks/useFlashSal
 import EditorialSection from "../editorial/EditorialSection";
 import { fetchPostArticles } from "../../services/contentService";
 import { fetchProducts } from "../../services/productService";
+import { canOptimizeImage } from "../../lib/images";
+import { uiImage } from "../../lib/media/uiImage";
 import {
     fetchHotDeals,
     HOME_STALE_TIME_MS,
     homeQueryKeys,
     productsHref,
 } from "./homeQueries";
+
+const FLASH_SALE_CAT = uiImage("/mascots/flash-sale-cat.png");
 
 function SectionPlaceholder({ minHeight }: { minHeight: number }) {
     return <div className="container" style={{ minHeight }} aria-busy="true" />;
@@ -32,12 +36,13 @@ function FlashSaleMascot() {
                 <span className="flash-sale-sparkle flash-sale-sparkle--three">✦</span>
                 <span className="flash-sale-sparkle flash-sale-sparkle--four">✧</span>
                 <Image
-                    src="/mascots/flash-sale-cat.png"
+                    src={FLASH_SALE_CAT}
                     alt=""
                     width={1312}
                     height={1199}
                     sizes="(max-width: 480px) 160px, (max-width: 980px) 200px, 230px"
                     className="flash-sale-cat-image"
+                    unoptimized={!canOptimizeImage(FLASH_SALE_CAT)}
                 />
             </div>
         </section>

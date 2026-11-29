@@ -63,7 +63,7 @@ src/
   services/     gọi API BFF (apiClient + *Service.ts)
   hooks/        hook React Query (useShopInfo…)
   types/        kiểu dữ liệu khớp DTO của BFF
-public/         ảnh, logo, banner
+public/         logo, tệp MediaPipe (ảnh giao diện khác nằm trên kho ảnh R2, xem src/lib/media/uiImage.ts)
 docs/frontend-rules/   bản đồ trang, component, quy tắc sửa code và style
 ```
 

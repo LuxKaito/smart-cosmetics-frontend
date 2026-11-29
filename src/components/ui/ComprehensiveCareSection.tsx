@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { collectionHref, type CollectionSummary } from "../../lib/catalogLinks";
+import { canOptimizeImage } from "../../lib/images";
+import { uiImage } from "../../lib/media/uiImage";
 import { fetchProducts, requestCollection } from "../../services/productService";
 import type { ProductListResult, ProductQuery } from "../../types/product";
 import { productsHref, type CategoryTree } from "../home/homeQueries";
@@ -20,11 +22,11 @@ type CareTheme = { theme: string; mascot: string };
 // Chỉ là trang trí (màu dải và linh vật), không phải dữ liệu: tìm theo từ khoá trong tên danh mục gốc; danh mục mới
 // không khớp từ khoá nào thì xoay vòng theo thứ tự.
 const CARE_THEMES: Array<CareTheme & { keyword: string }> = [
-    { keyword: "da mat", theme: "face-care", mascot: "/category-mascots/face-care.png" },
-    { keyword: "trang diem", theme: "makeup", mascot: "/category-mascots/makeup.png" },
-    { keyword: "co the", theme: "body-care", mascot: "/category-mascots/body-care.png" },
-    { keyword: "toc", theme: "hair-care", mascot: "/category-mascots/hair-care.png" },
-    { keyword: "", theme: "beauty-tools", mascot: "/category-mascots/beauty-tools.png" },
+    { keyword: "da mat", theme: "face-care", mascot: uiImage("/category-mascots/face-care.png") },
+    { keyword: "trang diem", theme: "makeup", mascot: uiImage("/category-mascots/makeup.png") },
+    { keyword: "co the", theme: "body-care", mascot: uiImage("/category-mascots/body-care.png") },
+    { keyword: "toc", theme: "hair-care", mascot: uiImage("/category-mascots/hair-care.png") },
+    { keyword: "", theme: "beauty-tools", mascot: uiImage("/category-mascots/beauty-tools.png") },
 ];
 
 const foldText = (value: string) =>
@@ -189,7 +191,15 @@ export default function ComprehensiveCareSection({ tree }: { tree: CategoryTree 
                             className={`comprehensive-care-group comprehensive-care-group--${group.theme} has-mascot-${group.mascotSide}${group.category === activeGroup.category ? " is-active" : ""}`}
                             aria-pressed={group.category === activeGroup.category}
                             onClick={() => changeGroup(group.category)}>
-                            <Image className="comprehensive-care-group-mascot" src={group.mascot} alt="" width={96} height={96} sizes="68px" />
+                            <Image
+                                className="comprehensive-care-group-mascot"
+                                src={group.mascot}
+                                alt=""
+                                width={96}
+                                height={96}
+                                sizes="68px"
+                                unoptimized={!canOptimizeImage(group.mascot)}
+                            />
                             <span>{group.category.toLocaleUpperCase("vi")}</span>
                         </button>
                     ))}

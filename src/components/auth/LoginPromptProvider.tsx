@@ -8,8 +8,12 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { useModalDialog } from "../../hooks/useModalDialog";
+import { canOptimizeImage } from "../../lib/images";
+import { uiImage } from "../../lib/media/uiImage";
 import { safeRedirectPath } from "../../lib/safeRedirect";
 import { useAuthStore } from "../../stores/authStore";
+
+const FLASH_SALE_CAT = uiImage("/mascots/flash-sale-cat.png");
 
 /** Các chức năng cần tài khoản; mỗi chức năng có một câu giải thích riêng để khách hiểu vì sao nên đăng nhập. */
 export type LoginReason = "favorites" | "review" | "booking" | "voucher" | "checkout" | "orders" | "chat" | "account";
@@ -168,12 +172,13 @@ function LoginPromptDialog({ prompt, onClose }: { prompt: PromptState | null; on
                         <div className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-[#FFF7FA]">
                             {/* Linh vật mèo vẫy tay của khối Deal hot; chỉ tải khi hộp mở. */}
                             <Image
-                                src="/mascots/flash-sale-cat.png"
+                                src={FLASH_SALE_CAT}
                                 alt=""
                                 width={1312}
                                 height={1199}
                                 sizes="88px"
                                 className="h-auto w-[88px]"
+                                unoptimized={!canOptimizeImage(FLASH_SALE_CAT)}
                             />
                         </div>
 
