@@ -12,6 +12,7 @@ import {
     collectProductImages,
     loadProduct,
     productMetadata,
+    resolveSelectedVariantId,
 } from "../../../components/product-detail/productDetailData";
 import { ALL_PRODUCTS_HREF, collectionHref, productHref } from "../../../lib/catalogLinks";
 
@@ -69,6 +70,8 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
 
     const { product } = result;
     const images = collectProductImages(product);
+    // `?variant=<id>`: biến thể đang chọn (link chia sẻ / quay lại đúng dung tích); sai hoặc thiếu thì biến thể mặc định.
+    const initialVariantId = resolveSelectedVariantId(product, (await searchParams).variant);
     // Danh mục trên breadcrumb là cấp 2 (thiếu thì cấp 1), cùng cấp với `product.category`.
     const categorySlug = product.category_slugs?.[1] ?? product.category_slugs?.[0];
     // key theo mã sản phẩm: chuyển sang sản phẩm khác (link "liên quan") thì ảnh, số lượng, biến thể, tab về mặc định.
@@ -107,7 +110,12 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
                         </span>
                     </nav>
 
-                    <ProductOverview key={productKey} product={product} images={images} />
+                    <ProductOverview
+                        key={productKey}
+                        product={product}
+                        images={images}
+                        initialVariantId={initialVariantId}
+                    />
 
                     <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
                         <ProductDetailTabs key={productKey} product={product} />

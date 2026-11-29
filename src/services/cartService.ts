@@ -1,6 +1,7 @@
 import { apiRequest } from "../lib/apiClient";
 import { isFlashSaleLine } from "../lib/flashSale";
 import { getOriginalPrice, getSalePrice } from "../lib/pricing";
+import { readLineVariant } from "../lib/variants";
 import type { CartItem } from "../types/cart";
 import { setCartItems } from "../utils/cart";
 
@@ -25,6 +26,8 @@ type CartApiItem = {
     imageSnapshot?: string;
     flash_sale?: boolean;
     flash_sale_limit?: number | null;
+    /** Biến thể của dòng (`{ variant_id, variant_title }`); null ở giỏ cũ. */
+    selectedVariant?: { variant_id?: string | number | null; variant_title?: string | null } | null;
 };
 
 interface CartResponse {
@@ -62,8 +65,11 @@ const normalizeCart = (response: CartResponse | null): CartItem[] => {
         const lineTotal = salePrice * quantity;
         const lineOriginalTotal = (originalPrice ?? salePrice) * quantity;
         const lineDiscount = Math.max(0, lineOriginalTotal - lineTotal);
+        const { variantId, variantTitle } = readLineVariant(item);
         return {
             productId,
+            variantId,
+            variantTitle,
             slug: product?.slug || undefined,
             name: item.productNameSnapshot || product?.name || "",
             image:
@@ -99,14 +105,22 @@ export async function fetchCart(): Promise<CartItem[]> {
     return normalizeCart(data);
 }
 
+/** `?variantId=` chỉ khi dòng có biến thể; bỏ trống thì máy chủ hiểu là biến thể mặc định (giỏ cũ). */
+const variantParams = (variantId?: string | null) => (variantId ? { variantId } : undefined);
+
+/**
+ * Thêm vào giỏ. Sản phẩm nhiều biến thể phải gửi `variantId` (thiếu: 400 VARIANT_REQUIRED; không thuộc sản phẩm:
+ * 400 VARIANT_INVALID); sản phẩm một biến thể bỏ trống được.
+ */
 export async function addCartItem(
     productId: string,
     quantity = 1,
+    variantId?: string | null,
 ): Promise<CartItem[]> {
     const data = await apiRequest<CartResponse>({
         url: "/cart/items",
         method: "POST",
-        data: { productId, quantity },
+        data: { productId, quantity, ...(variantId ? { variantId } : {}) },
     });
     return normalizeCart(data);
 }
@@ -114,19 +128,22 @@ export async function addCartItem(
 export async function updateCartItemApi(
     productId: string,
     quantity: number,
+    variantId?: string | null,
 ): Promise<CartItem[]> {
     const data = await apiRequest<CartResponse>({
-        url: `/cart/items/${productId}`,
+        url: `/cart/items/${encodeURIComponent(productId)}`,
         method: "PATCH",
+        params: variantParams(variantId),
         data: { quantity },
     });
     return normalizeCart(data);
 }
 
-export async function removeCartItemApi(productId: string): Promise<CartItem[]> {
+export async function removeCartItemApi(productId: string, variantId?: string | null): Promise<CartItem[]> {
     const data = await apiRequest<CartResponse>({
-        url: `/cart/items/${productId}`,
+        url: `/cart/items/${encodeURIComponent(productId)}`,
         method: "DELETE",
+        params: variantParams(variantId),
     });
     return normalizeCart(data);
 }

@@ -3,13 +3,15 @@
 // không chờ dữ liệu cache (trang chủ giữ sản phẩm tới 5 phút) được tải lại.
 import { getApiErrorInfo } from "./errors";
 import { getDiscountPercent, getOriginalPrice, getSalePrice } from "./pricing";
+import { priceSourceVariantId } from "./variantSelection";
 import type { FlashInfo, FlashSaleStatus } from "../types/flashSale";
 import type { Product } from "../types/product";
 
+// Thanh "Đã bán x/y", tồn kho của suất: phần thuần ở `flashProgress.ts` (chạy được bằng `node --test`).
+export { FLASH_ALMOST_GONE_RATIO, flashStockOf, getFlashProgress, readStock } from "./flashProgress";
+
 const FLASH_STATUSES: FlashSaleStatus[] = ["UPCOMING", "ACTIVE", "ENDED", "STOPPED"];
 
-/** Còn ≤ 20% số suất thì hiện "Sắp hết". */
-export const FLASH_ALMOST_GONE_RATIO = 0.2;
 
 const toCount = (value: unknown) => {
     const numeric = Number(value);
@@ -57,6 +59,14 @@ export function normalizeFlashInfo(raw: unknown): FlashInfo | null {
         starts_at: startsAt,
         ends_at: endsAt,
         status: toFlashStatus(source.status) ?? "ACTIVE",
+        variant_id:
+            source.variant_id === undefined || source.variant_id === null || source.variant_id === ""
+                ? null
+                : String(source.variant_id),
+        variant_title: typeof source.variant_title === "string" && source.variant_title.trim() ? source.variant_title : null,
+        ...(source.variant_stock === undefined || source.variant_stock === null
+            ? {}
+            : { variant_stock: Math.max(0, Math.floor(Number(source.variant_stock) || 0)) }),
     };
 }
 
@@ -80,6 +90,24 @@ export function isFlashWindowOpen(info: FlashInfo | null | undefined, nowMs: num
 export const isFlashPriceLive = (info: FlashInfo | null | undefined, windowOpen: boolean): boolean =>
     Boolean(info && windowOpen && info.status === "ACTIVE" && info.remaining > 0 && hasValidFlashPrice(info));
 
+/**
+ * Suất gắn với một biến thể không phải biến thể làm nguồn giá: `sale_price` / `original_price` của sản phẩm là của biến
+ * thể làm nguồn giá (mua được đầu tiên theo id, `priceSourceVariantId`; VD 50ml) nên không đem gạch cạnh giá flash của
+ * biến thể khác (VD 15ml); chỉ so với giá thường của suất. Phản hồi không mang `variants` (API danh sách) thì so với
+ * `default_variant_id` (backend gửi đúng biến thể làm nguồn giá), trừ khi giá sản phẩm đã là giá flash (backend chỉ phủ
+ * giá sản phẩm khi suất gắn đúng biến thể làm nguồn giá).
+ */
+const isOtherVariantFlash = (product: Product, info: FlashInfo) => {
+    if (!info.variant_id) return false;
+    const source = priceSourceVariantId(product);
+    if (source) return info.variant_id !== source;
+    return Boolean(
+        product.default_variant_id &&
+            info.variant_id !== String(product.default_variant_id) &&
+            getSalePrice(product) !== info.flash_price,
+    );
+};
+
 export interface DisplayPricing {
     salePrice: number;
     originalPrice: number | null;
@@ -99,7 +127,7 @@ export function resolveDisplayPricing(product: Product, windowOpen: boolean): Di
     const originalPrice = getOriginalPrice(product, salePrice);
 
     if (info && isFlashPriceLive(info, windowOpen)) {
-        const struck = Math.max(originalPrice ?? 0, info.regular_price);
+        const struck = isOtherVariantFlash(product, info) ? info.regular_price : Math.max(originalPrice ?? 0, info.regular_price);
         const flashOriginal = struck > info.flash_price ? struck : null;
         return {
             salePrice: info.flash_price,
@@ -109,7 +137,7 @@ export function resolveDisplayPricing(product: Product, windowOpen: boolean): Di
         };
     }
 
-    if (info && info.regular_price > salePrice && salePrice === info.flash_price) {
+    if (info && !isOtherVariantFlash(product, info) && info.regular_price > salePrice && salePrice === info.flash_price) {
         const regular = info.regular_price;
         const regularOriginal = originalPrice && originalPrice > regular ? originalPrice : null;
         return {
@@ -128,8 +156,12 @@ export function resolveDisplayPricing(product: Product, windowOpen: boolean): Di
     };
 }
 
-/** Giá thẻ ở khối Flash Sale: luôn lấy từ `flash_sale` (dòng UPCOMING / hết suất mang giá thường ở `sale_price`). */
-export function resolveFlashCardPricing(product: Product) {
+/**
+ * Giá thẻ ở khối Flash Sale: lấy từ `flash_sale` (dòng UPCOMING mang giá thường ở `sale_price`). `unavailable`: suất
+ * đã hết hoặc biến thể được gắn suất hết hàng — thẻ không quảng cáo giá flash mà hiện giá thường của biến thể đó.
+ * `isFlash` cho biết giá trả về có phải giá flash không.
+ */
+export function resolveFlashCardPricing(product: Product, unavailable = false) {
     const info = product.flash_sale ?? null;
     const salePrice = getSalePrice(product);
     const originalPrice = getOriginalPrice(product, salePrice);
@@ -138,54 +170,29 @@ export function resolveFlashCardPricing(product: Product) {
             flashPrice: salePrice,
             struckPrice: originalPrice,
             discountPercent: getDiscountPercent(product, salePrice, originalPrice),
+            isFlash: false,
         };
     }
-    const struck = Math.max(originalPrice ?? 0, info.regular_price, salePrice);
+    if (unavailable) {
+        const regular = info.regular_price || salePrice;
+        const regularOriginal =
+            !isOtherVariantFlash(product, info) && originalPrice && originalPrice > regular ? originalPrice : null;
+        return {
+            flashPrice: regular,
+            struckPrice: regularOriginal,
+            discountPercent: getDiscountPercent({}, regular, regularOriginal),
+            isFlash: false,
+        };
+    }
+    const struck = isOtherVariantFlash(product, info)
+        ? info.regular_price
+        : Math.max(originalPrice ?? 0, info.regular_price, salePrice);
     const struckPrice = struck > info.flash_price ? struck : null;
     return {
         flashPrice: info.flash_price,
         struckPrice,
         discountPercent: getDiscountPercent({}, info.flash_price, struckPrice),
-    };
-}
-
-/**
- * Tồn kho đọc từ `product.stock`; thiếu hoặc sai kiểu trả null = "không biết" (KHÔNG coi là hết hàng, để dữ liệu
- * thiếu trường không làm thẻ tối đi).
- */
-export function readStock(value: unknown): number | null {
-    if (value === undefined || value === null || value === "") return null;
-    const numeric = Number(value);
-    return Number.isFinite(numeric) ? Math.max(0, Math.floor(numeric)) : null;
-}
-
-/**
- * Thanh "Đã bán x/y" và số suất còn lại. `stock`: tồn kho còn bán được của sản phẩm (null = không biết, không giới hạn).
- * - Hết hàng (stock 0) → `outOfStock`, hiện "Hết hàng"; ưu tiên hơn "Hết suất" vì khách không mua được dù còn suất.
- * - Suất còn lại > tồn kho → chỉ hiện min(còn lại, tồn kho): không quảng cáo số suất không giao được. Tổng của thanh
- *   cũng thu về `sold + còn lại` để phần trăm khớp với số đang hiện.
- * - `quotaGone`: hết suất thật (remaining = 0) trong khi còn hàng → "Hết suất".
- */
-export function getFlashProgress(info: FlashInfo | null | undefined, stock: number | null = null) {
-    const rawQuota = info?.quota ?? 0;
-    const sold = Math.min(info?.sold ?? 0, rawQuota || Number.MAX_SAFE_INTEGER);
-    const rawRemaining = info ? Math.max(0, Math.min(info.remaining, rawQuota || info.remaining)) : 0;
-    const capped = stock !== null && rawRemaining > stock;
-    const remaining = capped ? stock : rawRemaining;
-    const quota = capped ? sold + remaining : rawQuota;
-    const outOfStock = Boolean(info) && stock !== null && stock <= 0;
-    const soldOut = Boolean(info) && remaining <= 0;
-    const percent = quota > 0 ? Math.min(100, Math.round((sold / quota) * 100)) : soldOut ? 100 : 0;
-    return {
-        quota,
-        sold,
-        remaining,
-        percent,
-        soldOut,
-        outOfStock,
-        quotaGone: soldOut && !outOfStock,
-        // "Sắp hết" so với số suất gốc của đợt: tồn kho ít hơn số suất cũng là sắp hết thật.
-        almostGone: rawQuota > 0 && remaining > 0 && remaining <= rawQuota * FLASH_ALMOST_GONE_RATIO,
+        isFlash: true,
     };
 }
 

@@ -50,6 +50,7 @@ import {
 import { useSharedChat } from "./ChatProvider";
 import IdentityBar, { useChatIdentity } from "./IdentityBar";
 import { OPEN_CHAT_EVENT, type OpenChatDetail } from "../../lib/chatEvents";
+import { getVariantErrorMessage } from "../../lib/variants";
 import MemoryDialog from "./MemoryDialog";
 import ToolSteps from "./ToolSteps";
 import TracePanel from "./TracePanel";
@@ -450,8 +451,12 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     });
                     setNotice(`Đã thêm ${product.name} vào giỏ hàng.`);
                     return;
-                } catch {
-                    setNotice("Chưa thêm được vào giỏ, mình sẽ tư vấn thêm trong chat.");
+                } catch (error) {
+                    // Sản phẩm nhiều phân loại (VARIANT_REQUIRED), hết hàng…: nói rõ lý do, vẫn tư vấn tiếp trong chat.
+                    setNotice(
+                        getVariantErrorMessage(error, () => ({ name: product.name })) ??
+                            "Chưa thêm được vào giỏ, mình sẽ tư vấn thêm trong chat.",
+                    );
                 }
             }
             await sendMessage(`Tư vấn thêm cho tôi về ${product.name}`);

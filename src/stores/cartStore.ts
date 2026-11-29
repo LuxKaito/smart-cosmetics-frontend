@@ -21,8 +21,9 @@ interface CartState {
     setItems: (items: CartItem[]) => void;
     reset: () => void;
     addItem: (item: CartItem) => Promise<void>;
-    updateItem: (productId: string, quantity: number) => Promise<void>;
-    removeItem: (productId: string) => Promise<void>;
+    /** Dòng giỏ xác định bằng mã SP + biến thể (`variantId` bỏ trống = dòng không có biến thể / biến thể mặc định). */
+    updateItem: (productId: string, quantity: number, variantId?: string | null) => Promise<void>;
+    removeItem: (productId: string, variantId?: string | null) => Promise<void>;
     clear: () => Promise<void>;
 }
 
@@ -62,15 +63,15 @@ export const useCartStore = create<CartState>((set, get) => ({
         set({ items: [], hydrated: true, isHydrating: false });
     },
     addItem: async (item) => {
-        const items = await addCartItem(item.productId, item.quantity || 1);
+        const items = await addCartItem(item.productId, item.quantity || 1, item.variantId);
         set({ items });
     },
-    updateItem: async (productId, quantity) => {
-        const items = await updateCartItemApi(productId, quantity);
+    updateItem: async (productId, quantity, variantId) => {
+        const items = await updateCartItemApi(productId, quantity, variantId);
         set({ items });
     },
-    removeItem: async (productId) => {
-        const items = await removeCartItemApi(productId);
+    removeItem: async (productId, variantId) => {
+        const items = await removeCartItemApi(productId, variantId);
         set({ items });
     },
     clear: async () => {

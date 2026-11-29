@@ -27,6 +27,7 @@ import { getCurrentUser } from "../../utils/user";
 import { useAuthStore } from "../../stores/authStore";
 import { getApiErrorInfo, getErrorMessage } from "../../lib/errors";
 import { getFlashSaleErrorMessage } from "../../lib/flashSale";
+import { cartLineKey, getVariantErrorMessage, isVariantOrStockError, variantLine } from "../../lib/variants";
 import FlashSaleTag from "../../components/flash-sale/FlashSaleTag";
 import { useShopInfo } from "../../hooks/useShopInfo";
 
@@ -157,6 +158,9 @@ const extractAddressFromSuggestion = (suggestion: AddressSuggestion) => {
 export default function CheckoutPage() {
     const router = useRouter();
     const [summary, setSummary] = useState<CheckoutSummary | null>(null);
+    // Tỉnh mà `summary` đang tính cho: khác tỉnh trong form (đang chờ tính lại phí giao hàng) thì chưa cho đặt, vì tổng
+    // gửi kèm đơn (`expectedTotal`) phải đúng là tổng khách đang thấy.
+    const [summaryProvince, setSummaryProvince] = useState<string | null>(null);
     const [form, setForm] = useState<CheckoutForm>(defaultForm);
     const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("COD");
     const [appliedVoucherCode, setAppliedVoucherCode] = useState("");
@@ -242,6 +246,7 @@ export default function CheckoutPage() {
                 const data = await fetchCheckoutSummary();
                 if (!mounted) return;
                 setSummary(data);
+                setSummaryProvince("");
                 setPaymentMethod(
                     data.availablePaymentMethods?.includes("COD")
                         ? "COD"
@@ -272,9 +277,13 @@ export default function CheckoutPage() {
                     type: "error",
                     message:
                         getFlashSaleErrorMessage(error) ??
+                        getVariantErrorMessage(error) ??
                         getErrorMessage(error, "Không tải được thông tin thanh toán."),
                 });
-                setShowCartLink(getApiErrorInfo(error).code === "FLASH_SALE_LIMIT_EXCEEDED");
+                // Vượt giới hạn flash, hết hàng / phân loại không còn bán: sửa ở giỏ hàng.
+                setShowCartLink(
+                    getApiErrorInfo(error).code === "FLASH_SALE_LIMIT_EXCEEDED" || isVariantOrStockError(error),
+                );
             } finally {
                 if (mounted) {
                     setIsLoading(false);
@@ -299,6 +308,7 @@ export default function CheckoutPage() {
                 const data = await fetchCheckoutSummary(form.province.trim(), appliedVoucherCode);
                 if (cancelled) return;
                 setSummary(data);
+                setSummaryProvince(form.province.trim());
                 if (data.voucher?.code) {
                     setAppliedVoucherCode(data.voucher.code);
                 }
@@ -309,11 +319,14 @@ export default function CheckoutPage() {
                 );
             } catch (error) {
                 if (cancelled) return;
-                setShowCartLink(getApiErrorInfo(error).code === "FLASH_SALE_LIMIT_EXCEEDED");
+                setShowCartLink(
+                    getApiErrorInfo(error).code === "FLASH_SALE_LIMIT_EXCEEDED" || isVariantOrStockError(error),
+                );
                 setStatus({
                     type: "error",
                     message:
                         getFlashSaleErrorMessage(error) ??
+                        getVariantErrorMessage(error) ??
                         getErrorMessage(error, "Không thể cập nhật phí vận chuyển."),
                 });
             } finally {
@@ -388,6 +401,10 @@ export default function CheckoutPage() {
             cancelled = true;
         };
     }, [areaQuery, areaDropdownOpen]);
+
+    // Tóm tắt đang được tính lại (đổi tỉnh, đổi mã giảm giá) hoặc chưa tính cho tỉnh đang nhập: chưa cho đặt hàng.
+    const summaryRefreshing =
+        isEstimatingShipping || isApplyingVoucher || (summary !== null && summaryProvince !== form.province.trim());
 
     const finalTotal = useMemo(() => {
         if (!summary) return 0;
@@ -517,6 +534,7 @@ export default function CheckoutPage() {
             setVoucherStatus({ type: "", message: "" });
             const data = await fetchCheckoutSummary(form.province.trim(), normalizedCode);
             setSummary(data);
+            setSummaryProvince(form.province.trim());
             const appliedCode = data.voucher?.code || normalizedCode;
             setAppliedVoucherCode(appliedCode);
             setVoucherDropdownOpen(false);
@@ -536,6 +554,7 @@ export default function CheckoutPage() {
             setIsApplyingVoucher(true);
             const data = await fetchCheckoutSummary(form.province.trim());
             setSummary(data);
+            setSummaryProvince(form.province.trim());
             setAppliedVoucherCode("");
             setVoucherDropdownOpen(false);
             setVoucherStatus({ type: "", message: "" });
@@ -551,7 +570,7 @@ export default function CheckoutPage() {
 
     const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!summary || isSubmitting) return;
+        if (!summary || isSubmitting || summaryRefreshing) return;
 
         const validationError = validateForm();
         if (validationError) {
@@ -575,6 +594,8 @@ export default function CheckoutPage() {
                 paymentMethod,
                 note: form.note.trim(),
                 voucherCode: summary.voucher?.code || appliedVoucherCode || undefined,
+                // Tổng khách đang thấy: giá, flash, phí giao hàng, voucher vừa đổi thì máy chủ báo PRICE_CHANGED.
+                expectedTotal: summary.total,
             });
 
             if (typeof window !== "undefined") {
@@ -607,7 +628,34 @@ export default function CheckoutPage() {
             router.push("/checkout/success");
         } catch (error) {
             const { code, details } = getApiErrorInfo(error);
-            if (code === "PAYMENT_METHOD_DISABLED") {
+            if (code === "PRICE_CHANGED") {
+                // Giá vừa đổi giữa lúc xem tóm tắt và lúc đặt: không tạo đơn. Hiện tổng mới, khách xem lại rồi bấm lần nữa
+                // (lần bấm sau gửi tổng mới).
+                const before = Number(details.expectedTotal ?? summary.total);
+                const after = Number(details.total);
+                setStatus({
+                    type: "error",
+                    message: Number.isFinite(after)
+                        ? `Giá đơn hàng vừa thay đổi: ${formatCurrency(before)} → ${formatCurrency(after)}. Vui lòng kiểm tra lại rồi đặt hàng.`
+                        : "Giá đơn hàng vừa thay đổi. Vui lòng kiểm tra lại rồi đặt hàng.",
+                });
+                const province = form.province.trim();
+                setIsEstimatingShipping(true);
+                fetchCheckoutSummary(province, summary.voucher?.code || appliedVoucherCode || undefined)
+                    .then((data) => {
+                        setSummary(data);
+                        setSummaryProvince(province);
+                    })
+                    .catch(() => {
+                        // Không tải lại được: dùng tóm tắt mới máy chủ gửi kèm lỗi (cùng dạng GET /checkout/summary).
+                        const fresh = details.summary as CheckoutSummary | undefined;
+                        if (fresh && typeof fresh.total === "number") {
+                            setSummary({ ...fresh, items: fresh.items ?? summary.items });
+                            setSummaryProvince(province);
+                        }
+                    })
+                    .finally(() => setIsEstimatingShipping(false));
+            } else if (code === "PAYMENT_METHOD_DISABLED") {
                 // Cửa hàng vừa tắt phương thức này: cập nhật danh sách theo backend để ô chọn tự đổi sang cái còn bật.
                 const remaining = toCheckoutMethods(details.availablePaymentMethods);
                 if (remaining) {
@@ -635,6 +683,18 @@ export default function CheckoutPage() {
                         .then(setSummary)
                         .catch(() => undefined);
                 }
+            } else if (isVariantOrStockError(error)) {
+                // Biến thể hết hàng / không đủ / không còn bán (OUT_OF_STOCK kèm variantId…): nêu đúng dòng, mời về giỏ.
+                const message =
+                    getVariantErrorMessage(error, (productCode, variantId) =>
+                        summary.items.find(
+                            (item) =>
+                                item.productId === productCode &&
+                                (variantId === null || (item.variantId ?? null) === variantId),
+                        ),
+                    ) ?? getErrorMessage(error, "Đặt hàng thất bại.");
+                setStatus({ type: "error", message });
+                setShowCartLink(true);
             } else {
                 const message = getErrorMessage(error, "Đặt hàng thất bại.");
                 setStatus({ type: "error", message });
@@ -938,9 +998,12 @@ export default function CheckoutPage() {
                                 <div className="mt-4 space-y-3">
                                     {summary.items.map((item) => (
                                         <div
-                                            key={item.productId}
+                                            key={cartLineKey(item.productId, item.variantId)}
                                             className="rounded-2xl border border-[#FFD4E1] p-3">
                                             <p className="text-sm font-semibold">{item.name}</p>
+                                            {variantLine(item.variantTitle) ? (
+                                                <p className="mt-0.5 text-xs text-[#7A6A70]">{variantLine(item.variantTitle)}</p>
+                                            ) : null}
                                             {item.isFlashSale ? <FlashSaleTag className="mt-1" /> : null}
                                             <p className="mt-1 text-xs text-[#7A6A70]">
                                                 {item.quantity} x {formatCurrency(item.unitPrice)}
@@ -1086,11 +1149,11 @@ export default function CheckoutPage() {
 
                         <TactileButton
                             type="submit"
-                            disabled={!summary || isSubmitting || !availableMethods.length}
+                            disabled={!summary || isSubmitting || summaryRefreshing || !availableMethods.length}
                             fullWidth
                             wrapperClassName="mt-5"
                             className="h-12">
-                            {isSubmitting ? "Đang xử lý..." : "Đặt hàng"}
+                            {isSubmitting ? "Đang xử lý..." : summaryRefreshing ? "Đang cập nhật tổng tiền..." : "Đặt hàng"}
                         </TactileButton>
                     </aside>
                 </form>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { productHref } from "../../lib/catalogLinks";
+import { readLineVariant, variantLine } from "../../lib/variants";
 import type { OrderItem } from "../../services/orderService";
 import OrderCancelNotice from "./OrderCancelNotice";
 import OrderStatusBadge from "./OrderStatusBadge";
@@ -96,6 +97,8 @@ export default function OrderDetail({
                                     : item.productId?._id || item.productId?.id;
                             // Dòng đơn chỉ có mã SP (đơn không lưu slug): /products/SP… tự chuyển hướng 308 sang slug.
                             const productLink = productHref(item.productId);
+                            // Đơn cũ (trước khi có biến thể) không có tên biến thể: không hiện dòng "Phân loại".
+                            const variantText = variantLine(readLineVariant(item).variantTitle);
                             return (
                                 <div
                                     key={`${item.productNameSnapshot}-${index}`}
@@ -112,6 +115,9 @@ export default function OrderDetail({
                                         <h3 className="font-semibold">
                                             {item.productNameSnapshot}
                                         </h3>
+                                        {variantText ? (
+                                            <p className="mt-0.5 text-sm text-[#7A6A70]">{variantText}</p>
+                                        ) : null}
                                         {item.flash_sale ? <FlashSaleTag className="mt-1" /> : null}
                                         <p className="mt-1 text-sm text-[#7A6A70]">
                                             {item.quantity} ×{" "}

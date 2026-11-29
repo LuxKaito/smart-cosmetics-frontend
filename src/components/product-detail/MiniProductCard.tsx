@@ -3,6 +3,7 @@ import Link from "next/link";
 import { productHref } from "../../lib/catalogLinks";
 import { canOptimizeImage } from "../../lib/images";
 import { getDiscountPercent, getOriginalPrice, getSalePrice } from "../../lib/pricing";
+import { getPriceRange } from "../../lib/variants";
 import type { Product } from "../../types/product";
 
 const formatCurrency = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
@@ -16,6 +17,8 @@ export default function MiniProductCard({ product }: { product: Product }) {
     const salePrice = getSalePrice(product);
     const originalPrice = getOriginalPrice(product, salePrice);
     const discount = getDiscountPercent(product, salePrice, originalPrice);
+    // Biến thể khác giá: "từ {giá thấp nhất}", không ghép với giá gạch / % của biến thể mặc định.
+    const priceRange = getPriceRange(product);
 
     return (
         <Link
@@ -41,11 +44,13 @@ export default function MiniProductCard({ product }: { product: Product }) {
                     {product.name}
                 </span>
                 <span className="mt-auto flex flex-wrap items-baseline gap-x-1.5 pt-1">
-                    <strong className="text-sm font-extrabold text-[#F21D2B]">{formatCurrency(salePrice)}</strong>
-                    {originalPrice ? (
+                    <strong className="text-sm font-extrabold text-[#F21D2B]">
+                        {priceRange ? `từ ${formatCurrency(priceRange.min)}` : formatCurrency(salePrice)}
+                    </strong>
+                    {originalPrice && !priceRange ? (
                         <span className="text-[11px] text-[#9A8890] line-through">{formatCurrency(originalPrice)}</span>
                     ) : null}
-                    {discount > 0 ? (
+                    {discount > 0 && !priceRange ? (
                         <span className="rounded bg-[#F21D2B] px-1 text-[10px] font-bold text-white">-{discount}%</span>
                     ) : null}
                 </span>

@@ -9,6 +9,7 @@ import {
     ShoppingBag,
     Star,
     Truck,
+    Zap,
     type LucideIcon,
 } from "lucide-react";
 import Image from "next/image";
@@ -21,6 +22,8 @@ import { getErrorMessage } from "../../lib/errors";
 import { collectionHref } from "../../lib/catalogLinks";
 import { canOptimizeImage } from "../../lib/images";
 import { resolveDisplayPricing } from "../../lib/flashSale";
+import { isVariantSellable, shownVariants } from "../../lib/variantSelection";
+import { getVariantErrorMessage, getVariantLabel, sellsByVariant, variantStock } from "../../lib/variants";
 import { useCurrentFlashSale, useFlashWindowOpen } from "../../hooks/useFlashSale";
 import { removeFavoriteProduct, saveFavoriteProduct } from "../../services/favoriteService";
 import { formatShopMoney, toTelHref } from "../../services/shopService";
@@ -38,14 +41,8 @@ const formatCurrency = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 const getVariantKey = (variant: ProductVariant, index: number) =>
     String(variant.variant_id || variant.sku || `${variant.variant_title || "variant"}-${index}`);
 
-const getVariantLabel = (variant: ProductVariant) =>
-    variant.variant_title ||
-    [variant.option1, variant.option2, variant.option3].filter(Boolean).join(" · ") ||
-    variant.sku ||
-    "Phiên bản";
-
 const isVariantAvailable = (variant: ProductVariant) => {
-    if (variant.available === false) return false;
+    if (variant.available === false || variant.is_sellable === false) return false;
     if (variant.inventory_quantity !== undefined && variant.inventory_quantity !== null) {
         return Number(variant.inventory_quantity) > 0;
     }
@@ -79,10 +76,15 @@ export function openReviewsTab() {
 interface ProductOverviewProps {
     product: Product;
     images: string[];
+    /**
+     * Biến thể chọn sẵn (đã đối chiếu `?variant=` ở server, xem resolveSelectedVariantId); null khi sản phẩm không bán
+     * theo biến thể (backend cũ) thì chọn sẵn biến thể còn hàng đầu tiên như trước.
+     */
+    initialVariantId?: string | null;
 }
 
 /** Phần đầu trang chi tiết: gallery + voucher bên trái; tên, giá, biến thể, mua hàng bên phải; 3 thẻ cam kết. */
-export default function ProductOverview({ product, images }: ProductOverviewProps) {
+export default function ProductOverview({ product, images, initialVariantId = null }: ProductOverviewProps) {
     const router = useRouter();
     const user = useAuthStore((state) => state.user);
     const requireLogin = useRequireLogin();
@@ -91,35 +93,77 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
 
     const productId = String(product._id || product.id || "");
     const variants = useMemo(() => product.variants || [], [product.variants]);
-    const initialVariantIndex = variants.findIndex(isVariantAvailable);
-    // Chọn sẵn biến thể còn hàng đầu tiên; hết cả thì không chọn sẵn cái nào.
-    const [selectedVariantKey, setSelectedVariantKey] = useState(() =>
-        initialVariantIndex >= 0 ? getVariantKey(variants[initialVariantIndex], initialVariantIndex) : "",
-    );
-    const [activeIndex, setActiveIndex] = useState(0);
+    // Bán theo biến thể (backend mới): giá, flash, tồn kho, nút mua theo biến thể đang chọn; biến thể ở `?variant=`.
+    // Không thì giữ cách cũ: giá và tồn kho theo sản phẩm, biến thể chỉ đổi nhãn.
+    const byVariant = sellsByVariant(product);
+    const [selectedVariantKey, setSelectedVariantKey] = useState(() => {
+        if (byVariant && initialVariantId) return initialVariantId;
+        // Chọn sẵn biến thể còn hàng đầu tiên; hết cả thì không chọn sẵn cái nào.
+        const index = variants.findIndex(isVariantAvailable);
+        return index >= 0 ? getVariantKey(variants[index], index) : "";
+    });
+    // Mở trang với `?variant=` của biến thể có ảnh riêng: gallery mở sẵn ảnh đó.
+    const [activeIndex, setActiveIndex] = useState(() => {
+        const image = byVariant ? variants.find((variant) => variant.variant_id === initialVariantId)?.image_url : null;
+        return image ? Math.max(0, images.indexOf(image)) : 0;
+    });
     const [quantity, setQuantity] = useState(1);
     const [purchaseAction, setPurchaseAction] = useState<"cart" | "checkout" | null>(null);
     const [favoriteBusy, setFavoriteBusy] = useState(false);
     const actionsRef = useRef<HTMLDivElement>(null);
     const [showStickyBar, setShowStickyBar] = useState(false);
 
-    // Giá theo sản phẩm (biến thể chỉ đổi nhãn). Flash sale: tin dữ liệu server lúc dựng trang, sau đó tự về giá
-    // thường khi `ends_at` qua theo đồng hồ đã chỉnh lệch (độ lệch đo bằng `/flash-sales/current`).
-    const flashInfo = product.flash_sale ?? null;
-    useCurrentFlashSale({ enabled: Boolean(flashInfo) });
+    const selectedVariant = variants.find((variant, index) => getVariantKey(variant, index) === selectedVariantKey);
+    // Chip biến thể: biến thể không bán đã hết hàng thì ẩn (xem shownVariants); giữ chỉ số gốc cho khoá của chip.
+    const chipVariants = useMemo(() => {
+        const visible = new Set(byVariant ? shownVariants(variants, selectedVariant?.variant_id) : variants);
+        return variants.map((variant, index) => ({ variant, index })).filter(({ variant }) => visible.has(variant));
+    }, [byVariant, variants, selectedVariant?.variant_id]);
+    const pricedVariant = byVariant ? selectedVariant : undefined;
+
+    // Giá theo biến thể đang chọn (backend mới: giá biến thể đã là giá flash nếu biến thể đó còn suất), không thì theo
+    // sản phẩm. Flash sale: tin dữ liệu server lúc dựng trang, sau đó tự về giá thường khi `ends_at` qua theo đồng hồ đã
+    // chỉnh lệch (độ lệch đo bằng `/flash-sales/current`). Flash chỉ hiện ở đúng biến thể được gắn suất.
+    const pricingSource: Product = pricedVariant
+        ? {
+              name: product.name,
+              sale_price: pricedVariant.sale_price ?? product.sale_price,
+              original_price: pricedVariant.original_price ?? null,
+              flash_sale: pricedVariant.flash_sale ?? null,
+          }
+        : product;
+    const flashInfo = pricingSource.flash_sale ?? null;
+    // Biến thể khác đang có flash: nhắc khách (bấm để chọn biến thể đó).
+    const flashVariant = byVariant
+        ? variants.find((variant) => variant.flash_sale?.status === "ACTIVE" && variant !== pricedVariant)
+        : undefined;
+    useCurrentFlashSale({ enabled: Boolean(flashInfo || flashVariant) });
     const flashWindowOpen = useFlashWindowOpen(flashInfo);
-    const { salePrice, originalPrice, discountPercent, flashLive } = resolveDisplayPricing(product, flashWindowOpen);
+    const { salePrice, originalPrice, discountPercent, flashLive } = resolveDisplayPricing(pricingSource, flashWindowOpen);
     const savings = originalPrice ? originalPrice - salePrice : 0;
-    const stock = Math.max(0, Number(product.stock || 0));
+    const stock = pricedVariant
+        ? pricedVariant.available === false
+            ? 0
+            : (variantStock(pricedVariant) ?? Math.max(0, Number(product.stock || 0)))
+        : Math.max(0, Number(product.stock || 0));
     // Đặt quá giới hạn mỗi đơn thì máy chủ từ chối (FLASH_SALE_LIMIT_EXCEEDED): chặn luôn ở ô số lượng.
     const flashLimit = flashLive && flashInfo?.per_order_limit ? flashInfo.per_order_limit : 0;
     const maxQuantity = flashLimit ? Math.min(stock, flashLimit) : stock;
+    // Đổi sang biến thể ít hàng hơn thì số lượng tự thu về trong giới hạn của biến thể đó.
+    const purchaseQuantity = Math.min(quantity, Math.max(1, maxQuantity));
     const soldOut = stock <= 0;
+    // Biến thể hết hàng vẫn chọn được (xem giá), nút mua khoá kèm lý do hiện ngay dưới nút.
+    const soldOutReason = !soldOut
+        ? ""
+        : pricedVariant && !isVariantSellable(pricedVariant)
+          ? `Phân loại "${getVariantLabel(pricedVariant)}" không bán lẻ (hàng tặng / mẫu thử). Bạn hãy chọn phân loại khác.`
+          : pricedVariant && variants.length > 1
+          ? `Phân loại "${getVariantLabel(pricedVariant)}" đang tạm hết hàng. Bạn hãy chọn phân loại khác.`
+          : "Sản phẩm đang tạm hết hàng.";
     const soldCount = Number(product.soldCount || 0);
     const rating = Number(product.rating || 0);
     const reviewCount = Number(product.review_count || 0);
     const isFavorite = Boolean(productId && user?.savedProductIds?.includes(productId));
-    const selectedVariant = variants.find((variant, index) => getVariantKey(variant, index) === selectedVariantKey);
     const threshold = shopInfo?.shipping.freeShippingThreshold;
     const hotline = shopInfo?.shop.hotline;
 
@@ -144,6 +188,13 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
             const imageIndex = images.indexOf(variant.image_url);
             if (imageIndex >= 0) setActiveIndex(imageIndex);
         }
+        // Ghi biến thể lên URL (giữ query khác và #hash) để chia sẻ / tải lại đúng biến thể. replaceState thay vì
+        // router.replace: không dựng lại trang (force-dynamic) ở server mỗi lần bấm.
+        if (byVariant && variant.variant_id) {
+            const url = new URL(window.location.href);
+            url.searchParams.set("variant", variant.variant_id);
+            window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+        }
     };
 
     const changeQuantity = (next: number) => {
@@ -157,11 +208,14 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
         try {
             await addCartItem({
                 productId,
+                // Sản phẩm nhiều biến thể phải gửi biến thể (thiếu: 400 VARIANT_REQUIRED).
+                variantId: pricedVariant?.variant_id ?? null,
+                variantTitle: pricedVariant?.variant_title ?? null,
                 name: product.name,
                 price: salePrice,
                 originalPrice: originalPrice ?? undefined,
-                image: images[activeIndex] || images[0],
-                quantity,
+                image: pricedVariant?.image_url || images[activeIndex] || images[0],
+                quantity: purchaseQuantity,
                 brand: product.brand,
                 stock,
             });
@@ -170,7 +224,12 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
             // trang thanh toán tự đẩy sang /login.
             else if (requireLogin("checkout", { redirectTo: "/checkout" })) router.push("/checkout");
         } catch (error) {
-            toast.error(getErrorMessage(error, "Không thể thêm sản phẩm vào giỏ hàng."));
+            toast.error(
+                getVariantErrorMessage(error, () => ({
+                    name: product.name,
+                    variantTitle: selectedVariant?.variant_title,
+                })) ?? getErrorMessage(error, "Không thể thêm sản phẩm vào giỏ hàng."),
+            );
         } finally {
             setPurchaseAction(null);
         }
@@ -295,7 +354,15 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                     </div>
 
                     {flashInfo && flashInfo.status === "ACTIVE" ? (
-                        <ProductFlashStrip info={flashInfo} windowOpen={flashWindowOpen} stock={product.stock} />
+                        <ProductFlashStrip info={flashInfo} windowOpen={flashWindowOpen} stock={stock} />
+                    ) : flashVariant ? (
+                        <button
+                            type="button"
+                            onClick={() => selectVariant(flashVariant, variants.indexOf(flashVariant))}
+                            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#FFF0F5] px-3 py-1.5 text-[13px] font-bold text-[#B14063] ring-1 ring-[#F9C4D5] hover:bg-[#FFE3EC]">
+                            <Zap size={14} aria-hidden="true" />
+                            Đang flash sale ở phân loại {getVariantLabel(flashVariant)}
+                        </button>
                     ) : null}
 
                     <div
@@ -346,24 +413,35 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                                 ) : null}
                             </legend>
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                                {variants.map((variant, index) => {
+                                {chipVariants.map(({ variant, index }) => {
                                     const key = getVariantKey(variant, index);
                                     const available = isVariantAvailable(variant);
+                                    // Hàng tặng, tester, mã chưa giá: chip mờ "Không bán", không chọn được.
+                                    const notForSale = !isVariantSellable(variant);
                                     const selected = key === selectedVariantKey;
                                     return (
                                         <button
                                             key={key}
                                             type="button"
-                                            disabled={!available}
+                                            // Bán theo biến thể: biến thể hết hàng vẫn chọn được để xem giá; nút mua khoá.
+                                            disabled={notForSale || (!byVariant && !available)}
                                             aria-pressed={selected}
-                                            title={available ? getVariantLabel(variant) : `${getVariantLabel(variant)} (hết hàng)`}
+                                            title={
+                                                notForSale
+                                                    ? `${getVariantLabel(variant)} (không bán)`
+                                                    : available
+                                                      ? getVariantLabel(variant)
+                                                      : `${getVariantLabel(variant)} (hết hàng)`
+                                            }
                                             onClick={() => selectVariant(variant, index)}
                                             className={`flex min-h-11 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[13px] leading-tight transition-colors ${
                                                 selected
                                                     ? "border-[#F06C98] bg-[#FFF0F5] font-bold text-[#B8325F] ring-1 ring-[#F06C98]"
                                                     : available
                                                       ? "border-[#EADDE2] bg-white text-[#2B1B24] hover:border-[#F999B7]"
-                                                      : "cursor-not-allowed border-dashed border-[#E6DDE1] bg-[#FAF8F9] text-[#B5A9AE]"
+                                                      : byVariant && !notForSale
+                                                        ? "border-dashed border-[#E6DDE1] bg-[#FAF8F9] text-[#9A8890] hover:border-[#F999B7]"
+                                                        : "cursor-not-allowed border-dashed border-[#E6DDE1] bg-[#FAF8F9] text-[#B5A9AE]"
                                             }`}>
                                             {variant.image_url ? (
                                                 <span className={`relative h-8 w-8 shrink-0 overflow-hidden rounded ${available ? "" : "opacity-40"}`}>
@@ -377,8 +455,13 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                                                     />
                                                 </span>
                                             ) : null}
-                                            <span className={`line-clamp-2 min-w-0 ${available ? "" : "line-through"}`}>
-                                                {getVariantLabel(variant)}
+                                            <span className="min-w-0">
+                                                <span className={`line-clamp-2 ${available || notForSale ? "" : "line-through"}`}>
+                                                    {getVariantLabel(variant)}
+                                                </span>
+                                                {notForSale ? (
+                                                    <span className="mt-0.5 block text-[11px] font-semibold text-[#9A8890]">Không bán</span>
+                                                ) : null}
                                             </span>
                                         </button>
                                     );
@@ -398,8 +481,8 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                             <button
                                 type="button"
                                 aria-label="Giảm số lượng"
-                                disabled={soldOut || quantity <= 1}
-                                onClick={() => changeQuantity(quantity - 1)}
+                                disabled={soldOut || purchaseQuantity <= 1}
+                                onClick={() => changeQuantity(purchaseQuantity - 1)}
                                 className="grid h-10 w-10 place-items-center text-[#574650] hover:bg-[#FFF0F5] disabled:opacity-40">
                                 <Minus size={16} aria-hidden="true" />
                             </button>
@@ -408,7 +491,7 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                                 inputMode="numeric"
                                 min={1}
                                 max={Math.max(1, maxQuantity)}
-                                value={quantity}
+                                value={purchaseQuantity}
                                 disabled={soldOut}
                                 aria-label="Số lượng"
                                 onChange={(event) => changeQuantity(Number(event.target.value))}
@@ -417,8 +500,8 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                             <button
                                 type="button"
                                 aria-label="Tăng số lượng"
-                                disabled={soldOut || quantity >= maxQuantity}
-                                onClick={() => changeQuantity(quantity + 1)}
+                                disabled={soldOut || purchaseQuantity >= maxQuantity}
+                                onClick={() => changeQuantity(purchaseQuantity + 1)}
                                 className="grid h-10 w-10 place-items-center text-[#574650] hover:bg-[#FFF0F5] disabled:opacity-40">
                                 <Plus size={16} aria-hidden="true" />
                             </button>
@@ -464,6 +547,11 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                             <Heart size={20} className={isFavorite ? "fill-current" : ""} aria-hidden="true" />
                         </button>
                     </div>
+                    {soldOutReason ? (
+                        <p role="status" className="mt-2 text-[13px] font-semibold text-[#B14063]">
+                            {soldOutReason}
+                        </p>
+                    ) : null}
 
                     <div className="mt-4">
                         <BookingPromo
@@ -514,7 +602,11 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                         <strong className="block truncate text-base font-extrabold leading-tight text-[#F21D2B]">
                             {formatCurrency(salePrice)}
                         </strong>
-                        {originalPrice ? (
+                        {soldOut ? (
+                            <span className="block truncate text-[11px] font-semibold text-[#B14063]">
+                                {pricedVariant && variants.length > 1 ? "Phân loại này tạm hết hàng" : "Tạm hết hàng"}
+                            </span>
+                        ) : originalPrice ? (
                             <span className="block text-[11px] text-[#9A8890] line-through">{formatCurrency(originalPrice)}</span>
                         ) : null}
                     </div>

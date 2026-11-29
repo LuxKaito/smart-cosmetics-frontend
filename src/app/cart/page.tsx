@@ -19,6 +19,7 @@ import {
 import { getErrorMessage } from "../../lib/errors";
 import { ALL_PRODUCTS_HREF, productHref } from "../../lib/catalogLinks";
 import { getFlashSaleErrorMessage } from "../../lib/flashSale";
+import { cartLineKey, getVariantErrorMessage, variantLine } from "../../lib/variants";
 import { removeFavoriteProduct, saveFavoriteProduct } from "../../services/favoriteService";
 import { useAuthStore } from "../../stores/authStore";
 import { useRequireLogin } from "../../components/auth/LoginPromptProvider";
@@ -113,22 +114,32 @@ export default function CartPage() {
                 error,
                 (code) => items.find((item) => item.productId === code)?.name,
             );
-            setStatus({ type: "error", message: flashMessage ?? getErrorMessage(error, errorMessage) });
+            // Lỗi theo biến thể (hết hàng, phân loại không còn bán): tra đúng dòng theo mã SP + biến thể.
+            const variantMessage = getVariantErrorMessage(error, (code, variantId) =>
+                items.find(
+                    (item) => item.productId === code && (variantId === null || (item.variantId ?? null) === variantId),
+                ),
+            );
+            setStatus({
+                type: "error",
+                message: flashMessage ?? variantMessage ?? getErrorMessage(error, errorMessage),
+            });
         } finally {
             updatePending.current = false;
             setIsUpdating(false);
         }
     };
 
-    const handleQuantity = (productId: string, quantity: number) =>
-        updateCart(() => updateCartItemApi(productId, quantity), "Cập nhật số lượng thất bại.");
+    // Dòng giỏ = mã SP + biến thể: sửa / xoá gửi kèm `?variantId=` của dòng.
+    const handleQuantity = (item: CartItem, quantity: number) =>
+        updateCart(() => updateCartItemApi(item.productId, quantity, item.variantId), "Cập nhật số lượng thất bại.");
 
-    const handleRemove = (productId: string) =>
-        updateCart(() => removeCartItemApi(productId), "Xóa sản phẩm thất bại.");
+    const handleRemove = (item: CartItem) =>
+        updateCart(() => removeCartItemApi(item.productId, item.variantId), "Xóa sản phẩm thất bại.");
 
     const handleDecrease = (item: CartItem) => {
-        if (item.quantity <= 1) return handleRemove(item.productId);
-        return handleQuantity(item.productId, item.quantity - 1);
+        if (item.quantity <= 1) return handleRemove(item);
+        return handleQuantity(item, item.quantity - 1);
     };
 
     const handleClear = () => {
@@ -209,12 +220,16 @@ export default function CartPage() {
                             </div>
                             <ul className="divide-y divide-[#F4DCE6]">
                                 {items.map((item) => {
-                                    const productUrl = productHref({ slug: item.slug, _id: item.productId });
+                                    // Link về đúng biến thể của dòng (`?variant=`).
+                                    const productUrl = `${productHref({ slug: item.slug, _id: item.productId })}${
+                                        item.variantId ? `?variant=${encodeURIComponent(item.variantId)}` : ""
+                                    }`;
                                     const hasDiscount = Number(item.originalPrice) > item.price;
                                     const isFavorite = user?.savedProductIds?.includes(item.productId) ?? false;
+                                    const variantText = variantLine(item.variantTitle);
 
                                     return (
-                                        <li key={item.productId} className={`grid grid-cols-[minmax(0,1fr)_auto] ${cartColumns} gap-3 px-4 py-4 md:items-center md:gap-4`}>
+                                        <li key={cartLineKey(item.productId, item.variantId)} className={`grid grid-cols-[minmax(0,1fr)_auto] ${cartColumns} gap-3 px-4 py-4 md:items-center md:gap-4`}>
                                             <div className="col-span-2 flex min-w-0 gap-3 md:col-span-1">
                                                 <Link href={productUrl} aria-label={item.name} className="relative grid h-[72px] w-[72px] shrink-0 place-items-center overflow-hidden rounded-lg bg-[#FFFAFC]">
                                                     {item.image ? (
@@ -226,6 +241,7 @@ export default function CartPage() {
                                                     <h2 className="break-words text-sm font-semibold leading-snug sm:text-base">
                                                         <Link href={productUrl} className="hover:text-[#A92755] hover:underline">{item.name}</Link>
                                                     </h2>
+                                                    {variantText ? <p className="mt-0.5 text-xs text-[#626A7B]">{variantText}</p> : null}
                                                     {item.flashSaleLimit && item.quantity > item.flashSaleLimit ? (
                                                         <p className="mt-1 text-xs font-semibold text-[#B14063]">
                                                             Giá flash chỉ áp dụng tối đa {item.flashSaleLimit} sản phẩm mỗi đơn. Giảm số lượng để hưởng giá flash và đặt hàng được.
@@ -241,7 +257,7 @@ export default function CartPage() {
                                                             {isFavorite ? "Đã yêu thích" : "Yêu thích"}
                                                         </button>
                                                         <button type="button" aria-label={`Xóa ${item.name} khỏi giỏ`} disabled={isUpdating}
-                                                            onClick={() => void handleRemove(item.productId)}
+                                                            onClick={() => void handleRemove(item)}
                                                             className="inline-flex items-center gap-1 text-[#626A7B] hover:text-[#A92755] hover:underline disabled:opacity-50">
                                                             <X size={15} aria-hidden="true" /> Xóa
                                                         </button>
@@ -263,7 +279,7 @@ export default function CartPage() {
                                                 </button>
                                                 <span className="min-w-[28px] text-center text-sm font-bold tabular-nums" aria-live="polite">{item.quantity}</span>
                                                 <button type="button" aria-label={`Tăng số lượng ${item.name}`} disabled={isUpdating || (Boolean(item.stock) && item.quantity >= (item.stock ?? 0))}
-                                                    onClick={() => void handleQuantity(item.productId, item.quantity + 1)}
+                                                    onClick={() => void handleQuantity(item, item.quantity + 1)}
                                                     className="grid h-full w-8 place-items-center rounded-r-md hover:bg-[#FFF1F6] disabled:opacity-40">
                                                     <Plus size={15} aria-hidden="true" />
                                                 </button>
@@ -333,7 +349,7 @@ export default function CartPage() {
                     </div>
                 )}
                 {!isLoading && items.length > 0 ? (
-                    <CartRecommendations cartProductIds={items.map((item) => item.productId)} />
+                    <CartRecommendations cartProductIds={Array.from(new Set(items.map((item) => item.productId)))} />
                 ) : null}
             </main>
             <Footer />
