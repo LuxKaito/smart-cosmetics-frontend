@@ -10,6 +10,9 @@ export interface AdminTopSellingProduct {
     productId: string;
     name: string;
     image?: string;
+    /** Mỗi dòng một (sản phẩm, phân loại); đơn cũ chưa ghi phân loại: null. */
+    variantId?: string | null;
+    variantTitle?: string | null;
     unitsSold: number;
     revenue: number;
 }
@@ -45,10 +48,14 @@ export interface AdminOverview {
     orderStatusStats: AdminOverviewStatusStat[];
     paymentMethodStats: AdminOverviewStatusStat[];
     topSellingProducts: AdminTopSellingProduct[];
+    /** Mỗi dòng một PHÂN LOẠI đang bán còn 1…ngưỡng "sắp hết hàng" (Cài đặt); hết hàng không nằm ở đây. */
     lowStockProducts: Array<{
         productId: string;
         name: string;
         image?: string;
+        variantId?: string | null;
+        variantTitle?: string | null;
+        /** Số còn bán được của phân loại. */
         stock: number;
         soldCount: number;
     }>;
@@ -160,6 +167,8 @@ export interface AdminVoucher {
     endDate: string;
     usageLimit: number;
     usedCount: number;
+    /** Số lần mỗi khách được dùng; 0 = không giới hạn (voucher cũ). */
+    perUserLimit?: number;
     isActive: boolean;
     createdAt?: string;
     updatedAt?: string;
@@ -188,6 +197,7 @@ export interface AdminVoucherPayload {
     startDate: string;
     endDate: string;
     usageLimit: number;
-    usedCount?: number;
+    /** Số lần mỗi khách được dùng. Lượt đã dùng (usedCount) không gửi: chỉ đơn hàng mới đổi số này. */
+    perUserLimit: number;
     isActive?: boolean;
 }

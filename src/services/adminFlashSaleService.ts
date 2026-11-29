@@ -27,18 +27,34 @@ const str = (...values: unknown[]) => {
     return "";
 };
 
+/** Mã biến thể (bigint) gửi dạng chuỗi hoặc số; trống thì null. */
+const id = (...values: unknown[]): string | null => {
+    for (const value of values) {
+        if ((typeof value === "string" && value.trim()) || (typeof value === "number" && Number.isFinite(value))) {
+            return String(value);
+        }
+    }
+    return null;
+};
+
 const normalizeItem = (raw: unknown, index: number): AdminFlashSaleItem => {
     const item = asRecord(raw);
     return {
         product_code: str(item.product_code, item.productCode),
         name: str(item.name, item.product_name),
         image_url: str(item.image_url, item.imageUrl) || null,
+        variant_id: id(item.variant_id, item.variantId),
+        variant_title: str(item.variant_title, item.variantTitle) || null,
         regular_price: num(item.regular_price, item.regularPrice),
         flash_price: num(item.flash_price, item.flashPrice),
         quota: num(item.quota),
         sold: num(item.sold),
         per_order_limit: num(item.per_order_limit, item.perOrderLimit),
         sort_order: num(item.sort_order, item.sortOrder, index),
+        // Tồn kho của biến thể gắn suất (`variant_stock`); backend cũ không có thì form tự tra sản phẩm.
+        ...(item.variant_stock !== undefined && item.variant_stock !== null
+            ? { stock: num(item.variant_stock) }
+            : {}),
     };
 };
 

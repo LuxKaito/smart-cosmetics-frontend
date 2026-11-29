@@ -7,12 +7,14 @@ import { Lock, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { readStock } from "../../lib/flashSale";
 import { canOptimizeImage } from "../../lib/images";
+import { getVariantLabel, variantLine, variantStock } from "../../lib/variants";
 import { adminProductService } from "../../services/adminProductService";
 import { ADMIN_FLASH_SALES_QUERY_KEY, adminFlashSaleService } from "../../services/adminFlashSaleService";
 import { FLASH_SALE_CURRENT_QUERY_KEY } from "../../services/flashSaleService";
 import type { FlashSaleStatus } from "../../types/flashSale";
 import type { Product } from "../../types/product";
 import StatusBadge from "./StatusBadge";
+import IconActionButton from "./ui/IconActionButton";
 import {
     DEFAULT_PER_ORDER_LIMIT,
     DEFAULT_QUOTA,
@@ -20,12 +22,14 @@ import {
     MAX_QUOTA,
     STATUS_LABELS,
     STATUS_TONES,
+    applyVariantData,
     formatMoney,
     hasFormErrors,
     isFlashPriceLocked,
     isStockChecked,
     mapFlashSaleError,
     percentOff,
+    sellableVariants,
     toFormValues,
     toPayload,
     validateFlashSaleForm,
@@ -49,6 +53,8 @@ const cellInputClass =
 const emptyValues: FlashSaleFormValues = { name: "", startsAt: "", endsAt: "", rows: [] };
 const emptyErrors: FlashSaleFormErrors = { rows: {} };
 const SEARCH_DEBOUNCE_MS = 300;
+/** Sản phẩm của từng dòng (`GET /admin/products/:id`): biến thể, giá thường, tồn kho. */
+const PRODUCT_QUERY_KEY = ["admin-flash-sale-product"] as const;
 
 /** Tạo / sửa một đợt flash sale. Đợt đã kết thúc hoặc đã dừng chỉ xem được. */
 export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProps) {
@@ -104,39 +110,27 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
     });
     const addedCodes = useMemo(() => new Set(values.rows.map((row) => row.product_code)), [values.rows]);
 
-    // Chi tiết đợt (`GET /admin/flash-sales/:code`) không có tồn kho: tra `GET /admin/products/:id` cho từng dòng đã lưu
-    // để hiện "Tồn kho" và kiểm suất phía trình duyệt. Chưa tra xong (hoặc lỗi) thì bỏ qua kiểm, máy chủ vẫn kiểm lại.
-    const savedCodes = useMemo(
-        () => values.rows.filter((row) => row.existing && row.stock === null).map((row) => row.product_code),
-        [values.rows],
-    );
-    const stockQueries = useQueries({
-        queries: savedCodes.map((productCode) => ({
-            queryKey: ["admin-flash-sale-product-stock", productCode],
+    // Tra `GET /admin/products/:id` cho mọi dòng: danh sách biến thể (ô chọn biến thể), giá thường và tồn kho của biến
+    // thể đang chọn để kiểm giá flash / suất phía trình duyệt. Chưa tra xong (hoặc lỗi) thì dùng số đang có trên dòng
+    // (tồn kho chưa biết thì bỏ qua kiểm), máy chủ vẫn kiểm lại.
+    const rowCodes = useMemo(() => values.rows.map((row) => row.product_code), [values.rows]);
+    const productQueries = useQueries({
+        queries: rowCodes.map((productCode) => ({
+            queryKey: [...PRODUCT_QUERY_KEY, productCode],
             queryFn: () => adminProductService.get(productCode),
             enabled: open && !readOnly && loadedKey === formKey,
             staleTime: 30_000,
             refetchOnWindowFocus: false,
         })),
     });
-    const fetchedStock = new Map<string, number>();
-    stockQueries.forEach((query, index) => {
-        const stock = readStock(query.data?.stock);
-        if (stock !== null) fetchedStock.set(savedCodes[index], stock);
+    const fetchedProducts = new Map<string, Product>();
+    productQueries.forEach((query, index) => {
+        if (query.data) fetchedProducts.set(rowCodes[index], query.data);
     });
-    const stockLoading = new Set(savedCodes.filter((_, index) => stockQueries[index]?.isPending));
-    // Ghép tồn kho vừa tra vào dòng (tồn kho đã có trên dòng, từ ô tìm hoặc từ lỗi máy chủ, được ưu tiên).
-    const withStock = (next: FlashSaleFormValues): FlashSaleFormValues =>
-        fetchedStock.size
-            ? {
-                  ...next,
-                  rows: next.rows.map((row) =>
-                      row.stock === null && fetchedStock.has(row.product_code)
-                          ? { ...row, stock: fetchedStock.get(row.product_code) as number }
-                          : row,
-                  ),
-              }
-            : next;
+    const productLoading = new Set(rowCodes.filter((_, index) => productQueries[index]?.isPending));
+    // Dòng đã ghép biến thể đang chọn (giá thường, tồn kho của biến thể); backend cũ: chỉ lấp tồn kho sản phẩm.
+    const resolveRow = (row: FlashSaleFormRow) => applyVariantData(row, fetchedProducts.get(row.product_code));
+    const withStock = (next: FlashSaleFormValues): FlashSaleFormValues => ({ ...next, rows: next.rows.map(resolveRow) });
     const searchResults = (searchQuery.data?.items ?? []).filter(
         (product) => !addedCodes.has(String(product._id || product.id || "")),
     );
@@ -167,6 +161,10 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                     product_code: productCode,
                     name: product.name,
                     image_url: product.image || product.image_url || null,
+                    // Mặc định gắn suất cho biến thể mặc định; đổi được ở ô chọn phân loại khi đã tra xong biến thể.
+                    variant_id: product.default_variant_id ? String(product.default_variant_id) : null,
+                    variant_title: null,
+                    saved_variant_id: null,
                     // Admin API trả giá bán thường ở `sale_price` (không phủ giá flash).
                     regular_price: Number(product.sale_price || 0),
                     flash_price: "",
@@ -202,6 +200,8 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
             setServerError(mapped.message);
             if (mapped.productCode) {
                 const productCode = mapped.productCode;
+                // Giá / tồn kho của biến thể vừa đổi ở máy chủ: tra lại sản phẩm để dòng hiện số mới.
+                void queryClient.invalidateQueries({ queryKey: [...PRODUCT_QUERY_KEY, productCode] });
                 if (mapped.regularPrice !== undefined) {
                     setValues((prev) => ({
                         ...prev,
@@ -243,7 +243,8 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
             toast.error("Còn ô chưa hợp lệ, xem các ô báo đỏ.");
             return;
         }
-        saveMutation.mutate(toPayload(values));
+        // Gửi biến thể đã ghép (dòng mới chưa chọn thì là biến thể mặc định vừa tra).
+        saveMutation.mutate(toPayload(withStock(values)));
     };
 
     if (!open) return null;
@@ -396,11 +397,15 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-[#F5E5EC]">
-                                                {values.rows.map((row) => {
+                                                {values.rows.map((savedRow) => {
+                                                    const row = resolveRow(savedRow);
                                                     const rowErrors = errors.rows[row.product_code] ?? {};
                                                     const off = percentOff(row.regular_price, Number(row.flash_price));
                                                     const priceLocked = isFlashPriceLocked(row, status);
-                                                    const stock = row.stock ?? fetchedStock.get(row.product_code) ?? null;
+                                                    const variants = sellableVariants(fetchedProducts.get(row.product_code));
+                                                    // Đổi biến thể của dòng đã bán suất / đợt đang chạy sẽ lệch số đã bán: khoá như giá flash.
+                                                    const variantLocked = priceLocked || row.sold > 0;
+                                                    const stock = row.stock;
                                                     const remaining = Number(row.quota) - row.sold;
                                                     const overStock = stock !== null && Number.isFinite(remaining) && remaining > stock;
                                                     return (
@@ -425,10 +430,46 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                                                                                 Tồn kho:{" "}
                                                                                 {stock !== null
                                                                                     ? stock.toLocaleString("vi-VN")
-                                                                                    : stockLoading.has(row.product_code)
+                                                                                    : productLoading.has(row.product_code)
                                                                                       ? "…"
                                                                                       : "--"}
                                                                             </p>
+                                                                        ) : null}
+                                                                        {!readOnly && variants.length > 1 ? (
+                                                                            <select
+                                                                                value={row.variant_id ?? ""}
+                                                                                onChange={(event) => {
+                                                                                    const variant = variants.find(
+                                                                                        (item) => item.variant_id === event.target.value,
+                                                                                    );
+                                                                                    if (!variant?.variant_id) return;
+                                                                                    // Giá thường, tồn kho theo biến thể mới (resolveRow), kiểm lại ngay.
+                                                                                    updateRow(row.product_code, {
+                                                                                        variant_id: variant.variant_id,
+                                                                                        variant_title: getVariantLabel(variant),
+                                                                                    });
+                                                                                }}
+                                                                                disabled={variantLocked}
+                                                                                title={
+                                                                                    variantLocked
+                                                                                        ? "Đợt đang chạy hoặc đã bán suất: không đổi được phân loại"
+                                                                                        : "Phân loại được giá flash"
+                                                                                }
+                                                                                aria-label={`Phân loại gắn suất của ${row.name}`}
+                                                                                className={`${cellInputClass} mt-1 h-9 max-w-[260px]`}>
+                                                                                {variants.map((variant) => {
+                                                                                    const variantQty = variantStock(variant);
+                                                                                    return (
+                                                                                        <option key={variant.variant_id} value={variant.variant_id}>
+                                                                                            {`${getVariantLabel(variant)} · ${formatMoney(variant.sale_price)} · Tồn ${
+                                                                                                variantQty !== null ? variantQty.toLocaleString("vi-VN") : "--"
+                                                                                            }`}
+                                                                                        </option>
+                                                                                    );
+                                                                                })}
+                                                                            </select>
+                                                                        ) : variantLine(row.variant_title) ? (
+                                                                            <p className="text-xs font-semibold text-[#2B1B24]">{variantLine(row.variant_title)}</p>
                                                                         ) : null}
                                                                         {rowErrors.product ? <p className="mt-1 text-xs text-[#c25879]">{rowErrors.product}</p> : null}
                                                                     </div>
@@ -489,16 +530,17 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                                                             </td>
                                                             <td className="px-2 py-3">
                                                                 {!readOnly ? (
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => removeRow(row.product_code)}
-                                                                        // Dòng đã bán suất thì giữ lại để còn đối chiếu đơn (bỏ dòng sẽ mất số đã bán).
-                                                                        disabled={row.sold > 0}
-                                                                        title={row.sold > 0 ? "Đã bán suất, không bỏ được" : "Bỏ khỏi đợt"}
-                                                                        aria-label={`Bỏ ${row.name} khỏi đợt`}
-                                                                        className="mt-1 grid h-9 w-9 place-items-center rounded-xl bg-[#FFF0F5] text-[#F999B7] disabled:opacity-40">
-                                                                        <Trash2 size={15} />
-                                                                    </button>
+                                                                    <div className="mt-1">
+                                                                        <IconActionButton
+                                                                            label={`Bỏ ${row.name || row.product_code} khỏi đợt`}
+                                                                            icon={Trash2}
+                                                                            tone="danger"
+                                                                            onClick={() => removeRow(row.product_code)}
+                                                                            // Dòng đã bán suất thì giữ lại để còn đối chiếu đơn (bỏ dòng sẽ mất số đã bán).
+                                                                            disabled={row.sold > 0}
+                                                                            disabledReason="Đã bán suất, không bỏ được"
+                                                                        />
+                                                                    </div>
                                                                 ) : null}
                                                             </td>
                                                         </tr>

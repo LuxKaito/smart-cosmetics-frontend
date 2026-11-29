@@ -8,6 +8,7 @@ import AdminPagination from "../../../components/admin/AdminPagination";
 import ConfirmDialog from "../../../components/admin/ConfirmDialog";
 import ProductForm, { type ProductFormResult } from "../../../components/admin/ProductForm";
 import StatusBadge from "../../../components/admin/StatusBadge";
+import { mapProductSaveError } from "../../../components/admin/product/productVariantsForm";
 import { KpiCard, KpiRow, count, money } from "../../../components/admin/dashboard/dashboardUi";
 import IconActionButton, { RowActions } from "../../../components/admin/ui/IconActionButton";
 import ListTable, { CELL_MAIN, CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
@@ -27,6 +28,13 @@ const TOAST_OPTIONS = { duration: 1000 };
 const QUERY_KEY = ["admin-products"] as const;
 const TABLE_ID = "admin-products-table";
 const STATUS_VALUES = ["active", "hidden"] as const;
+// Bộ lọc của hai thẻ kho (đếm theo PHÂN LOẠI đang bán, ngưỡng "sắp hết" của Cài đặt): sản phẩm có ít nhất một phân loại
+// sắp hết (`low`) / đã hết (`out`).
+const STOCK_FILTER_OPTIONS = [
+    { value: "low", label: "Có phân loại sắp hết" },
+    { value: "out", label: "Có phân loại hết hàng" },
+] as const;
+const STOCK_VALUES = STOCK_FILTER_OPTIONS.map((option) => option.value);
 const DEFAULT_SORT = "-createdAt";
 const SORT_OPTIONS = [
     { value: "-createdAt", label: "Mới thêm trước" },
@@ -58,6 +66,7 @@ function ProductsList() {
     const sort = pickAllowed(params.get("sort"), SORT_VALUES) || DEFAULT_SORT;
     const category = params.get("category");
     const brand = params.get("brand");
+    const stockFilter = pickAllowed(params.get("stock"), STOCK_VALUES);
     const keyword = params.get("q").trim();
     const limit = readLimit(params.get("limit"));
 
@@ -75,6 +84,7 @@ function ProductsList() {
         category: category || undefined,
         brand: brand || undefined,
         isActive: status ? status === "active" : undefined,
+        stock: stockFilter || undefined,
     };
     const list = useQuery({
         queryKey: [...QUERY_KEY, "list", query],
@@ -85,7 +95,7 @@ function ProductsList() {
     const products = list.data?.items ?? [];
     const categoryOptions = list.data?.filters?.categories ?? [];
     const brandOptions = list.data?.filters?.brands ?? [];
-    const filtered = Boolean(keyword || category || brand || sort !== DEFAULT_SORT);
+    const filtered = Boolean(keyword || category || brand || stockFilter || sort !== DEFAULT_SORT);
     const reload = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
 
     const submitProduct = async ({ payload, stockDelta }: ProductFormResult) => {
@@ -114,7 +124,8 @@ function ProductsList() {
             setFormOpen(false);
             await reload();
         } catch (requestError) {
-            toast.error(requestError instanceof Error ? requestError.message : "Không lưu được sản phẩm.", TOAST_OPTIONS);
+            // VARIANT_IN_USE / VARIANT_REQUIRED… thành câu dễ hiểu; form tự thêm lại phân loại không xoá được.
+            toast.error(mapProductSaveError(requestError).message, TOAST_OPTIONS);
             throw requestError;
         }
     };
@@ -150,20 +161,20 @@ function ProductsList() {
             {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
             <KpiRow columns={3}>
                 <KpiCard
-                    label="Sắp hết hàng"
+                    label="Phân loại sắp hết"
                     value={stats ? count(stats.lowStock) : "--"}
                     icon={TriangleAlert}
                     tone="amber"
-                    href="/admin/products?status=active&sort=stock"
-                    sub="Đang bán, tồn kho còn ít"
+                    href="/admin/products?status=active&stock=low&sort=stock"
+                    sub="Phân loại đang bán còn ít (ngưỡng ở Cài đặt)"
                 />
                 <KpiCard
-                    label="Hết hàng"
+                    label="Phân loại hết hàng"
                     value={stats ? count(stats.outOfStock) : "--"}
                     icon={PackageX}
                     tone="rose"
-                    href="/admin/products?status=active&sort=stock"
-                    sub="Đang bán nhưng tồn kho bằng 0"
+                    href="/admin/products?status=active&stock=out&sort=stock"
+                    sub="Phân loại đang bán đã hết hàng"
                 />
                 <KpiCard
                     label="Bán chạy"
@@ -197,7 +208,7 @@ function ProductsList() {
                 filtered={filtered}
                 onReset={() => {
                     setSearchText("");
-                    params.write({ q: null, category: null, brand: null, sort: null });
+                    params.write({ q: null, category: null, brand: null, stock: null, sort: null });
                 }}
                 actions={
                     <ToolbarButton
@@ -232,6 +243,17 @@ function ProductsList() {
                     {brandOptions.map((option) => (
                         <option key={option} value={option}>
                             {option}
+                        </option>
+                    ))}
+                </ToolbarSelect>
+                <ToolbarSelect
+                    aria-label="Lọc theo tồn kho phân loại"
+                    value={stockFilter}
+                    onChange={(event) => params.write({ stock: event.target.value || null })}>
+                    <option value="">Mọi mức tồn kho</option>
+                    {STOCK_FILTER_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
                         </option>
                     ))}
                 </ToolbarSelect>

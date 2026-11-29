@@ -4,14 +4,29 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Product } from "../../types/product";
 import {
     adminProductService,
     type AdminCategoryOption,
     type AdminProductFormPayload,
 } from "../../services/adminProductService";
+import { getApiErrorInfo } from "../../lib/errors";
 import ImageUploadField from "./ImageUploadField";
+import ProductVariantsTable from "./product/ProductVariantsTable";
+import {
+    DEFAULT_VARIANT_TITLE,
+    emptyVariantRow,
+    hasEditableVariants,
+    hasVariantErrors,
+    applyStockChanged,
+    mapProductSaveError,
+    toVariantPayload,
+    toVariantRows,
+    totalStock,
+    validateVariantRows,
+    type VariantRow,
+} from "./product/productVariantsForm";
 
 const CATEGORY_LEVELS = [
     "category_level_1",
@@ -65,7 +80,10 @@ const productSchema = z
 
 type ProductFormValues = z.infer<typeof productSchema>;
 
-/** Kết quả form: thông tin sản phẩm và số tồn kho cần cộng/trừ (chỉ dùng khi sửa; 0 là không đổi). */
+/**
+ * Kết quả form: thông tin sản phẩm và số tồn kho cần cộng/trừ (chỉ dùng khi sửa theo cách cũ; 0 là không đổi). Bán
+ * theo biến thể thì tồn kho nằm trong `payload.variants` và `stockDelta` luôn là 0.
+ */
 export interface ProductFormResult {
     payload: AdminProductFormPayload;
     stockDelta: number;
@@ -87,6 +105,12 @@ const sameName = (left?: string, right?: string) =>
 const childrenOf = (nodes: AdminCategoryOption[], name?: string) =>
     name ? (nodes.find((node) => sameName(node.name, name))?.children ?? []) : [];
 
+/** Biến thể đang có xếp theo mã (id tăng dần, như backend), dòng mới ở cuối: dòng đầu luôn là biến thể mặc định. */
+const byVariantId = (left: VariantRow, right: VariantRow) => {
+    if (!left.variantId || !right.variantId) return left.variantId ? -1 : right.variantId ? 1 : 0;
+    return left.variantId.length - right.variantId.length || left.variantId.localeCompare(right.variantId);
+};
+
 export default function ProductForm({
     open,
     mode,
@@ -94,8 +118,59 @@ export default function ProductForm({
     onClose,
     onSubmit,
 }: ProductFormProps) {
+    const queryClient = useQueryClient();
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState("");
+    const isEdit = mode === "edit";
+    const productCode = String(initialValue?._id || initialValue?.id || "");
+
+    // Bảng phân loại: null = sửa theo cách cũ (backend chưa bán theo biến thể: giá + nhập/xuất kho cấp sản phẩm).
+    // Khi sửa phải đọc chi tiết sản phẩm (dòng danh sách không có biến thể): gửi thiếu biến thể nào là xoá biến thể đó.
+    const [variantRows, setVariantRows] = useState<VariantRow[] | null>(null);
+    // Biến thể đang có vừa bị bỏ khỏi bảng: thêm lại nếu máy chủ từ chối xoá (VARIANT_IN_USE).
+    const [removedRows, setRemovedRows] = useState<VariantRow[]>([]);
+    const [variantErrors, setVariantErrors] = useState<ReturnType<typeof validateVariantRows>>({ rows: {} });
+    const [variantsSubmitted, setVariantsSubmitted] = useState(false);
+    const [variantsLoadedFor, setVariantsLoadedFor] = useState<string | null>(null);
+    const variantsKey = isEdit ? `edit:${productCode}` : "create";
+
+    const detailQuery = useQuery({
+        queryKey: ["admin-product-detail", productCode],
+        queryFn: () => adminProductService.get(productCode),
+        enabled: open && isEdit && Boolean(productCode),
+        staleTime: 0,
+        // Không tải lại khi quay lại tab: dữ liệu mới sẽ ghi đè bảng phân loại đang sửa.
+        refetchOnWindowFocus: false,
+    });
+
+    useEffect(() => {
+        if (!open) {
+            setVariantsLoadedFor(null);
+            return;
+        }
+        if (variantsLoadedFor === variantsKey) return;
+        if (isEdit) {
+            // Chờ bản mới nhất từ máy chủ (không dựng bảng từ cache cũ). Lỗi thì không lưu được (báo kèm "Thử lại"):
+            // sửa theo cách cũ trên sản phẩm nhiều biến thể sẽ ghi lệch tồn kho / giá của các biến thể.
+            if (!productCode || detailQuery.isError || !detailQuery.data || detailQuery.isFetching) return;
+            setVariantRows(hasEditableVariants(detailQuery.data) ? toVariantRows(detailQuery.data) : null);
+        } else {
+            // Sản phẩm mới: một phân loại "Mặc định"; thêm dòng để bán nhiều dung tích / màu ngay từ đầu.
+            setVariantRows([emptyVariantRow(DEFAULT_VARIANT_TITLE)]);
+        }
+        setRemovedRows([]);
+        setVariantErrors({ rows: {} });
+        setVariantsSubmitted(false);
+        setVariantsLoadedFor(variantsKey);
+    }, [open, isEdit, productCode, variantsKey, variantsLoadedFor, detailQuery.data, detailQuery.isFetching, detailQuery.isError]);
+
+    const changeVariantRows = (next: VariantRow[]) => {
+        const current = variantRows ?? [];
+        const dropped = current.filter((row) => row.variantId && !next.some((item) => item.key === row.key));
+        if (dropped.length) setRemovedRows((prev) => [...prev, ...dropped]);
+        setVariantRows(next);
+        if (variantsSubmitted) setVariantErrors(validateVariantRows(next));
+    };
 
     // Gợi ý thương hiệu và cây danh mục; tải lại mỗi lần mở form để thấy cả giá trị vừa được tạo.
     const optionsQuery = useQuery({
@@ -173,8 +248,9 @@ export default function ProductForm({
     if (!open) return null;
 
     const currentImage = watch("image_url");
-    const isEdit = mode === "edit";
     const currentStock = Number(initialValue?.stock || 0);
+    const variantMode = variantRows !== null;
+    const variantsLoading = open && variantsLoadedFor !== variantsKey;
     const options = optionsQuery.data;
     const level1Options = options?.categories ?? [];
     const level2Options = childrenOf(level1Options, watch("category_level_1"));
@@ -183,7 +259,7 @@ export default function ProductForm({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B1B24]/35 p-4">
-            <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#FFD4E1] bg-white p-6 shadow-[0_25px_60px_rgba(43,27,36,0.22)]">
+            <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-[#FFD4E1] bg-white p-6 shadow-[0_25px_60px_rgba(43,27,36,0.22)]">
                 <h3 className="text-2xl font-semibold text-[#2B1B24]">
                     {mode === "create" ? "Thêm sản phẩm" : "Chỉnh sửa sản phẩm"}
                 </h3>
@@ -194,6 +270,17 @@ export default function ProductForm({
                 <form
                     className="mt-5 grid gap-4"
                     onSubmit={handleSubmit(async (values) => {
+                        if (variantsLoading) return;
+                        const rows = variantRows ?? [];
+                        if (variantMode) {
+                            setVariantsSubmitted(true);
+                            const checked = validateVariantRows(rows);
+                            setVariantErrors(checked);
+                            if (hasVariantErrors(checked)) {
+                                setSubmitError("Còn ô phân loại chưa hợp lệ, xem các ô báo đỏ.");
+                                return;
+                            }
+                        }
                         try {
                             setSubmitting(true);
                             setSubmitError("");
@@ -203,6 +290,14 @@ export default function ProductForm({
                                 values.original_price === undefined
                                     ? null
                                     : Number(values.original_price);
+                            const variants = variantMode ? toVariantPayload(rows) : undefined;
+                            // Bán theo biến thể: giá cấp sản phẩm = phân loại đang bán đầu tiên, tồn kho = tổng. Backend
+                            // mới tự tính lại từ `variants`; gửi kèm để backend cũ (bỏ qua `variants`) vẫn lưu đúng giá.
+                            const sourceIndex = rows.findIndex((row) => row.isSellable);
+                            const priceSource = variants ? variants[sourceIndex >= 0 ? sourceIndex : 0] : undefined;
+                            const salePrice = priceSource ? priceSource.salePrice : Number(values.sale_price);
+                            const originalPrice = priceSource ? (priceSource.originalPrice ?? null) : normalizedOriginalPrice;
+                            const initialStock = variants ? totalStock(rows) : Number(values.stock || 0);
 
                             const payload: AdminProductFormPayload = {
                                 name: values.name,
@@ -215,11 +310,13 @@ export default function ProductForm({
                                 category_level_4: values.category_level_4 || "",
                                 product_type: values.category_level_4 || "",
                                 benefits: values.benefits || "",
-                                sale_price: Number(values.sale_price),
-                                original_price: normalizedOriginalPrice,
+                                sale_price: salePrice,
+                                original_price: originalPrice,
                                 // Khi sửa không gửi `stock`: PATCH /:id ghi đè số tuyệt đối, có thể xoá mất phần
-                                // đơn vừa giữ hàng. Tồn kho khi sửa đổi bằng số cộng/trừ (stockDelta).
-                                ...(isEdit ? {} : { stock: Number(values.stock || 0) }),
+                                // đơn vừa giữ hàng. Tồn kho khi sửa đổi bằng số cộng/trừ (stockDelta), hoặc nằm
+                                // trong từng phân loại (`variants[].stockQuantity`).
+                                ...(isEdit ? {} : { stock: initialStock }),
+                                ...(variants ? { variants } : {}),
                                 image_url: values.image_url || "",
                                 description: values.description || "",
                                 shortDescription: values.shortDescription || "",
@@ -230,15 +327,36 @@ export default function ProductForm({
                             };
                             await onSubmit({
                                 payload,
-                                stockDelta: isEdit ? Number(values.stockDelta || 0) : 0,
+                                // Bán theo biến thể: không chỉnh tồn kho cấp sản phẩm (sẽ lệch tổng các phân loại).
+                                stockDelta: isEdit && !variantMode ? Number(values.stockDelta || 0) : 0,
                             });
+                            // Lần mở sau đọc lại phân loại mới từ máy chủ (không dựng bảng từ bản cũ trong cache);
+                            // form flash sale cũng tra lại giá / tồn kho của phân loại.
+                            queryClient.removeQueries({ queryKey: ["admin-product-detail", productCode] });
+                            void queryClient.invalidateQueries({ queryKey: ["admin-flash-sale-product", productCode] });
                             onClose();
                         } catch (requestError) {
-                            setSubmitError(
-                                requestError instanceof Error
-                                    ? requestError.message
-                                    : "Không lưu được sản phẩm.",
-                            );
+                            const titleOf = (variantId: string) =>
+                                [...removedRows, ...rows].find((row) => row.variantId === variantId)?.title;
+                            const mapped = mapProductSaveError(requestError, titleOf);
+                            setSubmitError(mapped.message);
+                            // Tồn kho phân loại vừa đổi (đơn mới giữ hàng, người khác vừa sửa): nạp số hiện tại vào dòng đó,
+                            // lần lưu sau so với số mới; ô tồn kho báo lỗi để quản trị nhập lại nếu cần.
+                            if (mapped.variantId && mapped.current !== undefined) {
+                                const reloaded = applyStockChanged(rows, mapped.variantId, mapped.current);
+                                setVariantRows(reloaded.rows);
+                                setVariantErrors((prev) => ({ ...prev, rows: { ...prev.rows, ...reloaded.errors } }));
+                            }
+                            // Máy chủ không cho xoá phân loại đang được dùng: đưa (các) dòng đã bỏ trở lại bảng.
+                            if (getApiErrorInfo(requestError).code === "VARIANT_IN_USE" && removedRows.length) {
+                                const restore = mapped.variantId
+                                    ? removedRows.filter((row) => row.variantId === mapped.variantId)
+                                    : removedRows;
+                                if (restore.length) {
+                                    setVariantRows((prev) => [...(prev ?? []), ...restore].sort(byVariantId));
+                                    setRemovedRows((prev) => prev.filter((row) => !restore.includes(row)));
+                                }
+                            }
                         } finally {
                             setSubmitting(false);
                         }
@@ -347,48 +465,74 @@ export default function ProductForm({
                                 placeholder="VD: Làm sạch da"
                             />
                         </Field>
-                        <Field label="Giá bán" error={errors.sale_price?.message}>
-                            <input
-                                {...register("sale_price")}
-                                className={inputClass}
-                                type="number"
-                                min={0}
-                            />
-                        </Field>
-                        <Field
-                            label="Giá gốc"
-                            error={errors.original_price?.message as string}>
-                            <input
-                                {...register("original_price")}
-                                className={inputClass}
-                                type="number"
-                                min={0}
-                                placeholder="Bỏ trống nếu không có"
-                            />
-                        </Field>
-                        {isEdit ? (
-                            <Field
-                                label={`Nhập thêm / xuất bớt (đang còn ${currentStock.toLocaleString("vi-VN")})`}
-                                error={errors.stockDelta?.message}
-                                hint="Số dương để nhập thêm, số âm để xuất bớt; để 0 nếu không đổi tồn kho.">
-                                <input
-                                    {...register("stockDelta")}
-                                    className={inputClass}
-                                    type="number"
-                                    step={1}
-                                />
-                            </Field>
-                        ) : (
-                            <Field label="Tồn kho ban đầu" error={errors.stock?.message}>
-                                <input
-                                    {...register("stock")}
-                                    className={inputClass}
-                                    type="number"
-                                    min={0}
-                                />
-                            </Field>
+                        {variantMode || variantsLoading ? null : (
+                            <>
+                                <Field label="Giá bán" error={errors.sale_price?.message}>
+                                    <input
+                                        {...register("sale_price")}
+                                        className={inputClass}
+                                        type="number"
+                                        min={0}
+                                    />
+                                </Field>
+                                <Field
+                                    label="Giá gốc"
+                                    error={errors.original_price?.message as string}>
+                                    <input
+                                        {...register("original_price")}
+                                        className={inputClass}
+                                        type="number"
+                                        min={0}
+                                        placeholder="Bỏ trống nếu không có"
+                                    />
+                                </Field>
+                                {isEdit ? (
+                                    <Field
+                                        label={`Nhập thêm / xuất bớt (đang còn ${currentStock.toLocaleString("vi-VN")})`}
+                                        error={errors.stockDelta?.message}
+                                        hint="Số dương để nhập thêm, số âm để xuất bớt; để 0 nếu không đổi tồn kho.">
+                                        <input
+                                            {...register("stockDelta")}
+                                            className={inputClass}
+                                            type="number"
+                                            step={1}
+                                        />
+                                    </Field>
+                                ) : (
+                                    <Field label="Tồn kho ban đầu" error={errors.stock?.message}>
+                                        <input
+                                            {...register("stock")}
+                                            className={inputClass}
+                                            type="number"
+                                            min={0}
+                                        />
+                                    </Field>
+                                )}
+                            </>
                         )}
                     </div>
+
+                    {variantsLoading && isEdit && detailQuery.isError && !detailQuery.isFetching ? (
+                        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFE7EE] px-4 py-3 text-sm text-[#B14063]">
+                            <span>Không tải được phân loại của sản phẩm nên chưa lưu được. Hãy thử lại.</span>
+                            <button
+                                type="button"
+                                onClick={() => void detailQuery.refetch()}
+                                className="rounded-xl border border-[#F999B7] bg-white px-3 py-1.5 text-xs font-semibold text-[#B14063]">
+                                Thử lại
+                            </button>
+                        </div>
+                    ) : variantsLoading ? (
+                        <p className="rounded-2xl bg-[#FFF7FA] px-4 py-3 text-sm text-[#7A6A70]">Đang tải phân loại của sản phẩm...</p>
+                    ) : variantMode ? (
+                        <ProductVariantsTable
+                            rows={variantRows ?? []}
+                            onChange={changeVariantRows}
+                            errors={variantErrors.rows}
+                            formError={variantErrors.form}
+                            disabled={submitting}
+                        />
+                    ) : null}
 
                     {optionsQuery.isError ? (
                         <p className="text-xs text-[#7A6A70]">
@@ -485,7 +629,7 @@ export default function ProductForm({
                         </button>
                         <button
                             type="submit"
-                            disabled={submitting}
+                            disabled={submitting || variantsLoading}
                             className="rounded-xl bg-[#F999B7] px-5 py-2 text-sm font-semibold text-white disabled:opacity-65">
                             {submitting ? "Đang lưu..." : "Lưu sản phẩm"}
                         </button>
