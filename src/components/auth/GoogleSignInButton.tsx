@@ -6,6 +6,8 @@ interface GoogleSignInButtonProps {
     text?: "signin_with" | "signup_with" | "continue_with" | "signin";
     // Đường dẫn trong frontend muốn quay về sau khi đăng nhập xong.
     redirect?: string;
+    /** Lựa chọn "Ghi nhớ đăng nhập" của trang đăng nhập; bỏ trống thì backend giữ mặc định (ghi nhớ). */
+    remember?: boolean;
     className?: string;
 }
 
@@ -21,6 +23,7 @@ const labels: Record<NonNullable<GoogleSignInButtonProps["text"]>, string> = {
 export default function GoogleSignInButton({
     text = "signin_with",
     redirect,
+    remember,
     className = "",
 }: GoogleSignInButtonProps) {
     const handleClick = () => {
@@ -29,6 +32,7 @@ export default function GoogleSignInButton({
         if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
             target.searchParams.set("redirect", redirect);
         }
+        if (remember !== undefined) target.searchParams.set("remember", remember ? "1" : "0");
         window.location.href = target.toString();
     };
 

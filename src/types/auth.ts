@@ -36,6 +36,8 @@ export interface User {
 export interface AuthPayload {
     email: string;
     password: string;
+    /** Ghi nhớ đăng nhập: giữ phiên khi đóng trình duyệt (tối đa 30 ngày); `false` thì đóng trình duyệt là đăng xuất. */
+    rememberMe?: boolean;
 }
 
 export interface RegisterPayload {
