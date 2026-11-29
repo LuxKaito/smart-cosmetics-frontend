@@ -74,6 +74,15 @@ function formatPrice(value: string | number | undefined | null) {
 // Ảnh trong thẻ: rộng tối đa ~280px trên điện thoại (băng chuyền 78vw), ~240px trên màn hình lớn.
 const CARD_IMAGE_SIZES = "(max-width: 640px) 78vw, 240px";
 
+/** Số gọn cho thẻ sản phẩm, kiểu sàn thương mại điện tử: 950, 1,2k, 324,2k, 1,5tr. */
+const formatCompactCount = (value: number) => {
+    const short = (number: number, unit: string) =>
+        `${(Math.floor(number * 10) / 10).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}${unit}`;
+    if (value >= 1_000_000) return short(value / 1_000_000, "tr");
+    if (value >= 1_000) return short(value / 1_000, "k");
+    return value.toLocaleString("vi-VN");
+};
+
 export default function ProductCard({
     item,
     realDataOnly = false,
@@ -348,11 +357,17 @@ export default function ProductCard({
                             </span>
                         ) : null}
                         {hasReviewCount ? (
-                            <span className="review-count">({reviewCount})</span>
+                            <span
+                                className="review-count"
+                                title={`${reviewCount.toLocaleString("vi-VN")} đánh giá`}>
+                                ({formatCompactCount(reviewCount)})
+                            </span>
                         ) : null}
                         {hasSoldCount ? (
-                            <span className="monthly-pay">
-                                Đã bán {soldCount.toLocaleString("vi-VN")}
+                            <span
+                                className="monthly-pay"
+                                title={`Đã bán ${soldCount.toLocaleString("vi-VN")}`}>
+                                Đã bán {formatCompactCount(soldCount)}
                             </span>
                         ) : null}
                     </div>
