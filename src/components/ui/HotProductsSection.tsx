@@ -3,40 +3,82 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
 import { canOptimizeImage } from "../../lib/images";
-import type { SubcategoryGroup } from "../home/homeQueries";
+import type { CollectionSummary } from "../../lib/catalogLinks";
+import type { ContentBanner } from "../../services/contentService";
+import { fetchProducts } from "../../services/productService";
+import {
+    autoHotGroups,
+    bannerHotGroups,
+    HOME_STALE_TIME_MS,
+    HOT_MAX_GROUPS,
+    homeQueryKeys,
+    mergeHotGroups,
+    PRODUCTS_PER_HOT_GROUP,
+    type HotGroup,
+    type SubcategoryGroup,
+} from "../home/homeQueries";
+import type { Product } from "../../types/product";
 import ProductCard from "./ProductCard";
 
-/** Số nhóm tối đa (2 nhóm mỗi trang) và số sản phẩm hiện trong mỗi nhóm. */
-const MAX_GROUPS = 12;
-const PRODUCTS_PER_GROUP = 2;
+type CollectionProducts = { data: Product[] | undefined; isPending: boolean };
+
+// Hàm cố định (không tạo lại mỗi lần dựng) để `useQueries` chỉ trả mảng mới khi kết quả truy vấn đổi.
+const combineProducts = (results: CollectionProducts[]) =>
+    results.map(({ data, isPending }) => ({ data, isPending }));
 
 /**
- * "LuxBerry có gì HOT?": mỗi nhóm là một danh mục con (cây `GET /products/categories`), xếp theo lượt bán; sản phẩm
- * là các sản phẩm bán chạy nhất của nhóm (`sort=-soldCount`), ảnh nhóm là ảnh sản phẩm bán chạy nhất.
- * Chỉ lấy nhóm có đủ 2 sản phẩm để hai thẻ trong nhóm luôn cân nhau.
+ * "LuxBerry có gì HOT?". Thẻ admin đặt (banner vị trí HOT đang hiện, theo thứ tự) đứng trước: ảnh banner, dòng nhỏ là
+ * `caption` (trống thì tên danh mục cha), tiêu đề là tên danh mục của liên kết `/collections/{slug}`, 2 sản phẩm bán chạy
+ * nhất của danh mục đó (`GET /products?collection={slug}&sort=-soldCount&limit=2`). Nhóm tự động (danh mục con xếp theo
+ * lượt bán, ảnh = sản phẩm bán chạy nhất, chỉ nhóm đủ 2 sản phẩm) lấp phần còn lại, bỏ nhóm trùng danh mục; tổng ≤ 12.
+ * Thẻ admin luôn hiện (kể cả khi danh mục chưa đủ 2 sản phẩm): admin đã chọn đặt thẻ đó.
  */
 export default function HotProductsSection({
     groups,
+    banners = [],
+    collections,
 }: {
     groups: SubcategoryGroup[];
+    /** Banner HOT đang hiện (đã sắp theo thứ tự). */
+    banners?: ContentBanner[];
+    /** `collections` của cây danh mục: tên danh mục / danh mục cha theo slug. */
+    collections?: CollectionSummary[];
 }) {
     const [activePage, setActivePage] = useState(0);
 
-    const populatedGroups = useMemo(
-        () =>
-            groups
-                .filter((group) => group.products.length >= PRODUCTS_PER_GROUP)
-                .slice(0, MAX_GROUPS)
-                .map((group) => ({
-                    ...group,
-                    products: group.products.slice(0, PRODUCTS_PER_GROUP),
-                })),
-        [groups],
+    const bannerGroups = useMemo(() => bannerHotGroups(banners, collections), [banners, collections]);
+    const productQueries = useQueries({
+        queries: bannerGroups.map((group) => ({
+            queryKey: homeQueryKeys.hotCollectionProducts(group.slug ?? ""),
+            queryFn: async () =>
+                (
+                    await fetchProducts({
+                        collection: group.slug ?? "",
+                        sort: "-soldCount",
+                        limit: PRODUCTS_PER_HOT_GROUP,
+                        inStock: true,
+                    })
+                ).items.slice(0, PRODUCTS_PER_HOT_GROUP),
+            staleTime: HOME_STALE_TIME_MS,
+        })),
+        combine: combineProducts,
+    });
+
+    const populatedGroups = useMemo(() => {
+        const filled = bannerGroups.map((group, index) => ({
+            ...group,
+            products: productQueries[index]?.data ?? [],
+        }));
+        return mergeHotGroups(filled, autoHotGroups(groups), HOT_MAX_GROUPS);
+    }, [bannerGroups, groups, productQueries]);
+    const loadingKeys = new Set(
+        bannerGroups.filter((_, index) => productQueries[index]?.isPending).map((group) => group.key),
     );
 
     const pages = useMemo(() => {
-        const result: (typeof populatedGroups)[] = [];
+        const result: HotGroup[][] = [];
         for (let index = 0; index < populatedGroups.length; index += 2) {
             result.push(populatedGroups.slice(index, index + 2));
         }
@@ -90,38 +132,44 @@ export default function HotProductsSection({
                             <article className="hot-products-group" key={group.key}>
                                 <Link
                                     href={group.href}
-                                    className="hot-products-banner hot-products-banner--product"
-                                    aria-label={`Xem ${group.subcategory}`}>
+                                    className={`hot-products-banner ${
+                                        group.isBanner ? "hot-products-banner--admin" : "hot-products-banner--product"
+                                    }`}
+                                    aria-label={`Xem ${group.title}`}>
                                     {group.image ? (
                                         <Image
                                             src={group.image}
                                             alt=""
                                             fill
-                                            sizes="(max-width: 720px) 45vw, 280px"
+                                            sizes="(max-width: 720px) 90vw, 560px"
                                             className="hot-products-banner-image"
                                             unoptimized={!canOptimizeImage(group.image)}
                                         />
                                     ) : null}
                                     <span className="hot-products-banner-caption">
-                                        <small>{group.category}</small>
-                                        <strong>{group.subcategory}</strong>
+                                        {group.caption ? <small>{group.caption}</small> : null}
+                                        <strong>{group.title}</strong>
                                     </span>
                                 </Link>
 
                                 <div className="hot-products-group-heading">
-                                    <h3>{group.subcategory}</h3>
+                                    <h3>{group.title}</h3>
                                     <Link href={group.href} className="view-more-action">Xem thêm</Link>
                                 </div>
 
-                                <div className="hot-products-items">
-                                    {group.products.map((product, index) => (
-                                        <ProductCard
-                                            key={`${product._id || product.id || product.name}-${index}`}
-                                            item={product}
-                                            realDataOnly
-                                            showOfficialBadge
-                                        />
-                                    ))}
+                                <div className="hot-products-items" aria-busy={loadingKeys.has(group.key)}>
+                                    {loadingKeys.has(group.key)
+                                        ? Array.from({ length: PRODUCTS_PER_HOT_GROUP }, (_, index) => (
+                                              <div className="hot-products-skeleton" key={index} aria-hidden="true" />
+                                          ))
+                                        : group.products.map((product, index) => (
+                                              <ProductCard
+                                                  key={`${product._id || product.id || product.name}-${index}`}
+                                                  item={product}
+                                                  realDataOnly
+                                                  showOfficialBadge
+                                              />
+                                          ))}
                                 </div>
                             </article>
                         ))}

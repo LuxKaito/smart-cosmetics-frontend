@@ -3,8 +3,40 @@ import type { Pagination } from "./api";
 // POLICY: trang chính sách (đổi trả…), đọc theo slug, ví dụ slug chinh-sach-doi-tra (trang /policies/returns).
 export type AdminPostType = "NEWS" | "REVIEW" | "POLICY";
 export type AdminPostStatus = "DRAFT" | "PUBLISHED";
-// BESTSELLER: ảnh bên trái mục "Top bán chạy" của trang chủ.
-export type AdminBannerPosition = "HERO" | "BRAND" | "PROMO" | "BESTSELLER";
+// Trạng thái tính ra của bài: SCHEDULED = status PUBLISHED nhưng `publishedAt` còn ở tương lai (khách chưa thấy).
+export type PostDisplayStatus = "DRAFT" | "SCHEDULED" | "PUBLISHED";
+// Bộ lọc trạng thái của GET /admin/content/posts (SCHEDULED: PUBLISHED + publishedAt > now).
+export type AdminPostStatusFilter = PostDisplayStatus;
+// Ô banner của trang chủ (backend `BANNER_SLOTS`). BESTSELLER: ảnh bên trái mục "Top bán chạy"; HOT: thẻ của
+// "LuxBerry có gì HOT?" (liên kết bắt buộc là một danh mục).
+export type AdminBannerPosition = "HERO" | "PROMO" | "HOT" | "BESTSELLER" | "BRAND";
+// Trạng thái tính ra của banner (không lưu): tắt · chưa tới giờ · đã hết giờ · đang hiện.
+export type BannerDisplayStatus = "LIVE" | "SCHEDULED" | "EXPIRED" | "DISABLED";
+// Ô trống thì trang chủ: ảnh mặc định · lấy tự động · ẩn · giữ cách hiện nay.
+export type BannerSlotFallback = "DEFAULT_IMAGE" | "AUTO" | "HIDDEN" | "KEEP";
+
+/** Một ô banner của trang chủ (GET /admin/content/slots), theo thứ tự trên trang. */
+export interface BannerSlot {
+    position: AdminBannerPosition;
+    label: string;
+    /** Số banner hiện cùng lúc tối đa. */
+    limit: number;
+    /** Rộng / cao, ví dụ 2/5 = 0.4. */
+    aspectRatio: number;
+    recommendedSize: { width: number; height: number };
+    fallback: BannerSlotFallback;
+    requiresCollectionLink: boolean;
+    /** Đang hiện lúc này. */
+    liveCount: number;
+    /** Đang bật nhưng chưa tới giờ. */
+    scheduledCount: number;
+}
+
+export interface BannerSlotsResult {
+    items: BannerSlot[];
+    /** Bài ghim ở "Góc làm đẹp": tối đa `limit` (8), đang ghim `count`. */
+    postPins: { limit: number; count: number };
+}
 // TEXT: văn bản thuần của bài cũ (trang chi tiết dựng bố cục theo dòng); HTML: bài soạn bằng trình soạn,
 // catalog đã lọc khi ghi và trang chi tiết lọc lại khi hiển thị.
 export type PostContentFormat = "TEXT" | "HTML";
@@ -23,6 +55,10 @@ export interface AdminPost {
     metaDescription: string;
     status: AdminPostStatus;
     publishedAt?: string | null;
+    /** Thứ tự ghim ở "Góc làm đẹp" (0 trước); null = không ghim. */
+    pinnedOrder: number | null;
+    /** Backend trả; API cũ không có thì tính từ `status` + `publishedAt` (xem `postDisplayStatus`). */
+    displayStatus: PostDisplayStatus;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -39,6 +75,8 @@ export interface AdminPostPayload {
     slogan?: string | null;
     metaDescription?: string | null;
     status: AdminPostStatus;
+    /** ISO 8601; ở tương lai cùng status PUBLISHED = lên lịch đăng. Bỏ trống thì backend lấy lúc xuất bản. */
+    publishedAt?: string;
 }
 
 export interface AdminPostListResult {
@@ -55,23 +93,36 @@ export interface AdminBanner {
     position: AdminBannerPosition;
     sortOrder: number;
     isActive: boolean;
+    /** ISO 8601; null = không giới hạn (banner cũ không có hai trường này). */
+    startsAt: string | null;
+    endsAt: string | null;
+    /** Dòng chữ nhỏ trên thẻ HOT. */
+    caption: string | null;
+    /** Backend trả; API cũ không có thì tính bằng `bannerDisplayStatus`. */
+    displayStatus: BannerDisplayStatus;
     createdAt?: string;
     updatedAt?: string;
 }
 
 export interface AdminBannerPayload {
-    title?: string;
+    /** Bắt buộc khi tạo (làm mô tả ảnh `alt`). */
+    title: string;
     imageUrl: string;
     publicId?: string | null;
     linkUrl?: string;
     position: AdminBannerPosition;
-    sortOrder: number;
+    sortOrder?: number;
     isActive: boolean;
+    startsAt?: string | null;
+    endsAt?: string | null;
+    caption?: string | null;
 }
 
 // Bài viết đã đổi sang dạng mà các component editorial hiển thị (thẻ bài, trang chi tiết).
 export interface EditorialArticle {
     slug: string;
+    /** Loại bài (NEWS → /news, REVIEW → /reviews); thẻ ở trang chủ trộn bài ghim nhiều loại nên cần biết. */
+    type?: AdminPostType;
     title: string;
     summary: string;
     category: string;

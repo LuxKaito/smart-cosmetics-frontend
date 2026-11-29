@@ -29,8 +29,98 @@ export const homeQueryKeys = {
     shopInfo: ["shop-info"] as const,
     deals: ["home-hot-deals", DEAL_POOL] as const,
     newArrivals: ["home-new-arrivals", 20] as const,
-    reviews: ["content-posts", "REVIEW"] as const,
+    /** "Góc làm đẹp": bài ghim + bài review mới nhất. Nằm dưới tiền tố `content-posts` để `revalidateContent` làm mới. */
+    editorial: ["content-posts", "home-editorial"] as const,
+    /** 2 sản phẩm bán chạy nhất của danh mục `slug` cho thẻ HOT do admin đặt. */
+    hotCollectionProducts: (slug: string) => ["home-hot-collection", slug, PRODUCTS_PER_HOT_GROUP] as const,
 };
+
+/** Số nhóm tối đa của "LuxBerry có gì HOT?" (2 nhóm mỗi trang; = giới hạn ô HOT ở backend) và số sản phẩm mỗi nhóm. */
+export const HOT_MAX_GROUPS = 12;
+export const PRODUCTS_PER_HOT_GROUP = 2;
+
+/** Slug trong liên kết `/collections/{slug}` của thẻ HOT (bỏ query / hash); không đúng dạng thì null. */
+export function collectionSlugFromHref(href: string | undefined | null): string | null {
+    const match = /^\/collections\/([^/?#]+)/.exec(href?.trim() ?? "");
+    if (!match) return null;
+    try {
+        return decodeURIComponent(match[1]);
+    } catch {
+        return null;
+    }
+}
+
+/** Một nhóm của "LuxBerry có gì HOT?": nhóm tự động (danh mục con bán chạy) hoặc thẻ admin đặt (banner HOT). */
+export type HotGroup = {
+    key: string;
+    /** Dòng nhỏ trên ảnh (danh mục cha, hoặc `caption` của banner). */
+    caption: string;
+    /** Tên danh mục: chữ to trên ảnh và tiêu đề nhóm. */
+    title: string;
+    href: string;
+    image?: string;
+    /** Ảnh do admin tải lên (phủ kín thẻ), khác ảnh sản phẩm của nhóm tự động. */
+    isBanner: boolean;
+    /** Slug danh mục của nhóm (để bỏ nhóm tự động trùng danh mục với thẻ admin). */
+    slug: string | null;
+    /** Thẻ admin: slug để tải sản phẩm; nhóm tự động: sản phẩm có sẵn. */
+    products: Product[];
+};
+
+type HotBannerSource = { id: string; imageUrl: string; linkUrl: string; title: string; caption: string };
+
+/**
+ * Thẻ admin (banner HOT đang hiện, theo thứ tự) dựng thành nhóm: tiêu đề là tên danh mục trong cây (theo slug của
+ * liên kết), dòng nhỏ là `caption` hoặc tên danh mục cha. Banner trỏ tới danh mục không còn trong cây thì bỏ qua
+ * (link sẽ dẫn tới trang 404). Cây chưa tải được thì chưa dựng thẻ nào.
+ */
+export function bannerHotGroups(banners: HotBannerSource[], collections: CollectionSummary[] | undefined): HotGroup[] {
+    if (!collections?.length) return [];
+    const bySlug = new Map(collections.map((item) => [item.slug, item]));
+    const seen = new Set<string>();
+    const groups: HotGroup[] = [];
+    for (const banner of banners) {
+        const slug = collectionSlugFromHref(banner.linkUrl);
+        const collection = slug ? bySlug.get(slug) : undefined;
+        if (!slug || !collection || seen.has(slug)) continue;
+        seen.add(slug);
+        const parent = collection.parent_slug ? bySlug.get(collection.parent_slug) : undefined;
+        groups.push({
+            key: `banner-${banner.id}`,
+            caption: banner.caption || parent?.name || "",
+            title: collection.name,
+            href: collectionHref(slug),
+            image: banner.imageUrl,
+            isBanner: true,
+            slug,
+            products: [],
+        });
+    }
+    return groups;
+}
+
+/** Nhóm tự động từ `rankSubcategories` (chỉ nhóm có đủ 2 sản phẩm để hai thẻ trong nhóm luôn cân nhau). */
+export function autoHotGroups(groups: SubcategoryGroup[]): HotGroup[] {
+    return groups
+        .filter((group) => group.products.length >= PRODUCTS_PER_HOT_GROUP)
+        .map((group) => ({
+            key: group.key,
+            caption: group.category,
+            title: group.subcategory,
+            href: group.href,
+            image: group.image,
+            isBanner: false,
+            slug: collectionSlugFromHref(group.href),
+            products: group.products.slice(0, PRODUCTS_PER_HOT_GROUP),
+        }));
+}
+
+/** Thẻ admin đứng trước, nhóm tự động lấp phần còn lại (bỏ nhóm trùng danh mục với thẻ admin), tổng ≤ `limit`. */
+export function mergeHotGroups(bannerGroups: HotGroup[], autoGroups: HotGroup[], limit = HOT_MAX_GROUPS): HotGroup[] {
+    const taken = new Set(bannerGroups.map((group) => group.slug).filter(Boolean));
+    const rest = autoGroups.filter((group) => !group.slug || !taken.has(group.slug));
+    return [...bannerGroups, ...rest].slice(0, limit);
+}
 
 export type CategoryTree = {
     categories: string[];

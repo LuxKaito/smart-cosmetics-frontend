@@ -9,7 +9,7 @@ import FlashDeals from "../ui/FlashDeals";
 import FlashSaleSection from "../flash-sale/FlashSaleSection";
 import { flashSaleTargetIso, useCurrentFlashSale } from "../../hooks/useFlashSale";
 import EditorialSection from "../editorial/EditorialSection";
-import { fetchPostArticles } from "../../services/contentService";
+import { fetchHomeEditorialArticles } from "../../services/contentService";
 import { fetchProducts } from "../../services/productService";
 import { canOptimizeImage } from "../../lib/images";
 import { uiImage } from "../../lib/media/uiImage";
@@ -129,11 +129,14 @@ export function HomeNewArrivals() {
     );
 }
 
-/** Bài review mới nhất; chỉ lấy từ API nội dung, lỗi hoặc chưa có bài thì ẩn mục. */
+/**
+ * "Góc làm đẹp": bài admin ghim (theo thứ tự ghim) rồi bài review mới nhất lấp cho đủ 8, không trùng; chỉ lấy từ API
+ * nội dung, lỗi hoặc chưa có bài thì ẩn mục. Bài ghim có thể là tin tức nên link theo loại của từng bài.
+ */
 export function HomeEditorial() {
     const { data: articles = [] } = useQuery({
-        queryKey: homeQueryKeys.reviews,
-        queryFn: () => fetchPostArticles("REVIEW", [], 8),
+        queryKey: homeQueryKeys.editorial,
+        queryFn: () => fetchHomeEditorialArticles(),
         staleTime: HOME_STALE_TIME_MS,
     });
 
@@ -145,7 +148,7 @@ export function HomeEditorial() {
                 title="GÓC LÀM ĐẸP LUXBERRY"
                 articles={articles}
                 viewAllHref="/reviews"
-                articleBaseHref="/reviews"
+                articleHref={(article) => `${article.type === "NEWS" ? "/news" : "/reviews"}/${article.slug}`}
             />
         </section>
     );
