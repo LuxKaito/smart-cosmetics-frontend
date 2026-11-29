@@ -17,7 +17,7 @@
 | Tài khoản/đăng nhập | route tương ứng trong `app/`, `components/account/*`, `components/auth/*`, `services/authService.ts`, auth store |
 | Giỏ hàng/checkout/đơn | `app/cart`, `app/checkout`, `components/orders/*`, service/store/type tương ứng |
 | Review/tin/chính sách | `app/reviews`, `app/news`, `app/policies/returns`, `components/editorial/*` |
-| Admin/staff | `app/admin/*` hoặc `app/staff/*`, route `layout.tsx`, component/service cùng domain |
+| Admin/staff | `app/admin/*` (một khung cho cả hai vai trò), `components/admin/adminNav.ts` (menu, quyền, tiêu đề trang), route `layout.tsx`, component/service cùng domain |
 | Chatbot | `app/chatbot/ChatbotWidget.tsx`, `hooks/useChatbot.ts`, `services/chatbotService.ts` |
 
 ## Khi sửa và hoàn tất
