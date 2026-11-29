@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Edit3, LockKeyhole, Plus, Search, ShieldCheck, Unlock, UserCog, UsersRound } from "lucide-react";
+import { Edit3, KeyRound, LockKeyhole, Plus, Search, ShieldCheck, Unlock, UserCog, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import AccountFormDrawer from "../../../components/admin/AccountFormDrawer";
 import AdminFilterBar from "../../../components/admin/AdminFilterBar";
@@ -15,12 +15,29 @@ import {
     adminUserService,
     type AdminUserQuery,
 } from "../../../services/adminUserService";
+import { requestPasswordReset } from "../../../services/authService";
+import { useAuthStore } from "../../../stores/authStore";
 import type { AdminAssignableRole, AdminDepartment, AdminUser, AdminUserPayload } from "../../../types/admin";
 import type { Pagination } from "../../../types/api";
 
 const emptyPagination: Pagination = { page: 1, limit: 10, total: 0, pages: 1 };
 const emptyStats = { total: 0, admins: 0, staff: 0, customers: 0, blocked: 0 };
 const TOAST_OPTIONS = { duration: 1000 };
+// Thông báo đã gửi link hiện lâu hơn các thông báo khác: quản trị cần đọc kịp email đích.
+const RESET_TOAST_OPTIONS = { duration: 4000 };
+
+// Nút thao tác của hàng: "Khóa" là thao tác phá huỷ nên tô đỏ, "Mở khóa" xanh, còn lại trung tính.
+// Không gắn padding ngang ở đây: nút chữ dùng px-3, nút chỉ có biểu tượng dùng w-9 (hai lớp px trùng nhau thì
+// thứ tự trong CSS của Tailwind quyết định, không phải thứ tự trong className).
+const ACTION_BASE =
+    "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border font-semibold transition focus-visible:outline-2 disabled:cursor-not-allowed disabled:border-[#EADDE2] disabled:bg-[#F5F2F3] disabled:text-[#A79BA1]";
+const ACTION_NEUTRAL_COLORS =
+    "border-[#EADDE2] bg-white text-[#2B1B24] hover:bg-[#FFF7FA] focus-visible:outline-[#F999B7]";
+const ACTION_NEUTRAL = `${ACTION_BASE} px-3 ${ACTION_NEUTRAL_COLORS}`;
+const ACTION_ICON = `${ACTION_BASE} w-9 justify-center ${ACTION_NEUTRAL_COLORS}`;
+const ACTION_DANGER =
+    "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 font-semibold text-[#BE123C] transition hover:bg-[#FFE4E6] focus-visible:outline-2 focus-visible:outline-[#BE123C] disabled:cursor-not-allowed disabled:border-[#EADDE2] disabled:bg-[#F5F2F3] disabled:text-[#A79BA1]";
+const ACTION_SAFE = `${ACTION_BASE} px-3 border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7] focus-visible:outline-[#15803D]`;
 
 type RoleFilter = "all" | "admin" | "staff";
 type StatusFilter = "all" | "active" | "blocked";
@@ -39,6 +56,15 @@ export default function AdminUsersPage() {
     const [editingRoleUser, setEditingRoleUser] = useState<AdminUser | null>(null);
     const [blockTarget, setBlockTarget] = useState<AdminUser | null>(null);
     const [savingBlock, setSavingBlock] = useState(false);
+    const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
+    const [sendingReset, setSendingReset] = useState(false);
+    // Người đang đăng nhập (AuthHydrator nạp từ /auth/me). Chưa biết là ai thì khoá nút gửi link ở mọi dòng để không
+    // gửi nhầm cho chính mình: quản trị tự đổi mật khẩu qua "Đổi mật khẩu" ở menu tài khoản.
+    const currentUser = useAuthStore((state) => state.user);
+    const isSelf = (user: AdminUser) =>
+        !currentUser ||
+        Boolean(currentUser._id && user._id && currentUser._id === user._id) ||
+        Boolean(currentUser.email && user.email && currentUser.email.toLowerCase() === user.email.toLowerCase());
 
     const loadUsers = useCallback(async () => {
         try {
@@ -112,6 +138,29 @@ export default function AdminUsersPage() {
         }
     };
 
+    // Dùng lại luồng quên mật khẩu công khai: người dùng tự đặt mật khẩu mới qua link, quản trị không biết mật khẩu.
+    // Máy chủ luôn trả cùng một câu (kể cả khi vượt giới hạn gửi), nên thông báo thành công chỉ xác nhận đã gửi yêu cầu.
+    const sendResetLink = async () => {
+        const email = resetTarget?.email;
+        if (!resetTarget || !email || resetTarget.isBlocked || isSelf(resetTarget)) return;
+        try {
+            setSendingReset(true);
+            await requestPasswordReset({ email });
+            toast.success(`Đã gửi email đặt lại mật khẩu tới ${email}.`, {
+                ...RESET_TOAST_OPTIONS,
+                description: "Link hết hạn sau 30 phút; gửi link mới thì link cũ hết hiệu lực.",
+            });
+            setResetTarget(null);
+        } catch (requestError) {
+            toast.error(
+                requestError instanceof Error ? requestError.message : "Không gửi được email đặt lại mật khẩu.",
+                RESET_TOAST_OPTIONS,
+            );
+        } finally {
+            setSendingReset(false);
+        }
+    };
+
     const saveRole = async ({ role, department }: { role: AdminAssignableRole; department: AdminDepartment | "" }) => {
         if (!editingRoleUser?._id) return;
         try {
@@ -127,6 +176,28 @@ export default function AdminUsersPage() {
             );
             throw requestError;
         }
+    };
+
+    const renderResetButton = (user: AdminUser) => {
+        const disabledReason = isSelf(user)
+            ? currentUser
+                ? 'Tài khoản của bạn: dùng "Đổi mật khẩu" ở menu tài khoản'
+                : "Đang xác định tài khoản đăng nhập..."
+            : user.isBlocked
+              ? "Tài khoản đã khóa: mở khóa trước khi gửi link đặt lại mật khẩu"
+              : "";
+        const label = `Gửi link đặt lại mật khẩu tới ${user.email}`;
+        return (
+            <button
+                type="button"
+                disabled={Boolean(disabledReason)}
+                onClick={() => setResetTarget(user)}
+                title={disabledReason || "Gửi link đặt lại mật khẩu"}
+                aria-label={disabledReason ? `${label} (${disabledReason})` : label}
+                className={ACTION_ICON}>
+                <KeyRound size={15} aria-hidden="true" />
+            </button>
+        );
     };
 
     return (
@@ -187,27 +258,28 @@ export default function AdminUsersPage() {
 
             <section className="overflow-hidden rounded-[20px] border border-[#FFE3EC] bg-white shadow-[0_16px_38px_rgba(43,27,36,0.04)]">
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1180px] table-fixed text-left text-sm">
+                    {/* Tổng cột ~990px: vừa vùng nội dung ở màn 1280px (trừ sidebar 220px), chỉ cuộn ngang khi hẹp hơn. */}
+                    <table className="w-full min-w-[960px] table-fixed text-left text-sm">
                         <colgroup>
-                            <col style={{ width: "220px" }} />
-                            <col style={{ width: "110px" }} />
-                            <col style={{ width: "120px" }} />
-                            <col style={{ width: "220px" }} />
-                            <col style={{ width: "120px" }} />
-                            <col style={{ width: "110px" }} />
-                            <col style={{ width: "110px" }} />
-                            <col style={{ width: "170px" }} />
+                            <col style={{ width: "168px" }} />
+                            <col style={{ width: "124px" }} />
+                            <col style={{ width: "100px" }} />
+                            <col style={{ width: "156px" }} />
+                            <col style={{ width: "108px" }} />
+                            <col style={{ width: "108px" }} />
+                            <col style={{ width: "92px" }} />
+                            <col style={{ width: "136px" }} />
                         </colgroup>
                         <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
                             <tr>
-                                <th className="px-3 py-4">Người dùng</th>
-                                <th className="px-3 py-4">Vai trò</th>
-                                <th className="px-3 py-4">Phòng ban</th>
-                                <th className="px-3 py-4">Email</th>
-                                <th className="px-3 py-4">Số điện thoại</th>
-                                <th className="px-3 py-4">Trạng thái</th>
-                                <th className="px-3 py-4">Ngày tạo</th>
-                                <th className="px-3 py-4 text-center">Thao tác</th>
+                                <th className="px-2.5 py-4">Người dùng</th>
+                                <th className="px-2.5 py-4">Vai trò</th>
+                                <th className="px-2.5 py-4">Phòng ban</th>
+                                <th className="px-2.5 py-4">Email</th>
+                                <th className="px-2.5 py-4">Số điện thoại</th>
+                                <th className="px-2.5 py-4">Trạng thái</th>
+                                <th className="px-2.5 py-4">Ngày tạo</th>
+                                <th className="px-2 py-4 text-right">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F5E5EC]">
@@ -216,25 +288,31 @@ export default function AdminUsersPage() {
                             ) : users.length ? (
                                 users.map((user) => (
                                     <tr key={String(user._id || user.email)} className="hover:bg-[#FFF9FB]">
-                                        <td className="px-3 py-4">
+                                        <td className="px-2.5 py-4">
                                             <div className="min-w-0">
-                                                <p className="max-w-[240px] truncate font-semibold text-[#2B1B24]" title={user.name || "--"}>{user.name || "--"}</p>
-                                                <p className="max-w-[240px] truncate text-xs text-[#7A6A70]" title={user.email}>{user.email}</p>
+                                                <p className="truncate font-semibold text-[#2B1B24]" title={user.name || "--"}>{user.name || "--"}</p>
+                                                <p className="truncate text-xs text-[#7A6A70]" title={user.email}>{user.email}</p>
                                             </div>
                                         </td>
-                                        <td className="px-3 py-4 whitespace-nowrap">{renderRole(user.role)}</td>
-                                        <td className="px-3 py-4 whitespace-nowrap">{renderDepartment(user.department)}</td>
-                                        <td className="px-3 py-4"><span className="block max-w-[240px] truncate" title={user.email}>{user.email}</span></td>
-                                        <td className="px-3 py-4 whitespace-nowrap">{user.phone || "--"}</td>
-                                        <td className="px-3 py-4 whitespace-nowrap">{user.isBlocked ? <StatusBadge tone="red">Đã khóa</StatusBadge> : <StatusBadge tone="green">Hoạt động</StatusBadge>}</td>
-                                        <td className="px-3 py-4 whitespace-nowrap">{user.createdAt ? new Date(user.createdAt).toLocaleDateString("vi-VN") : "--"}</td>
-                                        <td className="px-3 py-4">
-                                            <div className="flex justify-end gap-2">
-                                                <button type="button" disabled={user.role === "admin"} onClick={() => setEditingRoleUser(user)} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24] disabled:opacity-45">
-                                                    <Edit3 size={15} /> Sửa
+                                        <td className="px-2.5 py-4 whitespace-nowrap">{renderRole(user.role)}</td>
+                                        <td className="truncate px-2.5 py-4" title={renderDepartment(user.department)}>{renderDepartment(user.department)}</td>
+                                        <td className="px-2.5 py-4"><span className="block truncate" title={user.email}>{user.email}</span></td>
+                                        <td className="truncate px-2.5 py-4">{user.phone || "--"}</td>
+                                        <td className="px-2.5 py-4 whitespace-nowrap">{user.isBlocked ? <StatusBadge tone="red">Đã khóa</StatusBadge> : <StatusBadge tone="green">Hoạt động</StatusBadge>}</td>
+                                        <td className="px-2.5 py-4 whitespace-nowrap">{user.createdAt ? new Date(user.createdAt).toLocaleDateString("vi-VN") : "--"}</td>
+                                        <td className="px-2 py-4">
+                                            {/* Cột hẹp: nút gọn (biểu tượng + nhãn ngắn), thiếu chỗ thì xuống dòng. */}
+                                            <div className="flex flex-wrap justify-end gap-1.5">
+                                                <button type="button" disabled={user.role === "admin"} onClick={() => setEditingRoleUser(user)} className={ACTION_NEUTRAL}>
+                                                    <Edit3 size={15} aria-hidden="true" /> Sửa
                                                 </button>
-                                                <button type="button" disabled={user.role === "admin"} onClick={() => setBlockTarget(user)} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-[#FFF0F5] px-3 font-semibold text-[#F999B7] disabled:opacity-45">
-                                                    {user.isBlocked ? <Unlock size={15} /> : <LockKeyhole size={15} />}
+                                                {renderResetButton(user)}
+                                                <button
+                                                    type="button"
+                                                    disabled={user.role === "admin"}
+                                                    onClick={() => setBlockTarget(user)}
+                                                    className={user.isBlocked ? ACTION_SAFE : ACTION_DANGER}>
+                                                    {user.isBlocked ? <Unlock size={15} aria-hidden="true" /> : <LockKeyhole size={15} aria-hidden="true" />}
                                                     {user.isBlocked ? "Mở khóa" : "Khóa"}
                                                 </button>
                                             </div>
@@ -270,6 +348,15 @@ export default function AdminUsersPage() {
                 isLoading={savingBlock}
                 onClose={() => setBlockTarget(null)}
                 onConfirm={() => void toggleBlock()}
+            />
+            <ConfirmDialog
+                open={Boolean(resetTarget)}
+                title="Gửi link đặt lại mật khẩu"
+                description={`Gửi email đặt lại mật khẩu tới ${resetTarget?.email || ""}? Người dùng tự đặt mật khẩu mới qua link trong email (hết hạn sau 30 phút).`}
+                confirmLabel="Gửi email"
+                isLoading={sendingReset}
+                onClose={() => setResetTarget(null)}
+                onConfirm={() => void sendResetLink()}
             />
         </div>
     );

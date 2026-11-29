@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarClock, ClipboardList, ContactRound, Home, LogOut, ShieldCheck, Store, X } from "lucide-react";
+import { CalendarClock, ClipboardList, ContactRound, Home, KeyRound, LogOut, ShieldCheck, Store, X } from "lucide-react";
 import { useState } from "react";
 import { logoutUser } from "../../services/authService";
 
@@ -105,6 +105,19 @@ export default function StaffSidebar({ isOpen, isAdmin = false, onClose }: Staff
                             Về trang quản trị
                         </Link>
                     ) : null}
+                    {/* Nhân viên không dùng trang tài khoản của khách: đổi mật khẩu trong khu nhân viên. */}
+                    <Link
+                        href="/staff/account/password"
+                        onClick={onClose}
+                        aria-current={pathname.startsWith("/staff/account/password") ? "page" : undefined}
+                        className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${
+                            pathname.startsWith("/staff/account/password")
+                                ? "bg-[#FFF0F5] text-[#F999B7]"
+                                : "text-[#2B1B24] hover:bg-[#FFF7FA] hover:text-[#F999B7]"
+                        }`}>
+                        <KeyRound size={18} />
+                        Đổi mật khẩu
+                    </Link>
                     <button
                         type="button"
                         onClick={() => void handleLogout()}

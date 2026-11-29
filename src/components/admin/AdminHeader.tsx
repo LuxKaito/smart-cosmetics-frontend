@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Bell, ChevronDown, LogOut, Menu, UserRound } from "lucide-react";
+import { Bell, ChevronDown, KeyRound, LogOut, Menu, UserRound } from "lucide-react";
 import { logoutUser } from "../../services/authService";
 import type { User } from "../../types/auth";
 
@@ -89,11 +90,19 @@ export default function AdminHeader({
                                         </p>
                                     </div>
                                 </div>
+                                {/* Quản trị không có trang tài khoản của khách: đổi mật khẩu ngay trong khu admin. */}
+                                <Link
+                                    href="/admin/account/password"
+                                    onClick={() => setMenuOpen(false)}
+                                    className="mt-2 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-[#2B1B24] hover:bg-[#FFF0F5]">
+                                    <KeyRound size={18} className="text-[#F999B7]" />
+                                    Đổi mật khẩu
+                                </Link>
                                 <button
                                     type="button"
                                     onClick={() => void handleLogout()}
                                     disabled={loggingOut}
-                                    className="mt-2 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-[#F999B7] hover:bg-[#FFF0F5] disabled:opacity-60">
+                                    className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-[#F999B7] hover:bg-[#FFF0F5] disabled:opacity-60">
                                     <LogOut size={18} />
                                     {loggingOut ? "\u0110ang \u0111\u0103ng xu\u1ea5t..." : "\u0110\u0103ng xu\u1ea5t"}
                                 </button>
