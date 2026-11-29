@@ -1,95 +1,107 @@
 "use client";
 
-import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Edit3, EyeOff, PackageOpen, Plus, RotateCcw, Search, Star, Store, TriangleAlert } from "lucide-react";
+import { Suspense, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Edit3, EyeOff, PackageX, Plus, RotateCcw, Star, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import AdminFilterBar from "../../../components/admin/AdminFilterBar";
 import AdminPagination from "../../../components/admin/AdminPagination";
 import ConfirmDialog from "../../../components/admin/ConfirmDialog";
 import ProductForm, { type ProductFormResult } from "../../../components/admin/ProductForm";
-import StatCard from "../../../components/admin/StatCard";
 import StatusBadge from "../../../components/admin/StatusBadge";
+import { KpiCard, KpiRow, count, money } from "../../../components/admin/dashboard/dashboardUi";
+import IconActionButton, { RowActions } from "../../../components/admin/ui/IconActionButton";
+import ListTable, { CELL_MAIN, CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
+import ListToolbar, { ToolbarButton, ToolbarSelect } from "../../../components/admin/ui/ListToolbar";
+import ProductThumb from "../../../components/admin/ui/ProductThumb";
+import StatusTabs from "../../../components/admin/ui/StatusTabs";
+import { pickAllowed, readLimit, useListParams, useSearchParamText } from "../../../hooks/useListParams";
+import { getErrorMessage } from "../../../lib/errors";
 import { adminProductService, type AdminProductQuery } from "../../../services/adminProductService";
 import type { Pagination } from "../../../types/api";
 import type { Product } from "../../../types/product";
 
 const emptyPagination: Pagination = { page: 1, limit: 10, total: 0, pages: 1 };
-const emptyStats = { total: 0, active: 0, hidden: 0, lowStock: 0, outOfStock: 0, bestseller: 0 };
-const emptyFilters = { categories: [] as string[], brands: [] as string[] };
-const money = (value?: number | null) => `${Number(value || 0).toLocaleString("vi-VN")}đ`;
 // Cùng ngưỡng "sắp hết hàng" với backend (LOW_STOCK_THRESHOLD của catalog) để nhãn khớp số liệu ở thẻ thống kê.
 const LOW_STOCK_THRESHOLD = 10;
 const TOAST_OPTIONS = { duration: 1000 };
+const QUERY_KEY = ["admin-products"] as const;
+const TABLE_ID = "admin-products-table";
+const STATUS_VALUES = ["active", "hidden"] as const;
+const DEFAULT_SORT = "-createdAt";
+const SORT_OPTIONS = [
+    { value: "-createdAt", label: "Mới thêm trước" },
+    { value: "-soldCount", label: "Bán chạy nhất" },
+    { value: "stock", label: "Tồn kho thấp nhất" },
+    { value: "name", label: "Tên A → Z" },
+] as const;
+const SORT_VALUES = SORT_OPTIONS.map((option) => option.value);
 
-type StatusFilter = "all" | "active" | "hidden";
+const productId = (product: Product) => String(product._id || product.id || "");
 
 export default function AdminProductsPage() {
-    const [products, setProducts] = useState<Product[]>([]);
-    const [pagination, setPagination] = useState<Pagination>(emptyPagination);
-    const [stats, setStats] = useState(emptyStats);
-    const [filters, setFilters] = useState(emptyFilters);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [query, setQuery] = useState<AdminProductQuery>({ page: 1, limit: 10, sort: "-createdAt" });
-    const [searchText, setSearchText] = useState("");
-    const [status, setStatus] = useState<StatusFilter>("all");
+    return (
+        <Suspense fallback={null}>
+            <ProductsList />
+        </Suspense>
+    );
+}
+
+/**
+ * Sản phẩm (quyền `product.update`): tab Tất cả / Đang kinh doanh / Đã ẩn có số đếm, thanh công cụ (tìm, danh mục,
+ * thương hiệu, sắp xếp) trên URL. Thẻ số liệu chỉ còn việc cần để ý về kho và hàng bán chạy; `stats` không theo bộ lọc.
+ */
+function ProductsList() {
+    const queryClient = useQueryClient();
+    const params = useListParams();
+    const [searchText, setSearchText] = useSearchParamText(params);
+    const status = pickAllowed(params.get("status"), STATUS_VALUES);
+    const sort = pickAllowed(params.get("sort"), SORT_VALUES) || DEFAULT_SORT;
+    const category = params.get("category");
+    const brand = params.get("brand");
+    const keyword = params.get("q").trim();
+    const limit = readLimit(params.get("limit"));
+
     const [formOpen, setFormOpen] = useState(false);
     const [formMode, setFormMode] = useState<"create" | "edit">("create");
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
     const [confirmTarget, setConfirmTarget] = useState<Product | null>(null);
     const [saving, setSaving] = useState(false);
 
-    const loadProducts = useCallback(async () => {
-        try {
-            setLoading(true);
-            setError("");
-            const response = await adminProductService.list(query);
-            setProducts(response.items || []);
-            setPagination(response.pagination || emptyPagination);
-            setStats(response.stats || emptyStats);
-            setFilters(response.filters || emptyFilters);
-        } catch (requestError) {
-            setError(requestError instanceof Error ? requestError.message : "Không tải được sản phẩm.");
-            setProducts([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [query]);
-
-    useEffect(() => {
-        void loadProducts();
-    }, [loadProducts]);
-
-    const applyFilters = () => {
-        setQuery((prev) => ({
-            ...prev,
-            page: 1,
-            search: searchText.trim() || undefined,
-            isActive: status === "all" ? undefined : status === "active",
-        }));
+    const query: AdminProductQuery = {
+        page: params.page,
+        limit,
+        sort,
+        search: keyword || undefined,
+        category: category || undefined,
+        brand: brand || undefined,
+        isActive: status ? status === "active" : undefined,
     };
-
-    const resetFilters = () => {
-        setSearchText("");
-        setStatus("all");
-        setQuery({ page: 1, limit: pagination.limit || 10, sort: "-createdAt" });
-    };
+    const list = useQuery({
+        queryKey: [...QUERY_KEY, "list", query],
+        queryFn: () => adminProductService.list(query),
+        placeholderData: keepPreviousData,
+    });
+    const stats = list.data?.stats;
+    const products = list.data?.items ?? [];
+    const categoryOptions = list.data?.filters?.categories ?? [];
+    const brandOptions = list.data?.filters?.brands ?? [];
+    const filtered = Boolean(keyword || category || brand || sort !== DEFAULT_SORT);
+    const reload = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
 
     const submitProduct = async ({ payload, stockDelta }: ProductFormResult) => {
         try {
             if (formMode === "create") {
                 await adminProductService.create({ ...payload, stock: payload.stock ?? 0 });
                 toast.success("Đã thêm sản phẩm.", TOAST_OPTIONS);
-            } else if (selectedProduct?._id || selectedProduct?.id) {
-                const id = String(selectedProduct._id || selectedProduct.id);
+            } else if (selectedProduct && productId(selectedProduct)) {
+                const id = productId(selectedProduct);
                 await adminProductService.update(id, payload);
                 if (stockDelta !== 0) {
                     // Cộng/trừ ngay trên số hiện có ở máy chủ (PATCH /:id/stock), không ghi đè số tuyệt đối.
                     try {
                         await adminProductService.updateStock(id, stockDelta);
                     } catch (stockError) {
-                        await loadProducts();
+                        await reload();
                         throw new Error(
                             `Đã lưu thông tin sản phẩm nhưng chưa chỉnh được tồn kho: ${
                                 stockError instanceof Error ? stockError.message : "lỗi không xác định"
@@ -100,29 +112,23 @@ export default function AdminProductsPage() {
                 toast.success("Đã cập nhật sản phẩm.", TOAST_OPTIONS);
             }
             setFormOpen(false);
-            await loadProducts();
+            await reload();
         } catch (requestError) {
-            toast.error(
-                requestError instanceof Error ? requestError.message : "Không lưu được sản phẩm.",
-                TOAST_OPTIONS,
-            );
+            toast.error(requestError instanceof Error ? requestError.message : "Không lưu được sản phẩm.", TOAST_OPTIONS);
             throw requestError;
         }
     };
 
     const toggleProductVisibility = async () => {
-        if (!confirmTarget?._id && !confirmTarget?.id) return;
+        if (!confirmTarget || !productId(confirmTarget)) return;
         try {
             setSaving(true);
-            const id = String(confirmTarget._id || confirmTarget.id);
+            const id = productId(confirmTarget);
             if (confirmTarget.isActive === false) await adminProductService.restore(id);
             else await adminProductService.disable(id);
-            toast.success(
-                confirmTarget.isActive === false ? "Đã hiện lại sản phẩm." : "Đã ẩn sản phẩm.",
-                TOAST_OPTIONS,
-            );
+            toast.success(confirmTarget.isActive === false ? "Đã hiện lại sản phẩm." : "Đã ẩn sản phẩm.", TOAST_OPTIONS);
             setConfirmTarget(null);
-            await loadProducts();
+            await reload();
         } catch (requestError) {
             toast.error(
                 requestError instanceof Error ? requestError.message : "Không cập nhật được trạng thái sản phẩm.",
@@ -133,173 +139,217 @@ export default function AdminProductsPage() {
         }
     };
 
-    const categoryOptions = useMemo(() => filters.categories || [], [filters.categories]);
-    const brandOptions = useMemo(() => filters.brands || [], [filters.brands]);
+    const openEdit = (product: Product) => {
+        setSelectedProduct(product);
+        setFormMode("edit");
+        setFormOpen(true);
+    };
 
     return (
-        <div className="min-w-0 space-y-6">
-            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn nút thao tác. */}
-            <div className="flex flex-wrap justify-end gap-3">
-                <button
-                    type="button"
-                    onClick={() => {
-                        setSelectedProduct(null);
-                        setFormMode("create");
-                        setFormOpen(true);
-                    }}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#F999B7] px-6 font-semibold text-white shadow-[0_12px_24px_rgba(249,153,183,0.24)]">
-                    <Plus size={18} />
-                    Thêm sản phẩm
-                </button>
-            </div>
-
-            {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
-
-            <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-                <StatCard label="Tổng sản phẩm" value={String(stats.total)} icon={PackageOpen} />
-                <StatCard label="Đang kinh doanh" value={String(stats.active)} icon={Store} />
-                <StatCard label="Đã ẩn" value={String(stats.hidden)} icon={EyeOff} />
-                <StatCard label="Sắp hết hàng" value={String(stats.lowStock)} icon={TriangleAlert} />
-                <StatCard label="Bestseller" value={String(stats.bestseller)} icon={Star} />
-            </section>
-
-            <AdminFilterBar>
-                <div className="relative">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7A6A70]" size={17} />
-                    <input
-                        value={searchText}
-                        onChange={(event) => setSearchText(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter") applyFilters();
-                        }}
-                        className="admin-input has-left-icon"
-                        placeholder="Tìm theo tên sản phẩm hoặc SKU..."
-                    />
-                </div>
-                <select
-                    value={query.category || ""}
-                    onChange={(event) => setQuery((prev) => ({ ...prev, page: 1, category: event.target.value || undefined }))}
-                    className="admin-input">
-                    <option value="">Tất cả danh mục</option>
-                    {categoryOptions.map((category) => (
-                        <option key={category} value={category}>
-                            {category}
-                        </option>
-                    ))}
-                </select>
-                <select
-                    value={query.brand || ""}
-                    onChange={(event) => setQuery((prev) => ({ ...prev, page: 1, brand: event.target.value || undefined }))}
-                    className="admin-input">
-                    <option value="">Tất cả thương hiệu</option>
-                    {brandOptions.map((brand) => (
-                        <option key={brand} value={brand}>
-                            {brand}
-                        </option>
-                    ))}
-                </select>
-                <select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="admin-input">
-                    <option value="all">Tất cả trạng thái</option>
-                    <option value="active">Đang kinh doanh</option>
-                    <option value="hidden">Đã ẩn</option>
-                </select>
-                <button type="button" onClick={applyFilters} className="h-12 rounded-xl bg-[#F999B7] px-3 font-semibold text-white">
-                    Lọc
-                </button>
-                <button type="button" onClick={resetFilters} className="h-12 rounded-xl border border-[#F999B7] bg-white px-3 font-semibold text-[#F999B7]">
-                    Bỏ lọc
-                </button>
-            </AdminFilterBar>
-
-            <section className="overflow-hidden rounded-[20px] border border-[#FFE3EC] bg-white shadow-[0_16px_38px_rgba(43,27,36,0.04)]">
-                {/* Vừa một khung từ màn 1024px: thương hiệu, danh mục nằm dưới tên; cột theo tỷ lệ. Màn hẹp hơn mới cuộn ngang. */}
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[760px] table-fixed text-left text-sm">
-                        <colgroup>
-                            <col style={{ width: "40%" }} />
-                            <col style={{ width: "12%" }} />
-                            <col style={{ width: "8%" }} />
-                            <col style={{ width: "8%" }} />
-                            <col style={{ width: "14%" }} />
-                            <col style={{ width: "18%" }} />
-                        </colgroup>
-                        <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
-                            <tr>
-                                <th className="px-3 py-4">Sản phẩm</th>
-                                <th className="px-3 py-4">Giá bán</th>
-                                <th className="px-3 py-4">Tồn kho</th>
-                                <th className="px-3 py-4">Đã bán</th>
-                                <th className="px-3 py-4">Trạng thái</th>
-                                <th className="px-3 py-4 text-right">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F5E5EC]">
-                            {loading ? (
-                                <tr><td colSpan={6} className="py-12 text-center text-[#7A6A70]">Đang tải sản phẩm...</td></tr>
-                            ) : products.length ? (
-                                products.map((product) => {
-                                    const id = String(product._id || product.id || "");
-                                    const image = product.image || product.image_url || product.imageUrl || (Array.isArray(product.images) ? product.images[0] : "");
-                                    const stock = Number(product.stock || 0);
-                                    return (
-                                        <tr key={id || product.slug || product.name} className="hover:bg-[#FFF9FB]">
-                                            <td className="px-3 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    {image ? (
-                                                        <Image src={image} alt={product.name} width={48} height={48} className="h-12 w-12 rounded-xl object-cover" />
-                                                    ) : (
-                                                        <div className="h-12 w-12 rounded-xl bg-[#FFF0F5]" />
-                                                    )}
-                                                    <div className="min-w-0">
-                                                        <p className="truncate font-semibold text-[#2B1B24]" title={product.name}>{product.name}</p>
-                                                        <p
-                                                            className="truncate text-xs text-[#7A6A70]"
-                                                            title={[product.brand, product.category_level_2 || product.category_level_1].filter(Boolean).join(" · ")}>
-                                                            {[product.brand, product.category_level_2 || product.category_level_1].filter(Boolean).join(" · ") || "--"}
-                                                        </p>
-                                                        <p className="text-xs text-[#A79BA1]">SKU: {product.sku || id || "--"}</p>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="truncate px-3 py-4 font-bold text-[#F999B7]" title={money(product.sale_price || product.price)}>{money(product.sale_price || product.price)}</td>
-                                            <td className="px-3 py-4 whitespace-nowrap">{stock}</td>
-                                            <td className="px-3 py-4 whitespace-nowrap">{Number(product.soldCount || 0)}</td>
-                                            <td className="px-3 py-4 whitespace-nowrap">{renderProductStatus(product)}</td>
-                                            <td className="px-3 py-4">
-                                                <div className="flex flex-wrap justify-end gap-2">
-                                                    <button type="button" onClick={() => { setSelectedProduct(product); setFormMode("edit"); setFormOpen(true); }} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#EADDE2] px-2.5 font-semibold text-[#2B1B24] hover:bg-[#FFF7FA]">
-                                                        <Edit3 size={14} /> Sửa
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setConfirmTarget(product)}
-                                                        className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 font-semibold transition focus-visible:outline-2 ${
-                                                            product.isActive === false
-                                                                ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7] focus-visible:outline-[#15803D]"
-                                                                : "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] hover:bg-[#FFE4E6] focus-visible:outline-[#BE123C]"
-                                                        }`}>
-                                                        {product.isActive === false ? <RotateCcw size={15} /> : <EyeOff size={15} />}
-                                                        {product.isActive === false ? "Hiện lại" : "Ẩn"}
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })
-                            ) : (
-                                <tr><td colSpan={6} className="py-12 text-center text-[#7A6A70]">Chưa có sản phẩm phù hợp.</td></tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-                <AdminPagination
-                    pagination={pagination}
-                    onPageChange={(page) => setQuery((prev) => ({ ...prev, page }))}
-                    onLimitChange={(limit) => setQuery((prev) => ({ ...prev, page: 1, limit }))}
+        <div className="min-w-0 space-y-5">
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
+            <KpiRow columns={3}>
+                <KpiCard
+                    label="Sắp hết hàng"
+                    value={stats ? count(stats.lowStock) : "--"}
+                    icon={TriangleAlert}
+                    tone="amber"
+                    href="/admin/products?status=active&sort=stock"
+                    sub="Đang bán, tồn kho còn ít"
                 />
-            </section>
+                <KpiCard
+                    label="Hết hàng"
+                    value={stats ? count(stats.outOfStock) : "--"}
+                    icon={PackageX}
+                    tone="rose"
+                    href="/admin/products?status=active&sort=stock"
+                    sub="Đang bán nhưng tồn kho bằng 0"
+                />
+                <KpiCard
+                    label="Bán chạy"
+                    value={stats ? count(stats.bestseller) : "--"}
+                    icon={Star}
+                    tone="pink"
+                    href="/admin/products?sort=-soldCount"
+                    sub="Đạt ngưỡng bán chạy trong Cài đặt"
+                />
+            </KpiRow>
 
-            <ProductForm open={formOpen} mode={formMode} initialValue={selectedProduct} onClose={() => setFormOpen(false)} onSubmit={submitProduct} />
+            <StatusTabs
+                tabs={[
+                    { value: "", label: "Tất cả", count: stats?.total },
+                    { value: "active", label: "Đang kinh doanh", count: stats?.active },
+                    { value: "hidden", label: "Đã ẩn", count: stats?.hidden },
+                ]}
+                value={status}
+                onChange={(value) => params.write({ status: value || null })}
+                label="Lọc sản phẩm theo trạng thái"
+                controls={TABLE_ID}
+            />
+
+            <ListToolbar
+                search={{
+                    value: searchText,
+                    onChange: setSearchText,
+                    placeholder: "Tìm tên, thương hiệu, mã SP, SKU…",
+                    label: "Tìm sản phẩm",
+                }}
+                filtered={filtered}
+                onReset={() => {
+                    setSearchText("");
+                    params.write({ q: null, category: null, brand: null, sort: null });
+                }}
+                actions={
+                    <ToolbarButton
+                        onClick={() => {
+                            setSelectedProduct(null);
+                            setFormMode("create");
+                            setFormOpen(true);
+                        }}>
+                        <Plus size={17} aria-hidden="true" />
+                        Thêm sản phẩm
+                    </ToolbarButton>
+                }>
+                <ToolbarSelect
+                    aria-label="Lọc theo danh mục"
+                    value={category}
+                    onChange={(event) => params.write({ category: event.target.value || null })}>
+                    <option value="">Mọi danh mục</option>
+                    {/* Giá trị trên URL chưa có trong danh sách (đang tải) vẫn phải hiện đúng. */}
+                    {category && !categoryOptions.includes(category) ? <option value={category}>{category}</option> : null}
+                    {categoryOptions.map((option) => (
+                        <option key={option} value={option}>
+                            {option}
+                        </option>
+                    ))}
+                </ToolbarSelect>
+                <ToolbarSelect
+                    aria-label="Lọc theo thương hiệu"
+                    value={brand}
+                    onChange={(event) => params.write({ brand: event.target.value || null })}>
+                    <option value="">Mọi thương hiệu</option>
+                    {brand && !brandOptions.includes(brand) ? <option value={brand}>{brand}</option> : null}
+                    {brandOptions.map((option) => (
+                        <option key={option} value={option}>
+                            {option}
+                        </option>
+                    ))}
+                </ToolbarSelect>
+                <ToolbarSelect
+                    aria-label="Sắp xếp sản phẩm"
+                    value={sort === DEFAULT_SORT ? "" : sort}
+                    onChange={(event) => params.write({ sort: event.target.value || null })}>
+                    {SORT_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value === DEFAULT_SORT ? "" : option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </ToolbarSelect>
+            </ListToolbar>
+
+            {list.isError ? <ListError>{getErrorMessage(list.error, "Không tải được sản phẩm.")}</ListError> : null}
+
+            <ListTable
+                id={TABLE_ID}
+                label="Danh sách sản phẩm"
+                columns={["40%", "12%", "9%", "9%", "14%", 100]}
+                busy={list.isFetching}
+                head={
+                    <tr>
+                        <th className={TH}>Sản phẩm</th>
+                        <th className={`${TH} text-right`}>Giá bán</th>
+                        <th className={`${TH} text-right`}>Tồn kho</th>
+                        <th className={`${TH} text-right`}>Đã bán</th>
+                        <th className={TH}>Trạng thái</th>
+                        <th className={`${TH} text-right`}>
+                            <span className="sr-only">Thao tác</span>
+                        </th>
+                    </tr>
+                }
+                footer={
+                    <AdminPagination
+                        pagination={list.data?.pagination ?? { ...emptyPagination, limit }}
+                        onPageChange={params.setPage}
+                        onLimitChange={(next) => params.write({ limit: next === 10 ? null : next })}
+                    />
+                }>
+                {list.isPending ? (
+                    <TableMessageRow colSpan={6}>Đang tải sản phẩm...</TableMessageRow>
+                ) : products.length ? (
+                    products.map((product) => {
+                        const id = productId(product);
+                        const stock = Number(product.stock || 0);
+                        const hidden = product.isActive === false;
+                        const meta = [product.brand, product.category_level_2 || product.category_level_1, product.sku || id]
+                            .filter(Boolean)
+                            .join(" · ");
+                        return (
+                            <tr key={id || product.slug || product.name} className={ROW}>
+                                <td className={TD}>
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <ProductThumb src={product.image} />
+                                        <div className="min-w-0">
+                                            <span className={CELL_MAIN} title={product.name}>
+                                                {product.name}
+                                            </span>
+                                            <span className={CELL_SUB} title={meta}>
+                                                {meta || "--"}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td className={`${TD} truncate text-right font-semibold tabular-nums text-[#2B1B24]`}>
+                                    {money(product.sale_price || product.price || 0)}
+                                </td>
+                                <td
+                                    className={`${TD} text-right tabular-nums ${
+                                        !hidden && stock <= 0
+                                            ? "font-semibold text-[#BE123C]"
+                                            : !hidden && stock <= LOW_STOCK_THRESHOLD
+                                              ? "font-semibold text-amber-700"
+                                              : "text-[#2B1B24]"
+                                    }`}>
+                                    {count(stock)}
+                                </td>
+                                <td className={`${TD} text-right tabular-nums text-[#2B1B24]`}>{count(Number(product.soldCount || 0))}</td>
+                                <td className={TD}>{renderProductStatus(product)}</td>
+                                <td className={TD}>
+                                    <RowActions>
+                                        <IconActionButton label={`Sửa sản phẩm ${product.name}`} icon={Edit3} onClick={() => openEdit(product)} />
+                                        {hidden ? (
+                                            <IconActionButton
+                                                label="Hiện lại sản phẩm"
+                                                icon={RotateCcw}
+                                                tone="success"
+                                                onClick={() => setConfirmTarget(product)}
+                                            />
+                                        ) : (
+                                            <IconActionButton
+                                                label="Ẩn sản phẩm"
+                                                icon={EyeOff}
+                                                tone="danger"
+                                                onClick={() => setConfirmTarget(product)}
+                                            />
+                                        )}
+                                    </RowActions>
+                                </td>
+                            </tr>
+                        );
+                    })
+                ) : (
+                    <TableMessageRow colSpan={6}>
+                        {filtered || status ? "Không có sản phẩm nào khớp bộ lọc." : "Chưa có sản phẩm nào."}
+                    </TableMessageRow>
+                )}
+            </ListTable>
+
+            <ProductForm
+                open={formOpen}
+                mode={formMode}
+                initialValue={selectedProduct}
+                onClose={() => setFormOpen(false)}
+                onSubmit={submitProduct}
+            />
             <ConfirmDialog
                 open={Boolean(confirmTarget)}
                 title={confirmTarget?.isActive === false ? "Hiện lại sản phẩm" : "Ẩn sản phẩm"}

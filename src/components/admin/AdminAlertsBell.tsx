@@ -6,6 +6,7 @@ import { Bell, CalendarClock, ChevronRight, ClipboardCheck, HandCoins } from "lu
 import type { LucideIcon } from "lucide-react";
 import { vietnamToday, vnDateOf } from "../../lib/bookingTime";
 import type { User } from "../../types/auth";
+import { adminOrdersHref } from "../orders/orderStatus";
 import { useStaffSchedule } from "../staff/schedule/useStaffSchedule";
 import { userCan } from "./adminNav";
 import { dashboardScheduleRange, usePendingConfirmationOrders, useRefundRequiredCount } from "./dashboard/dashboardQueries";
@@ -68,10 +69,16 @@ export default function AdminAlertsBell({ user }: { user: User }) {
             key: "pending",
             count: pending.data?.pagination.total ?? 0,
             label: "đơn chờ xác nhận",
-            href: "/admin/orders",
+            href: adminOrdersHref({ status: "PENDING_CONFIRMATION" }),
             icon: ClipboardCheck,
         },
-        { key: "refund", count: refunds.data ?? 0, label: "đơn cần hoàn tiền", href: "/admin/orders", icon: HandCoins },
+        {
+            key: "refund",
+            count: refunds.data ?? 0,
+            label: "đơn cần hoàn tiền",
+            href: adminOrdersHref({ payment: "refund" }),
+            icon: HandCoins,
+        },
         {
             key: "appointments",
             count: upcomingToday,

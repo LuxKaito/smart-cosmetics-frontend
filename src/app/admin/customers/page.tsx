@@ -1,181 +1,210 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { Eye, LockKeyhole, Search, ShieldCheck, UserRound, UsersRound } from "lucide-react";
-import AdminFilterBar from "../../../components/admin/AdminFilterBar";
+import { Suspense } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Eye, MailCheck, MailWarning, UsersRound } from "lucide-react";
 import AdminPagination from "../../../components/admin/AdminPagination";
-import StatCard from "../../../components/admin/StatCard";
 import StatusBadge from "../../../components/admin/StatusBadge";
-import {
-    staffCustomerService,
-    type StaffCustomerQuery,
-} from "../../../services/staffCustomerService";
+import { KpiCard, KpiRow, count, pct } from "../../../components/admin/dashboard/dashboardUi";
+import IconActionButton, { RowActions } from "../../../components/admin/ui/IconActionButton";
+import ListTable, { CELL_MAIN, CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
+import ListToolbar, { ToolbarSelect } from "../../../components/admin/ui/ListToolbar";
+import StatusTabs from "../../../components/admin/ui/StatusTabs";
+import { pickAllowed, readLimit, useListParams, useSearchParamText } from "../../../hooks/useListParams";
+import { getErrorMessage } from "../../../lib/errors";
+import { staffCustomerService, type StaffCustomerQuery } from "../../../services/staffCustomerService";
 import type { Pagination } from "../../../types/api";
-import type { StaffCustomer } from "../../../types/staff";
 
 const emptyPagination: Pagination = { page: 1, limit: 10, total: 0, pages: 1 };
-const emptyStats = { total: 0, active: 0, blocked: 0, verified: 0, unverified: 0 };
+const STATUS_VALUES = ["active", "blocked"] as const;
+const VERIFIED_VALUES = ["yes", "no"] as const;
+const TABLE_ID = "admin-customers-table";
 
-type StatusFilter = "all" | "active" | "blocked";
-type VerificationFilter = "all" | "verified" | "unverified";
+const formatDate = (value?: string) => {
+    if (!value) return "--";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "--" : date.toLocaleDateString("vi-VN");
+};
 
-export default function StaffCustomersPage() {
-    const [customers, setCustomers] = useState<StaffCustomer[]>([]);
-    const [pagination, setPagination] = useState<Pagination>(emptyPagination);
-    const [stats, setStats] = useState(emptyStats);
-    const [query, setQuery] = useState<StaffCustomerQuery>({ page: 1, limit: 10 });
-    const [searchText, setSearchText] = useState("");
-    const [status, setStatus] = useState<StatusFilter>("all");
-    const [verification, setVerification] = useState<VerificationFilter>("all");
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+export default function AdminCustomersPage() {
+    return (
+        <Suspense fallback={null}>
+            <CustomersList />
+        </Suspense>
+    );
+}
 
-    const loadCustomers = useCallback(async () => {
-        try {
-            setLoading(true);
-            setError("");
-            const response = await staffCustomerService.list(query);
-            setCustomers(response.items || []);
-            setPagination(response.pagination || emptyPagination);
-            setStats(response.stats || emptyStats);
-        } catch (requestError) {
-            setCustomers([]);
-            setError(requestError instanceof Error ? requestError.message : "Không tải được khách hàng.");
-        } finally {
-            setLoading(false);
-        }
-    }, [query]);
+/**
+ * Danh sách khách (quyền `customer.get_all`): tab Tất cả / Đang hoạt động / Đã khoá có số đếm, thanh công cụ gồm ô tìm
+ * và lọc xác thực email; bộ lọc trên URL (`?status=&verified=&q=`). Số liệu `stats` của API không theo bộ lọc.
+ */
+function CustomersList() {
+    const params = useListParams();
+    const [searchText, setSearchText] = useSearchParamText(params);
+    const status = pickAllowed(params.get("status"), STATUS_VALUES);
+    const verified = pickAllowed(params.get("verified"), VERIFIED_VALUES);
+    const keyword = params.get("q").trim();
+    const limit = readLimit(params.get("limit"));
 
-    useEffect(() => {
-        void loadCustomers();
-    }, [loadCustomers]);
-
-    const applyFilters = () => {
-        setQuery((prev) => ({
-            ...prev,
-            page: 1,
-            search: searchText.trim() || undefined,
-            isBlocked: status === "all" ? undefined : status === "blocked",
-            emailVerified: verification === "all" ? undefined : verification === "verified",
-        }));
+    const query: StaffCustomerQuery = {
+        page: params.page,
+        limit,
+        search: keyword || undefined,
+        isBlocked: status ? status === "blocked" : undefined,
+        emailVerified: verified ? verified === "yes" : undefined,
     };
-
-    const resetFilters = () => {
-        setSearchText("");
-        setStatus("all");
-        setVerification("all");
-        setQuery({ page: 1, limit: pagination.limit || 10 });
-    };
+    const list = useQuery({
+        queryKey: ["admin-customers", "list", query],
+        queryFn: () => staffCustomerService.list(query),
+        placeholderData: keepPreviousData,
+    });
+    const stats = list.data?.stats;
+    const customers = list.data?.items ?? [];
+    const filtered = Boolean(keyword || verified);
+    const verifiedPercent = stats ? pct(stats.verified, stats.total) : undefined;
 
     return (
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-5">
             {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
-            {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
-
-            <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-5">
-                <StatCard label="Tổng khách hàng" value={String(stats.total)} icon={UsersRound} />
-                <StatCard label="Đang hoạt động" value={String(stats.active)} icon={UserRound} />
-                <StatCard label="Đã khóa" value={String(stats.blocked)} icon={LockKeyhole} />
-                <StatCard label="Đã xác thực email" value={String(stats.verified)} icon={ShieldCheck} />
-                <StatCard label="Chưa xác thực" value={String(stats.unverified)} icon={ShieldCheck} />
-            </section>
-
-            <AdminFilterBar>
-                <div className="relative">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7A6A70]" size={17} />
-                    <input
-                        value={searchText}
-                        onChange={(event) => setSearchText(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter") applyFilters();
-                        }}
-                        className="admin-input has-left-icon"
-                        placeholder="Tìm theo tên, email hoặc SĐT..."
-                    />
-                </div>
-                <select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="admin-input">
-                    <option value="all">Tất cả trạng thái</option>
-                    <option value="active">Đang hoạt động</option>
-                    <option value="blocked">Đã khóa</option>
-                </select>
-                <select value={verification} onChange={(event) => setVerification(event.target.value as VerificationFilter)} className="admin-input">
-                    <option value="all">Tất cả xác thực</option>
-                    <option value="verified">Đã xác thực email</option>
-                    <option value="unverified">Chưa xác thực email</option>
-                </select>
-                <button type="button" onClick={applyFilters} className="h-12 rounded-xl bg-[#F999B7] px-5 font-semibold text-white">
-                    Lọc
-                </button>
-                <button type="button" onClick={resetFilters} className="h-12 rounded-xl border border-[#F999B7] bg-white px-5 font-semibold text-[#F999B7]">
-                    Bỏ lọc
-                </button>
-            </AdminFilterBar>
-
-            <section className="overflow-hidden rounded-[20px] border border-[#FFE3EC] bg-white shadow-[0_16px_38px_rgba(43,27,36,0.04)]">
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1080px] table-fixed text-left text-sm">
-                        <colgroup>
-                            <col style={{ width: "220px" }} />
-                            <col style={{ width: "240px" }} />
-                            <col style={{ width: "150px" }} />
-                            <col style={{ width: "150px" }} />
-                            <col style={{ width: "140px" }} />
-                            <col style={{ width: "140px" }} />
-                            <col style={{ width: "80px" }} />
-                        </colgroup>
-                        <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
-                            <tr>
-                                <th className="px-5 py-4">Khách hàng</th>
-                                <th className="px-5 py-4">Email</th>
-                                <th className="px-5 py-4">Số điện thoại</th>
-                                <th className="px-5 py-4">Xác thực email</th>
-                                <th className="px-5 py-4">Trạng thái</th>
-                                <th className="px-5 py-4">Ngày tạo</th>
-                                <th className="px-1 py-4 text-center">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F5E5EC]">
-                            {loading ? (
-                                <tr><td colSpan={7} className="py-12 text-center text-[#7A6A70]">Đang tải khách hàng...</td></tr>
-                            ) : customers.length ? (
-                                customers.map((customer) => (
-                                    <tr key={String(customer._id || customer.email)} className="hover:bg-[#FFF9FB]">
-                                        <td className="px-5 py-4">
-                                            <p className="truncate font-semibold text-[#2B1B24]" title={customer.name || "--"}>{customer.name || "--"}</p>
-                                        </td>
-                                        <td className="truncate px-5 py-4" title={customer.email}>{customer.email}</td>
-                                        <td className="truncate px-5 py-4" title={customer.phone || "--"}>{customer.phone || "--"}</td>
-                                        <td className="px-5 py-4 whitespace-nowrap">
-                                            {customer.emailVerified ? <StatusBadge tone="green">Đã xác thực</StatusBadge> : <StatusBadge tone="orange">Chưa xác thực</StatusBadge>}
-                                        </td>
-                                        <td className="px-5 py-4 whitespace-nowrap">
-                                            {customer.isBlocked ? <StatusBadge tone="red">Đã khóa</StatusBadge> : <StatusBadge tone="green">Hoạt động</StatusBadge>}
-                                        </td>
-                                        <td className="truncate px-5 py-4" title={customer.createdAt ? new Date(customer.createdAt).toLocaleDateString("vi-VN") : "--"}>
-                                            {customer.createdAt ? new Date(customer.createdAt).toLocaleDateString("vi-VN") : "--"}
-                                        </td>
-                                        <td className="px-5 py-4">
-                                            <div className="flex justify-end">
-                                                <Link href={`/admin/customers/${encodeURIComponent(String(customer._id))}`} className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#EADDE2] text-[#2B1B24]" title="Xem chi tiết">
-                                                    <Eye size={15} />
-                                                </Link>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr><td colSpan={7} className="py-12 text-center text-[#7A6A70]">Chưa có khách hàng phù hợp.</td></tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-                <AdminPagination
-                    pagination={pagination}
-                    onPageChange={(page) => setQuery((prev) => ({ ...prev, page }))}
-                    onLimitChange={(limit) => setQuery((prev) => ({ ...prev, page: 1, limit }))}
+            <KpiRow columns={3}>
+                <KpiCard
+                    label="Tổng khách hàng"
+                    value={stats ? count(stats.total) : "--"}
+                    icon={UsersRound}
+                    tone="pink"
+                    sub={stats ? `${count(stats.active)} tài khoản đang hoạt động` : undefined}
                 />
-            </section>
+                <KpiCard
+                    label="Đã xác thực email"
+                    value={stats ? count(stats.verified) : "--"}
+                    icon={MailCheck}
+                    tone="teal"
+                    sub={verifiedPercent !== undefined ? `${verifiedPercent}% số khách` : undefined}
+                    progress={verifiedPercent}
+                />
+                <KpiCard
+                    label="Chưa xác thực email"
+                    value={stats ? count(stats.unverified) : "--"}
+                    icon={MailWarning}
+                    tone="amber"
+                    href="/admin/customers?verified=no"
+                    sub="Chưa bấm link xác thực trong email"
+                />
+            </KpiRow>
+
+            <StatusTabs
+                tabs={[
+                    { value: "", label: "Tất cả", count: stats?.total },
+                    { value: "active", label: "Đang hoạt động", count: stats?.active },
+                    { value: "blocked", label: "Đã khoá", count: stats?.blocked },
+                ]}
+                value={status}
+                onChange={(value) => params.write({ status: value || null })}
+                label="Lọc khách theo trạng thái tài khoản"
+                controls={TABLE_ID}
+            />
+
+            <ListToolbar
+                search={{
+                    value: searchText,
+                    onChange: setSearchText,
+                    placeholder: "Tìm tên, email, SĐT, mã khách…",
+                    label: "Tìm khách hàng",
+                }}
+                filtered={filtered}
+                onReset={() => {
+                    setSearchText("");
+                    params.write({ q: null, verified: null });
+                }}>
+                <ToolbarSelect
+                    aria-label="Lọc theo xác thực email"
+                    value={verified}
+                    onChange={(event) => params.write({ verified: event.target.value || null })}>
+                    <option value="">Mọi xác thực email</option>
+                    <option value="yes">Đã xác thực email</option>
+                    <option value="no">Chưa xác thực email</option>
+                </ToolbarSelect>
+            </ListToolbar>
+
+            {list.isError ? <ListError>{getErrorMessage(list.error, "Không tải được khách hàng.")}</ListError> : null}
+
+            <ListTable
+                id={TABLE_ID}
+                label="Danh sách khách hàng"
+                columns={["23%", "29%", "14%", "12%", "13%", 64]}
+                busy={list.isFetching}
+                head={
+                    <tr>
+                        <th className={TH}>Khách hàng</th>
+                        <th className={TH}>Liên hệ</th>
+                        <th className={TH}>Email</th>
+                        <th className={TH}>Tài khoản</th>
+                        <th className={TH}>Ngày tạo</th>
+                        <th className={`${TH} text-right`}>
+                            <span className="sr-only">Thao tác</span>
+                        </th>
+                    </tr>
+                }
+                footer={
+                    <AdminPagination
+                        pagination={list.data?.pagination ?? { ...emptyPagination, limit }}
+                        onPageChange={params.setPage}
+                        onLimitChange={(next) => params.write({ limit: next === 10 ? null : next })}
+                    />
+                }>
+                {list.isPending ? (
+                    <TableMessageRow colSpan={6}>Đang tải khách hàng...</TableMessageRow>
+                ) : customers.length ? (
+                    customers.map((customer) => {
+                        const href = `/admin/customers/${encodeURIComponent(String(customer._id))}`;
+                        const name = customer.name || "--";
+                        return (
+                            <tr key={String(customer._id || customer.email)} className={ROW}>
+                                <td className={TD}>
+                                    <Link
+                                        href={href}
+                                        title={name}
+                                        className="block truncate rounded font-semibold text-[#2B1B24] outline-none hover:text-[#B14063] hover:underline focus-visible:ring-2 focus-visible:ring-[#F06C98]">
+                                        {name}
+                                    </Link>
+                                    <span className={CELL_SUB}>{customer.customerCode || "Chưa có mã khách"}</span>
+                                </td>
+                                <td className={TD}>
+                                    <span className={`${CELL_MAIN} font-normal`} title={customer.email}>
+                                        {customer.email}
+                                    </span>
+                                    <span className={CELL_SUB}>{customer.phone || "Chưa có SĐT"}</span>
+                                </td>
+                                <td className={TD}>
+                                    {customer.emailVerified ? (
+                                        <StatusBadge tone="green">Đã xác thực</StatusBadge>
+                                    ) : (
+                                        <StatusBadge tone="orange">Chưa xác thực</StatusBadge>
+                                    )}
+                                </td>
+                                <td className={TD}>
+                                    {customer.isBlocked ? (
+                                        <StatusBadge tone="red">Đã khoá</StatusBadge>
+                                    ) : (
+                                        <StatusBadge tone="green">Hoạt động</StatusBadge>
+                                    )}
+                                </td>
+                                <td className={`${TD} whitespace-nowrap text-[#6B5A62]`}>{formatDate(customer.createdAt)}</td>
+                                <td className={TD}>
+                                    <RowActions>
+                                        <IconActionButton label={`Xem chi tiết khách ${name}`} icon={Eye} href={href} />
+                                    </RowActions>
+                                </td>
+                            </tr>
+                        );
+                    })
+                ) : (
+                    <TableMessageRow colSpan={6}>
+                        {filtered || status ? "Không có khách nào khớp bộ lọc." : "Chưa có khách hàng nào."}
+                    </TableMessageRow>
+                )}
+            </ListTable>
         </div>
     );
 }

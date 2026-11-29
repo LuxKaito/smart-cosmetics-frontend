@@ -15,7 +15,7 @@ import { adminPageHeading } from "./adminNav";
  */
 export default function AdminTopBar({ user, onOpenMenu }: { user: User; onOpenMenu: () => void }) {
     const pathname = usePathname() ?? "";
-    const heading = adminPageHeading(pathname);
+    const heading = adminPageHeading(pathname, user.permissions ?? []);
 
     return (
         <header className="sticky top-0 z-20 border-b border-[#F6DCE6] bg-[linear-gradient(90deg,#FFE6EF,#FFF7FA_72%)]">

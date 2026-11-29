@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ClipboardCheck, ClipboardList, HandCoins, PackageCheck, Truck } from "lucide-react";
-import { formatPaymentStatus, getOrderStatusChartColor } from "../../orders/orderStatus";
+import { adminOrdersHref, formatPaymentStatus, getOrderStatusChartColor } from "../../orders/orderStatus";
 import type { StaffOrder, StaffOrderStats } from "../../../types/staff";
 import { useStaffOverview, usePendingConfirmationOrders, useRefundRequiredCount } from "./dashboardQueries";
 import {
@@ -141,7 +141,7 @@ export default function OrdersSection() {
                         value={pending.data ? count(pending.data.pagination.total) : "--"}
                         icon={ClipboardCheck}
                         tone="amber"
-                        href="/admin/orders"
+                        href={adminOrdersHref({ status: "PENDING_CONFIRMATION" })}
                         sub="Khách đã đặt, chờ nhân viên xác nhận"
                     />
                     <KpiCard
@@ -149,7 +149,7 @@ export default function OrdersSection() {
                         value={count(stats.shipping)}
                         icon={Truck}
                         tone="sky"
-                        href="/admin/orders"
+                        href={adminOrdersHref({ status: "SHIPPING" })}
                         sub={`${count(stats.processing)} đơn đã xác nhận, chờ giao`}
                     />
                     <KpiCard
@@ -157,7 +157,7 @@ export default function OrdersSection() {
                         value={refunds.data !== undefined ? count(refunds.data) : "--"}
                         icon={HandCoins}
                         tone="rose"
-                        href="/admin/orders"
+                        href={adminOrdersHref({ payment: "refund" })}
                         sub={
                             refunds.data === undefined ? (
                                 refunds.isError ? "Không tải được số đơn cần hoàn" : "Đang tải…"
@@ -193,7 +193,7 @@ export default function OrdersSection() {
                         <PanelSkeleton height="h-64" />
                     )}
                 </Panel>
-                <Panel title="Đơn mới cần xác nhận" subtitle="5 đơn mới nhất đang chờ xác nhận" href="/admin/orders" linkLabel="Xử lý đơn">
+                <Panel title="Đơn mới cần xác nhận" subtitle="5 đơn mới nhất đang chờ xác nhận" href={adminOrdersHref({ status: "PENDING_CONFIRMATION" })} linkLabel="Xử lý đơn">
                     {pending.isError ? (
                         <PanelMessage tone="error">Không tải được danh sách đơn chờ.</PanelMessage>
                     ) : pending.data ? (

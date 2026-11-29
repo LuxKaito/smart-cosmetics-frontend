@@ -97,6 +97,42 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
 export const formatPaymentMethod = (method?: string) =>
     PAYMENT_METHOD_LABELS[method || ""] || method || "Chưa cập nhật";
 
+/** Nhãn ngắn cho bảng và ô lọc của trang quản trị (cột hẹp). */
+export const PAYMENT_METHOD_SHORT_LABELS: Record<string, string> = {
+    COD: "COD",
+    SEPAY: "Chuyển khoản QR",
+    CASH: "Tiền mặt",
+    BANK_TRANSFER: "Chuyển khoản",
+    MOMO: "Ví MoMo",
+    ZALOPAY: "ZaloPay",
+    CARD: "Thẻ tín dụng",
+};
+
+export const formatPaymentMethodShort = (method?: string) =>
+    PAYMENT_METHOD_SHORT_LABELS[method || ""] || formatPaymentMethod(method);
+
+/**
+ * Bộ lọc "Thanh toán" của danh sách đơn nhân viên (giá trị trên URL `?payment=`): Đã thanh toán = PAID; Chưa thanh toán
+ * = UNPAID (COD chưa thu) + PENDING (chuyển khoản đang chờ), backend nhận nhiều trạng thái cách dấu phẩy; Cần hoàn tiền
+ * = cờ `refundRequired` (mọi trạng thái).
+ */
+export const ORDER_PAYMENT_FILTERS = [
+    { value: "paid", label: "Đã thanh toán", query: { paymentStatus: "PAID" } },
+    { value: "unpaid", label: "Chưa thanh toán", query: { paymentStatus: "UNPAID,PENDING" } },
+    { value: "refund", label: "Cần hoàn tiền", query: { refundRequired: true as const } },
+] as const;
+
+export type OrderPaymentFilter = (typeof ORDER_PAYMENT_FILTERS)[number]["value"];
+
+/** Link tới danh sách đơn quản trị đã lọc sẵn (chuông "Cần xử lý", thẻ số liệu Tổng quan). */
+export const adminOrdersHref = (filters: { status?: string; payment?: OrderPaymentFilter } = {}) => {
+    const params = new URLSearchParams();
+    if (filters.status) params.set("status", filters.status);
+    if (filters.payment) params.set("payment", filters.payment);
+    const query = params.toString();
+    return query ? `/admin/orders?${query}` : "/admin/orders";
+};
+
 // ---------- Trạng thái thanh toán ----------
 
 /** Lý do backend ghi khi đơn chuyển khoản quá hạn: thanh toán thành FAILED kèm lý do này (không có trạng thái EXPIRED). */

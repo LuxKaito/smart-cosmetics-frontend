@@ -1,5 +1,7 @@
 "use client";
 
+import { CalendarClock, CalendarX2, CheckCheck, Eye, UserX } from "lucide-react";
+import IconActionButton, { RowActions } from "../../admin/ui/IconActionButton";
 import AppointmentStatusBadge from "../../booking/AppointmentStatusBadge";
 import { vnTimeOf } from "../../../lib/bookingTime";
 import { APPOINTMENT_SOURCE_TAG, type StaffAppointment } from "../../../types/booking";
@@ -20,6 +22,7 @@ interface AppointmentListViewProps {
 }
 
 export default function AppointmentListView({ items, now, busy, selectedCode, onSelect, onAction }: AppointmentListViewProps) {
+    // Thẻ (dưới 1280px): nút có chữ, chỉ hiện thao tác làm được.
     const actions = (item: StaffAppointment, layout: "row" | "card") => {
         const base =
             "rounded-xl px-3 py-2 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:opacity-60";
@@ -57,6 +60,54 @@ export default function AppointmentListView({ items, now, busy, selectedCode, on
         );
     };
 
+    // Cột thao tác của bảng: chỉ biểu tượng (nhãn ở tooltip); thao tác chưa làm được thì khoá kèm lý do.
+    const rowActions = (item: StaffAppointment) => {
+        const started = new Date(item.startsAt).getTime() <= now;
+        const confirmed = item.status === "confirmed";
+        const notOpen = !confirmed ? "Lịch đã kết thúc hoặc đã huỷ" : busy ? "Đang xử lý thao tác trước" : "";
+        const notStarted = notOpen || (started ? "" : "Chưa tới giờ hẹn");
+        return (
+            <RowActions>
+                <IconActionButton
+                    label={`Xem chi tiết lịch ${item.code}`}
+                    icon={Eye}
+                    pressed={selectedCode === item.code}
+                    onClick={() => onSelect(item.code)}
+                />
+                <IconActionButton
+                    label="Hoàn thành"
+                    icon={CheckCheck}
+                    tone="success"
+                    disabled={Boolean(notStarted)}
+                    disabledReason={notStarted}
+                    onClick={() => onAction("complete", item)}
+                />
+                <IconActionButton
+                    label="Khách không đến"
+                    icon={UserX}
+                    disabled={Boolean(notStarted)}
+                    disabledReason={notStarted}
+                    onClick={() => onAction("no_show", item)}
+                />
+                <IconActionButton
+                    label="Đổi giờ"
+                    icon={CalendarClock}
+                    disabled={Boolean(notOpen)}
+                    disabledReason={notOpen}
+                    onClick={() => onAction("reschedule", item)}
+                />
+                <IconActionButton
+                    label="Huỷ lịch hẹn"
+                    icon={CalendarX2}
+                    tone="danger"
+                    disabled={Boolean(notOpen)}
+                    disabledReason={notOpen}
+                    onClick={() => onAction("cancel", item)}
+                />
+            </RowActions>
+        );
+    };
+
     const status = (item: StaffAppointment) => (
         <div className="space-y-1">
             <AppointmentStatusBadge status={item.status} />
@@ -79,26 +130,27 @@ export default function AppointmentListView({ items, now, busy, selectedCode, on
 
     return (
         <section className="overflow-hidden rounded-[14px] border border-[#F3DCE4] bg-white">
+            {/* Từ 1280px: bảng vừa khung (cột theo tỷ lệ, phòng + nguồn thành dòng phụ của mã lịch); hẹp hơn: thẻ. */}
             <div className="hidden overflow-x-auto xl:block">
-                <table className="w-full min-w-[900px] table-fixed text-left text-sm">
+                <table className="w-full table-fixed text-left text-sm">
                     <colgroup>
-                        <col style={{ width: "96px" }} />
-                        <col style={{ width: "150px" }} />
-                        <col style={{ width: "120px" }} />
-                        <col style={{ width: "170px" }} />
-                        <col style={{ width: "190px" }} />
-                        <col style={{ width: "130px" }} />
-                        <col />
+                        <col style={{ width: "8%" }} />
+                        <col style={{ width: "14%" }} />
+                        <col style={{ width: "19%" }} />
+                        <col style={{ width: "20%" }} />
+                        <col style={{ width: "13%" }} />
+                        <col style={{ width: "228px" }} />
                     </colgroup>
                     <thead className="bg-[#FFF4F7] text-xs uppercase text-[#6E5D65]">
                         <tr>
                             <th className="px-3 py-3">Giờ</th>
-                            <th className="px-3 py-3">Mã lịch</th>
-                            <th className="px-3 py-3">Phòng</th>
+                            <th className="px-3 py-3">Mã lịch · phòng</th>
                             <th className="px-3 py-3">Dịch vụ</th>
                             <th className="px-3 py-3">Khách hàng</th>
                             <th className="px-3 py-3">Trạng thái</th>
-                            <th className="px-3 py-3 text-right">Thao tác</th>
+                            <th className="px-3 py-3 text-right">
+                                <span className="sr-only">Thao tác</span>
+                            </th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-[#F5E5EC]">
@@ -110,9 +162,10 @@ export default function AppointmentListView({ items, now, busy, selectedCode, on
                                 </td>
                                 <td className="px-3 py-3">
                                     <p className="truncate font-bold text-[#B14063]" title={item.code}>{item.code}</p>
-                                    <p className="text-xs text-[#6E5D65]">{APPOINTMENT_SOURCE_TAG[item.source]}</p>
+                                    <p className="truncate text-xs text-[#6E5D65]">
+                                        {item.roomName || `Phòng ${item.seat}`} · {APPOINTMENT_SOURCE_TAG[item.source]}
+                                    </p>
                                 </td>
-                                <td className="px-3 py-3 text-[#2B1B24]">{item.roomName || `Phòng ${item.seat}`}</td>
                                 <td className="px-3 py-3">
                                     <p className="line-clamp-2 font-semibold text-[#2B1B24]" title={item.serviceName}>{item.serviceName}</p>
                                     {item.note ? <p className="line-clamp-2 text-xs text-[#6E5D65]" title={item.note}>Ghi chú: {item.note}</p> : null}
@@ -125,7 +178,7 @@ export default function AppointmentListView({ items, now, busy, selectedCode, on
                                     <p className="truncate text-xs text-[#6E5D65]" title={item.customerEmail || undefined}>{item.customerEmail || "--"}</p>
                                 </td>
                                 <td className="px-3 py-3">{status(item)}</td>
-                                <td className="px-3 py-3">{actions(item, "row")}</td>
+                                <td className="px-3 py-3">{rowActions(item)}</td>
                             </tr>
                         ))}
                     </tbody>

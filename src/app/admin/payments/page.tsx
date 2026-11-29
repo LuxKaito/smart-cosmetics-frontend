@@ -1,19 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import AdminPagination from "../../../components/admin/AdminPagination";
 import ReconcileTransferList from "../../../components/admin/payments/ReconcileTransferList";
 import ResolveTransferDialog from "../../../components/admin/payments/ResolveTransferDialog";
 import { DEFAULT_RECONCILE_FILTER, RECONCILE_TABS } from "../../../components/admin/payments/reconcile";
+import { ListError } from "../../../components/admin/ui/ListTable";
+import StatusTabs from "../../../components/admin/ui/StatusTabs";
+import { readLimit, useListParams } from "../../../hooks/useListParams";
 import { getErrorMessage } from "../../../lib/errors";
-import {
-    adminPaymentService,
-    type UnmatchedTransferQuery,
-} from "../../../services/adminPaymentService";
+import { adminPaymentService } from "../../../services/adminPaymentService";
 import type { Pagination } from "../../../types/api";
 import type { UnmatchedTransfer, UnmatchedTransferFilter } from "../../../types/content";
 
 const emptyPagination: Pagination = { page: 1, limit: 10, total: 0, pages: 1 };
+const QUERY_KEY = ["admin-payments"] as const;
+const TABLE_ID = "admin-payments-table";
+const TAB_VALUES = RECONCILE_TABS.map((tab) => tab.value);
+// Tab cần người xử lý: số > 0 thì huy hiệu tô hổ phách.
+const ATTENTION_TABS: UnmatchedTransferFilter[] = ["NEEDS_REVIEW"];
 
 const EMPTY_TEXT: Record<UnmatchedTransferFilter, string> = {
     NEEDS_REVIEW: "Không có khoản tiền nào cần xử lý.",
@@ -26,101 +32,101 @@ const EMPTY_TEXT: Record<UnmatchedTransferFilter, string> = {
 };
 
 export default function AdminReconcilePaymentsPage() {
-    const [transfers, setTransfers] = useState<UnmatchedTransfer[]>([]);
-    const [pagination, setPagination] = useState<Pagination>(emptyPagination);
-    const [query, setQuery] = useState<UnmatchedTransferQuery & { status: UnmatchedTransferFilter }>({
-        page: 1,
-        limit: 10,
-        status: DEFAULT_RECONCILE_FILTER,
-    });
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+    return (
+        <Suspense fallback={null}>
+            <ReconcileList />
+        </Suspense>
+    );
+}
+
+/**
+ * Đối soát chuyển khoản SePay (quyền `payment.reconcile`): hàng tab có số đếm (tổng của từng bộ lọc, lấy bằng
+ * `limit=1`), tab và trang nằm trên URL (`?tab=&page=`). API không có tìm kiếm hay bộ lọc phụ nên không có thanh công cụ.
+ */
+function ReconcileList() {
+    const queryClient = useQueryClient();
+    const params = useListParams();
+    const tab = (TAB_VALUES as string[]).includes(params.get("tab"))
+        ? (params.get("tab") as UnmatchedTransferFilter)
+        : DEFAULT_RECONCILE_FILTER;
+    const limit = readLimit(params.get("limit"));
     const [notice, setNotice] = useState("");
     const [target, setTarget] = useState<UnmatchedTransfer | null>(null);
 
-    const loadTransfers = useCallback(async () => {
-        try {
-            setLoading(true);
-            setError("");
-            const response = await adminPaymentService.listUnmatched(query);
-            setTransfers(response.items);
-            setPagination(response.pagination);
-        } catch (requestError) {
-            setTransfers([]);
-            setError(getErrorMessage(requestError, "Không tải được danh sách tiền về."));
-        } finally {
-            setLoading(false);
-        }
-    }, [query]);
+    const query = { page: params.page, limit, status: tab };
+    const list = useQuery({
+        queryKey: [...QUERY_KEY, "list", query],
+        queryFn: () => adminPaymentService.listUnmatched(query),
+        placeholderData: keepPreviousData,
+    });
+    const counts = useQueries({
+        queries: TAB_VALUES.map((value) => ({
+            queryKey: [...QUERY_KEY, "count", value],
+            queryFn: async () => (await adminPaymentService.listUnmatched({ status: value, limit: 1 })).pagination.total,
+            staleTime: 30_000,
+        })),
+    });
 
-    useEffect(() => {
-        void loadTransfers();
-    }, [loadTransfers]);
-
-    const activeTab = RECONCILE_TABS.find((tab) => tab.value === query.status) || RECONCILE_TABS[0];
+    const activeTab = RECONCILE_TABS.find((item) => item.value === tab) || RECONCILE_TABS[0];
+    const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
 
     return (
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-5">
             {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
-            {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
             {notice ? (
-                <p role="status" className="rounded-2xl border border-[#BBF7D0] bg-white p-4 text-sm text-[#168A42]">
+                <p role="status" className="rounded-2xl border border-[#BBF7D0] bg-white p-4 text-sm text-[#15803D]">
                     {notice}
                 </p>
             ) : null}
 
-            <section className="overflow-hidden rounded-[20px] border border-[#FFE3EC] bg-white shadow-[0_16px_38px_rgba(43,27,36,0.04)]">
-                <div
-                    className="flex gap-6 overflow-x-auto border-b border-[#FFE3EC] px-5 text-sm font-semibold"
-                    role="tablist"
-                    aria-label="Lọc khoản tiền">
-                    {RECONCILE_TABS.map((tab) => {
-                        const active = tab.value === query.status;
-                        return (
-                            <button
-                                key={tab.value}
-                                type="button"
-                                role="tab"
-                                aria-selected={active}
-                                onClick={() => {
-                                    setNotice("");
-                                    setQuery((prev) => ({ ...prev, page: 1, status: tab.value }));
-                                }}
-                                className={`whitespace-nowrap border-b-2 py-4 transition-colors ${
-                                    active
-                                        ? "border-[#D84478] text-[#B14063]"
-                                        : "border-transparent text-[#2B1B24] hover:text-[#B14063]"
-                                }`}>
-                                {tab.label}
-                            </button>
-                        );
-                    })}
-                </div>
-                <p className="border-b border-[#FFE3EC] bg-[#FFFBFC] px-5 py-3 text-xs text-[#7A6A70]">{activeTab.hint}</p>
-                <ReconcileTransferList
-                    transfers={transfers}
-                    loading={loading}
-                    emptyText={EMPTY_TEXT[query.status]}
-                    onResolve={(transfer) => {
+            <div>
+                <StatusTabs
+                    tabs={RECONCILE_TABS.map((item, index) => ({
+                        value: item.value,
+                        label: item.label,
+                        count: counts[index]?.data,
+                        attention: ATTENTION_TABS.includes(item.value),
+                    }))}
+                    value={tab}
+                    onChange={(value) => {
                         setNotice("");
-                        setTarget(transfer);
+                        params.write({ tab: value === DEFAULT_RECONCILE_FILTER ? null : value });
                     }}
+                    label="Lọc khoản tiền"
+                    controls={TABLE_ID}
                 />
-                <AdminPagination
-                    pagination={pagination}
-                    onPageChange={(page) => setQuery((prev) => ({ ...prev, page }))}
-                    onLimitChange={(limit) => setQuery((prev) => ({ ...prev, page: 1, limit }))}
-                />
-            </section>
+                <p className="px-1 pt-2.5 text-xs text-[#6B5A62]">{activeTab.hint}</p>
+            </div>
+
+            {list.isError ? <ListError>{getErrorMessage(list.error, "Không tải được danh sách tiền về.")}</ListError> : null}
+
+            <ReconcileTransferList
+                id={TABLE_ID}
+                transfers={list.data?.items ?? []}
+                loading={list.isPending}
+                busy={list.isFetching}
+                emptyText={EMPTY_TEXT[tab]}
+                onResolve={(transfer) => {
+                    setNotice("");
+                    setTarget(transfer);
+                }}
+                footer={
+                    <AdminPagination
+                        pagination={list.data?.pagination ?? { ...emptyPagination, limit }}
+                        onPageChange={params.setPage}
+                        onLimitChange={(next) => params.write({ limit: next === 10 ? null : next })}
+                    />
+                }
+            />
 
             <ResolveTransferDialog
                 transfer={target}
                 onClose={() => setTarget(null)}
-                onStale={() => void loadTransfers()}
+                onStale={() => void refresh()}
                 onResolved={async () => {
                     setTarget(null);
                     setNotice("Đã ghi nhận cách xử lý khoản tiền.");
-                    await loadTransfers();
+                    await refresh();
                 }}
             />
         </div>
