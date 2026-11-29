@@ -61,14 +61,7 @@ export default function AdminReconcilePaymentsPage() {
 
     return (
         <div className="min-w-0 space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-[#2B1B24]">Đối soát chuyển khoản</h1>
-                <p className="mt-2 text-sm text-[#7A6A70]">
-                    Khoản tiền SePay báo về mà hệ thống chưa tự ghi nhận hết: sai nội dung, đơn đã huỷ hoặc hết hạn,
-                    chuyển thiếu hoặc thừa. Tiền thừa và tiền của đơn đã huỷ được hoàn ở chi tiết đơn.
-                </p>
-            </div>
-
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
             {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
             {notice ? (
                 <p role="status" className="rounded-2xl border border-[#BBF7D0] bg-white p-4 text-sm text-[#168A42]">

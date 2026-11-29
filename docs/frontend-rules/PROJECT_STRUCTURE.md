@@ -14,7 +14,7 @@ smart-cosmetics-frontend/
 ├─ public/                  # Tài nguyên phục vụ trực tiếp: banner, brand, category-icons, img, mascots, logo, workbook
 ├─ scripts/                 # Tạo JSON review/blog từ workbook trong public/ (ExcelJS được resolve từ backend/node_modules)
 ├─ src/
-│  ├─ app/                  # App Router: trang, layout bảo vệ admin/staff, route handler
+│  ├─ app/                  # App Router: trang, layout bảo vệ /admin (quản trị viên + nhân viên), route handler
 │  ├─ components/
 │  │  ├─ account/           # Các màn hình tài khoản và AccountLayout
 │  │  ├─ admin/             # Khung quản trị, biểu mẫu, bảng, bộ lọc, số liệu
@@ -24,7 +24,7 @@ smart-cosmetics-frontend/
 │  │  ├─ editorial/         # Bài review/tin tức: card, danh sách, chi tiết, section
 │  │  ├─ layout/            # HomePage, Header, Footer, SiteMotion
 │  │  ├─ orders/            # Lịch sử/chi tiết đơn, trạng thái và timeline
-│  │  ├─ staff/             # Khung nhân viên và thành phần vận hành
+│  │  ├─ staff/             # Thành phần vận hành dùng trong khung /admin (lịch hẹn, đơn, phân trang)
 │  │  └─ ui/                 # Thành phần storefront dùng chung
 │  ├─ hooks/                # useChatbot, useShopInfo, useModalDialog, useBooking
 │  ├─ lib/                  # API client, cấu hình URL, lỗi, giá
@@ -49,7 +49,7 @@ smart-cosmetics-frontend/
 - Trợ lý AI: giao diện ở `src/components/chatbot/` (`ChatShell` 3 trạng thái), mở từ trang khác bằng `openChat()` trong `src/lib/chatEvents.ts`. Trình duyệt không gọi thẳng chatbot; danh tính là tài khoản cửa hàng.
 - `locationService.ts` gọi route nội bộ `/api/address`; `src/app/api/address/route.ts` proxy tới Vietmap. URL public/internal và chatbot nằm trong `src/lib/config.ts`.
 - Trạng thái dùng chung auth/cart ở `src/stores/authStore.ts` và `cartStore.ts`. `AuthHydrator` khôi phục trạng thái khi khởi tạo app.
-- Layout admin/staff là Server Component, xác thực cookie qua API rồi mới render khung client `AdminLayout`/`StaffLayout`.
+- Layout `/admin` là Server Component, xác thực cookie qua API (vai trò admin hoặc staff) rồi mới render khung client `AdminLayout`; module nào hiện là do quyền (`components/admin/adminNav.ts`). `/staff/*` cũ chỉ còn redirect 308 trong `next.config.mjs`.
 
 ## File cấu hình quan trọng
 

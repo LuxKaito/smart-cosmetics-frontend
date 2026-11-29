@@ -201,7 +201,7 @@ export default function Header() {
                                 {user?.role === "admin" || user?.role === "staff" ? (
                                     <Link
                                         className="account-dropdown-item"
-                                        href={user?.role === "staff" ? "/staff" : "/admin"}>
+                                        href="/admin">
                                         <span
                                             className="account-dropdown-icon"
                                             aria-hidden="true">

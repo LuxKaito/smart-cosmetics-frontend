@@ -93,11 +93,8 @@ export default function AdminVouchersPage() {
 
     return (
         <div className="min-w-0 space-y-6">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold text-[#2B1B24]">Khuyến mãi</h1>
-                    <p className="mt-2 text-sm text-[#7A6A70]">Quản lý voucher và chương trình giảm giá</p>
-                </div>
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn nút thao tác. */}
+            <div className="flex flex-wrap justify-end gap-3">
                 <button
                     type="button"
                     onClick={() => {
@@ -196,7 +193,7 @@ export default function AdminVouchersPage() {
                                                 <button type="button" onClick={() => { setSelectedVoucher(voucher); setFormMode("edit"); setFormOpen(true); }} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
                                                     <Edit3 size={15} /> Sửa
                                                 </button>
-                                                <button type="button" disabled={!voucher.isActive} onClick={() => setDisableTarget(voucher)} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-[#FFF0F5] px-3 font-semibold text-[#F999B7] disabled:opacity-45">
+                                                <button type="button" disabled={!voucher.isActive} onClick={() => setDisableTarget(voucher)} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 font-semibold text-[#BE123C] transition hover:bg-[#FFE4E6] focus-visible:outline-2 focus-visible:outline-[#BE123C] disabled:cursor-not-allowed disabled:border-[#EADDE2] disabled:bg-[#F5F2F3] disabled:text-[#A79BA1]">
                                                     <Trash2 size={15} /> Vô hiệu
                                                 </button>
                                             </div>

@@ -138,11 +138,8 @@ export default function AdminProductsPage() {
 
     return (
         <div className="min-w-0 space-y-6">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold text-[#2B1B24]">Sản phẩm</h1>
-                    <p className="mt-2 text-sm text-[#7A6A70]">Quản lý và theo dõi tất cả sản phẩm trong cửa hàng</p>
-                </div>
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn nút thao tác. */}
+            <div className="flex flex-wrap justify-end gap-3">
                 <button
                     type="button"
                     onClick={() => {
@@ -215,33 +212,30 @@ export default function AdminProductsPage() {
             </AdminFilterBar>
 
             <section className="overflow-hidden rounded-[20px] border border-[#FFE3EC] bg-white shadow-[0_16px_38px_rgba(43,27,36,0.04)]">
+                {/* Vừa một khung từ màn 1024px: thương hiệu, danh mục nằm dưới tên; cột theo tỷ lệ. Màn hẹp hơn mới cuộn ngang. */}
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1280px] table-fixed text-left text-sm">
+                    <table className="w-full min-w-[760px] table-fixed text-left text-sm">
                         <colgroup>
-                            <col style={{ width: "320px" }} />
-                            <col style={{ width: "140px" }} />
-                            <col style={{ width: "140px" }} />
-                            <col style={{ width: "120px" }} />
-                            <col style={{ width: "100px" }} />
-                            <col style={{ width: "100px" }} />
-                            <col style={{ width: "160px" }} />
-                            <col style={{ width: "200px" }} />
+                            <col style={{ width: "40%" }} />
+                            <col style={{ width: "12%" }} />
+                            <col style={{ width: "8%" }} />
+                            <col style={{ width: "8%" }} />
+                            <col style={{ width: "14%" }} />
+                            <col style={{ width: "18%" }} />
                         </colgroup>
                         <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
                             <tr>
                                 <th className="px-3 py-4">Sản phẩm</th>
-                                <th className="px-3 py-4">Danh mục</th>
-                                <th className="px-3 py-4">Thương hiệu</th>
                                 <th className="px-3 py-4">Giá bán</th>
                                 <th className="px-3 py-4">Tồn kho</th>
                                 <th className="px-3 py-4">Đã bán</th>
                                 <th className="px-3 py-4">Trạng thái</th>
-                                <th className="px-3 py-4 text-center">Thao tác</th>
+                                <th className="px-3 py-4 text-right">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F5E5EC]">
                             {loading ? (
-                                <tr><td colSpan={8} className="py-12 text-center text-[#7A6A70]">Đang tải sản phẩm...</td></tr>
+                                <tr><td colSpan={6} className="py-12 text-center text-[#7A6A70]">Đang tải sản phẩm...</td></tr>
                             ) : products.length ? (
                                 products.map((product) => {
                                     const id = String(product._id || product.id || "");
@@ -257,23 +251,33 @@ export default function AdminProductsPage() {
                                                         <div className="h-12 w-12 rounded-xl bg-[#FFF0F5]" />
                                                     )}
                                                     <div className="min-w-0">
-                                                        <p className="max-w-[320px] truncate font-semibold text-[#2B1B24]" title={product.name}>{product.name}</p>
-                                                        <p className="text-xs text-[#7A6A70]">SKU: {product.sku || id || "--"}</p>
+                                                        <p className="truncate font-semibold text-[#2B1B24]" title={product.name}>{product.name}</p>
+                                                        <p
+                                                            className="truncate text-xs text-[#7A6A70]"
+                                                            title={[product.brand, product.category_level_2 || product.category_level_1].filter(Boolean).join(" · ")}>
+                                                            {[product.brand, product.category_level_2 || product.category_level_1].filter(Boolean).join(" · ") || "--"}
+                                                        </p>
+                                                        <p className="text-xs text-[#A79BA1]">SKU: {product.sku || id || "--"}</p>
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="truncate px-3 py-4" title={product.category_level_2 || product.category_level_1 || "--"}>{product.category_level_2 || product.category_level_1 || "--"}</td>
-                                            <td className="truncate px-3 py-4" title={product.brand || "--"}>{product.brand || "--"}</td>
                                             <td className="truncate px-3 py-4 font-bold text-[#F999B7]" title={money(product.sale_price || product.price)}>{money(product.sale_price || product.price)}</td>
                                             <td className="px-3 py-4 whitespace-nowrap">{stock}</td>
                                             <td className="px-3 py-4 whitespace-nowrap">{Number(product.soldCount || 0)}</td>
                                             <td className="px-3 py-4 whitespace-nowrap">{renderProductStatus(product)}</td>
                                             <td className="px-3 py-4">
-                                                <div className="flex gap-2">
-                                                    <button type="button" onClick={() => { setSelectedProduct(product); setFormMode("edit"); setFormOpen(true); }} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
+                                                <div className="flex flex-wrap justify-end gap-2">
+                                                    <button type="button" onClick={() => { setSelectedProduct(product); setFormMode("edit"); setFormOpen(true); }} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#EADDE2] px-2.5 font-semibold text-[#2B1B24] hover:bg-[#FFF7FA]">
                                                         <Edit3 size={14} /> Sửa
                                                     </button>
-                                                    <button type="button" onClick={() => setConfirmTarget(product)} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-[#FFF0F5] px-3 font-semibold text-[#F999B7]">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setConfirmTarget(product)}
+                                                        className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 font-semibold transition focus-visible:outline-2 ${
+                                                            product.isActive === false
+                                                                ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7] focus-visible:outline-[#15803D]"
+                                                                : "border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] hover:bg-[#FFE4E6] focus-visible:outline-[#BE123C]"
+                                                        }`}>
                                                         {product.isActive === false ? <RotateCcw size={15} /> : <EyeOff size={15} />}
                                                         {product.isActive === false ? "Hiện lại" : "Ẩn"}
                                                     </button>
@@ -283,7 +287,7 @@ export default function AdminProductsPage() {
                                     );
                                 })
                             ) : (
-                                <tr><td colSpan={8} className="py-12 text-center text-[#7A6A70]">Chưa có sản phẩm phù hợp.</td></tr>
+                                <tr><td colSpan={6} className="py-12 text-center text-[#7A6A70]">Chưa có sản phẩm phù hợp.</td></tr>
                             )}
                         </tbody>
                     </table>

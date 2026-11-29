@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { readStock } from "../../lib/flashSale";
 import { canOptimizeImage } from "../../lib/images";
 import { adminProductService } from "../../services/adminProductService";
 import { ADMIN_FLASH_SALES_QUERY_KEY, adminFlashSaleService } from "../../services/adminFlashSaleService";
@@ -22,6 +23,7 @@ import {
     formatMoney,
     hasFormErrors,
     isFlashPriceLocked,
+    isStockChecked,
     mapFlashSaleError,
     percentOff,
     toFormValues,
@@ -101,6 +103,40 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
         staleTime: 30_000,
     });
     const addedCodes = useMemo(() => new Set(values.rows.map((row) => row.product_code)), [values.rows]);
+
+    // Chi tiết đợt (`GET /admin/flash-sales/:code`) không có tồn kho: tra `GET /admin/products/:id` cho từng dòng đã lưu
+    // để hiện "Tồn kho" và kiểm suất phía trình duyệt. Chưa tra xong (hoặc lỗi) thì bỏ qua kiểm, máy chủ vẫn kiểm lại.
+    const savedCodes = useMemo(
+        () => values.rows.filter((row) => row.existing && row.stock === null).map((row) => row.product_code),
+        [values.rows],
+    );
+    const stockQueries = useQueries({
+        queries: savedCodes.map((productCode) => ({
+            queryKey: ["admin-flash-sale-product-stock", productCode],
+            queryFn: () => adminProductService.get(productCode),
+            enabled: open && !readOnly && loadedKey === formKey,
+            staleTime: 30_000,
+            refetchOnWindowFocus: false,
+        })),
+    });
+    const fetchedStock = new Map<string, number>();
+    stockQueries.forEach((query, index) => {
+        const stock = readStock(query.data?.stock);
+        if (stock !== null) fetchedStock.set(savedCodes[index], stock);
+    });
+    const stockLoading = new Set(savedCodes.filter((_, index) => stockQueries[index]?.isPending));
+    // Ghép tồn kho vừa tra vào dòng (tồn kho đã có trên dòng, từ ô tìm hoặc từ lỗi máy chủ, được ưu tiên).
+    const withStock = (next: FlashSaleFormValues): FlashSaleFormValues =>
+        fetchedStock.size
+            ? {
+                  ...next,
+                  rows: next.rows.map((row) =>
+                      row.stock === null && fetchedStock.has(row.product_code)
+                          ? { ...row, stock: fetchedStock.get(row.product_code) as number }
+                          : row,
+                  ),
+              }
+            : next;
     const searchResults = (searchQuery.data?.items ?? []).filter(
         (product) => !addedCodes.has(String(product._id || product.id || "")),
     );
@@ -108,7 +144,7 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
     // Sau lần bấm lưu đầu tiên thì kiểm lại mỗi khi sửa, để lỗi tự mất khi đã sửa đúng.
     const updateValues = (next: FlashSaleFormValues) => {
         setValues(next);
-        if (submitted) setErrors(validateFlashSaleForm(next, status));
+        if (submitted) setErrors(validateFlashSaleForm(withStock(next), status));
     };
 
     const updateRow = (productCode: string, patch: Partial<FlashSaleFormRow>) =>
@@ -119,7 +155,10 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
 
     const addProduct = (product: Product) => {
         const productCode = String(product._id || product.id || "");
-        if (!productCode || addedCodes.has(productCode)) return;
+        const stock = readStock(product.stock);
+        // Hết hàng thì catalog từ chối (FLASH_SALE_QUOTA_EXCEEDS_STOCK): không cho chọn.
+        if (!productCode || addedCodes.has(productCode) || stock === 0) return;
+        const defaultQuota = stock !== null ? Math.min(DEFAULT_QUOTA, stock) : DEFAULT_QUOTA;
         updateValues({
             ...values,
             rows: [
@@ -131,10 +170,14 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                     // Admin API trả giá bán thường ở `sale_price` (không phủ giá flash).
                     regular_price: Number(product.sale_price || 0),
                     flash_price: "",
-                    quota: String(DEFAULT_QUOTA),
-                    per_order_limit: String(DEFAULT_PER_ORDER_LIMIT),
+                    // Số suất mặc định không vượt tồn kho để dòng mới không báo lỗi ngay khi thêm.
+                    quota: String(defaultQuota),
+                    // Giới hạn mỗi đơn không vượt số suất (tồn kho 1 thì suất 1, tối đa 1/đơn).
+                    per_order_limit: String(Math.min(DEFAULT_PER_ORDER_LIMIT, defaultQuota)),
                     sold: 0,
                     existing: false,
+                    saved_quota: 0,
+                    stock,
                 },
             ],
         });
@@ -167,11 +210,23 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                         ),
                     }));
                 }
+                // Tồn kho máy chủ vừa đọc (FLASH_SALE_QUOTA_EXCEEDS_STOCK) mới hơn số đang hiện: ghi đè lên dòng.
+                if (mapped.stock !== undefined) {
+                    setValues((prev) => ({
+                        ...prev,
+                        rows: prev.rows.map((row) =>
+                            row.product_code === productCode ? { ...row, stock: mapped.stock as number } : row,
+                        ),
+                    }));
+                }
                 setErrors((prev) => ({
                     ...prev,
                     rows: {
                         ...prev.rows,
-                        [productCode]: { ...prev.rows[productCode], [mapped.field ?? "product"]: mapped.message },
+                        [productCode]: {
+                            ...prev.rows[productCode],
+                            [mapped.field ?? "product"]: mapped.rowMessage ?? mapped.message,
+                        },
                     },
                 }));
             }
@@ -182,7 +237,7 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
         if (readOnly || saveMutation.isPending) return;
         setSubmitted(true);
         setServerError("");
-        const nextErrors = validateFlashSaleForm(values, status);
+        const nextErrors = validateFlashSaleForm(withStock(values), status);
         setErrors(nextErrors);
         if (hasFormErrors(nextErrors)) {
             toast.error("Còn ô chưa hợp lệ, xem các ô báo đỏ.");
@@ -289,22 +344,34 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                                             ) : searchQuery.isError ? (
                                                 <p className="px-3 py-4 text-center text-sm text-[#E11D48]">Không tìm được sản phẩm, thử lại sau.</p>
                                             ) : searchResults.length ? (
-                                                searchResults.map((product) => (
-                                                    <button
-                                                        key={String(product._id || product.id)}
-                                                        type="button"
-                                                        onClick={() => addProduct(product)}
-                                                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-[#FFF7FA]">
-                                                        <Thumb src={product.image || product.image_url} />
-                                                        <span className="min-w-0 flex-1">
-                                                            <span className="block truncate text-sm font-semibold text-[#2B1B24]">{product.name}</span>
-                                                            <span className="block text-xs text-[#7A6A70]">
-                                                                {product._id} · Giá thường {formatMoney(product.sale_price)} · Tồn {Number(product.stock || 0).toLocaleString("vi-VN")}
+                                                searchResults.map((product) => {
+                                                    const stock = readStock(product.stock);
+                                                    // Hết hàng: hiện nhưng không chọn được (catalog từ chối sản phẩm tồn kho 0).
+                                                    const outOfStock = stock === 0;
+                                                    return (
+                                                        <button
+                                                            key={String(product._id || product.id)}
+                                                            type="button"
+                                                            onClick={() => addProduct(product)}
+                                                            disabled={outOfStock}
+                                                            title={outOfStock ? "Hết hàng: không đưa vào flash sale được" : undefined}
+                                                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-[#FFF7FA] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-transparent">
+                                                            <Thumb src={product.image || product.image_url} />
+                                                            <span className="min-w-0 flex-1">
+                                                                <span className="block truncate text-sm font-semibold text-[#2B1B24]">{product.name}</span>
+                                                                <span className="block text-xs text-[#7A6A70]">
+                                                                    {product._id} · Giá thường {formatMoney(product.sale_price)} · Tồn kho:{" "}
+                                                                    {stock !== null ? stock.toLocaleString("vi-VN") : "--"}
+                                                                </span>
                                                             </span>
-                                                        </span>
-                                                        <Plus size={16} className="shrink-0 text-[#F999B7]" aria-hidden="true" />
-                                                    </button>
-                                                ))
+                                                            {outOfStock ? (
+                                                                <span className="shrink-0 rounded-md bg-[#EEF0F4] px-2 py-0.5 text-xs font-semibold text-[#7A6A70]">Hết hàng</span>
+                                                            ) : (
+                                                                <Plus size={16} className="shrink-0 text-[#F999B7]" aria-hidden="true" />
+                                                            )}
+                                                        </button>
+                                                    );
+                                                })
                                             ) : (
                                                 <p className="px-3 py-4 text-center text-sm text-[#7A6A70]">Không có sản phẩm phù hợp (hoặc đã có trong đợt).</p>
                                             )}
@@ -333,6 +400,9 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                                                     const rowErrors = errors.rows[row.product_code] ?? {};
                                                     const off = percentOff(row.regular_price, Number(row.flash_price));
                                                     const priceLocked = isFlashPriceLocked(row, status);
+                                                    const stock = row.stock ?? fetchedStock.get(row.product_code) ?? null;
+                                                    const remaining = Number(row.quota) - row.sold;
+                                                    const overStock = stock !== null && Number.isFinite(remaining) && remaining > stock;
                                                     return (
                                                         <tr key={row.product_code} className="align-top">
                                                             <td className="px-4 py-3">
@@ -344,6 +414,22 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                                                                             {row.product_code}
                                                                             {row.sold ? ` · Đã bán ${row.sold.toLocaleString("vi-VN")}` : ""}
                                                                         </p>
+                                                                        {!readOnly ? (
+                                                                            <p
+                                                                                className={`text-xs ${overStock ? "font-semibold text-[#B14063]" : "text-[#7A6A70]"}`}
+                                                                                title={
+                                                                                    overStock && row.existing && !isStockChecked(row, Number(row.quota))
+                                                                                        ? "Suất còn lại nhiều hơn tồn kho: phần vượt tự hết khi kho không đủ hàng."
+                                                                                        : undefined
+                                                                                }>
+                                                                                Tồn kho:{" "}
+                                                                                {stock !== null
+                                                                                    ? stock.toLocaleString("vi-VN")
+                                                                                    : stockLoading.has(row.product_code)
+                                                                                      ? "…"
+                                                                                      : "--"}
+                                                                            </p>
+                                                                        ) : null}
                                                                         {rowErrors.product ? <p className="mt-1 text-xs text-[#c25879]">{rowErrors.product}</p> : null}
                                                                     </div>
                                                                 </div>

@@ -88,8 +88,8 @@ export default function LoginPage() {
     }, [redirect, router]);
 
     const resolvePostLoginPath = (role?: string) => {
-        if (role === "admin") return "/admin/overview";
-        if (role === "staff") return "/staff";
+        // Quản trị viên và nhân viên dùng chung khung /admin (trang Tổng quan hiện khối theo quyền).
+        if (role === "admin" || role === "staff") return "/admin";
         return redirect || "/";
     };
 

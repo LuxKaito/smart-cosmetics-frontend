@@ -77,13 +77,8 @@ export default function AdminFlashSalesPage() {
 
     return (
         <div className="min-w-0 space-y-6">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold text-[#2B1B24]">Flash Sale</h1>
-                    <p className="mt-2 text-sm text-[#7A6A70]">
-                        Đặt khung giờ, sản phẩm, giá flash và số suất. Trang chủ đếm ngược theo đúng giờ của đợt.
-                    </p>
-                </div>
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn nút thao tác. */}
+            <div className="flex flex-wrap justify-end gap-3">
                 <button
                     type="button"
                     onClick={() => openForm(null)}
@@ -201,7 +196,7 @@ export default function AdminFlashSalesPage() {
                                                         disabled={sale.total_sold > 0}
                                                         title={sale.total_sold > 0 ? "Đã bán suất: không xoá được, hãy dùng Dừng ngay" : "Xoá đợt"}
                                                         onClick={() => setPendingAction({ type: "delete", sale })}
-                                                        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-[#FFF0F5] px-3 font-semibold text-[#F999B7] disabled:opacity-45">
+                                                        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 font-semibold text-[#BE123C] transition hover:bg-[#FFE4E6] focus-visible:outline-2 focus-visible:outline-[#BE123C] disabled:cursor-not-allowed disabled:border-[#EADDE2] disabled:bg-[#F5F2F3] disabled:text-[#A79BA1] disabled:hover:bg-[#F5F2F3]">
                                                         <Trash2 size={15} /> Xoá
                                                     </button>
                                                 </div>

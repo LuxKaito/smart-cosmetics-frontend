@@ -35,7 +35,8 @@ export default async function AdminRootLayout({
 }) {
     const user = await resolveAdminUser();
     if (!user) redirect("/login?redirect=/admin");
-    if (user.role !== "admin") redirect("/login?error=forbidden");
+    // Một khung cho quản trị viên và nhân viên; module nào hiện là do quyền (`permissions`) quyết định, xem `adminNav.ts`.
+    if (user.role !== "admin" && user.role !== "staff") redirect("/login?error=forbidden");
 
     return <AdminLayout currentUser={user}>{children}</AdminLayout>;
 }

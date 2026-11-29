@@ -3,22 +3,25 @@
 import { useRouter } from "next/navigation";
 import { RotateCw, Zap } from "lucide-react";
 import FlashCountdown from "./FlashCountdown";
-import { getFlashProgress } from "../../lib/flashSale";
+import { getFlashProgress, readStock } from "../../lib/flashSale";
 import type { FlashInfo } from "../../types/flashSale";
 
 interface ProductFlashStripProps {
     info: FlashInfo;
     /** Đợt còn trong khung giờ theo đồng hồ đã chỉnh lệch (useFlashWindowOpen). */
     windowOpen: boolean;
+    /** `product.stock`: tồn kho còn bán được; thiếu thì không giới hạn số suất hiện ra. */
+    stock?: number | null;
 }
 
 /**
  * Dải flash sale trên giá ở trang chi tiết: đồng hồ tới `ends_at`, "Còn x suất · tối đa y/đơn". Hết giờ ngay trên
  * trang thì thay bằng lời nhắc tải lại (giá trên trang đã tự về giá thường, tải lại để lấy số liệu mới từ máy chủ).
+ * Số suất hiện ra không vượt tồn kho; kho trống thì báo "Hết hàng" thay vì "hết suất".
  */
-export default function ProductFlashStrip({ info, windowOpen }: ProductFlashStripProps) {
+export default function ProductFlashStrip({ info, windowOpen, stock }: ProductFlashStripProps) {
     const router = useRouter();
-    const progress = getFlashProgress(info);
+    const progress = getFlashProgress(info, readStock(stock));
 
     if (!windowOpen) {
         return (
@@ -42,8 +45,10 @@ export default function ProductFlashStrip({ info, windowOpen }: ProductFlashStri
             </span>
             <FlashCountdown targetIso={info.ends_at} label="Kết thúc sau" size="compact" className="product-flash-strip-clock" />
             <span className="product-flash-strip-meta">
-                {progress.soldOut
-                    ? "Đã hết suất giá flash"
+                {progress.outOfStock
+                    ? "Hết hàng"
+                    : progress.soldOut
+                      ? "Đã hết suất giá flash"
                     : `Còn ${progress.remaining.toLocaleString("vi-VN")} suất${
                           info.per_order_limit ? ` · tối đa ${info.per_order_limit}/đơn` : ""
                       }`}

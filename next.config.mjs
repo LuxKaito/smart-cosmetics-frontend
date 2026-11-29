@@ -13,6 +13,12 @@ const nextConfig = {
             { source: "/review-my-pham/:slug", destination: "/reviews/:slug", permanent: true },
             { source: "/he-thong-cua-hang", destination: "/stores", permanent: true },
             { source: "/chinh-sach-doi-tra", destination: "/policies/returns", permanent: true },
+            // Khu nhân viên gộp vào khung quản trị (plan backend `2026-11-29-gop-trang-quan-tri.md`): đường con giữ nguyên
+            // (/staff/orders/DH001 → /admin/orders/DH001), để link trong email, bookmark và e2e cũ vẫn mở đúng trang.
+            { source: "/staff", destination: "/admin", permanent: true },
+            { source: "/staff/:path*", destination: "/admin/:path*", permanent: true },
+            // Tổng quan nay là trang gốc /admin.
+            { source: "/admin/overview", destination: "/admin", permanent: true },
         ];
     },
     images: {

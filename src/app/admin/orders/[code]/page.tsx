@@ -38,8 +38,9 @@ const ACTION_STYLE: Record<StaffOrderAction, { icon: LucideIcon; className: stri
 };
 
 export default function StaffOrderDetailPage() {
-    const params = useParams<{ id: string }>();
-    const orderId = String(params.id || "");
+    // `_id` của đơn chính là mã DH… nên đường dẫn dùng luôn mã đơn.
+    const params = useParams<{ code: string }>();
+    const orderId = decodeURIComponent(String(params.code || ""));
     const [order, setOrder] = useState<StaffOrder | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -126,13 +127,14 @@ export default function StaffOrderDetailPage() {
 
     return (
         <div className="space-y-6">
-            <Link href="/staff/orders" className="inline-flex items-center gap-2 text-sm font-semibold text-[#F999B7]">
+            <Link href="/admin/orders" className="inline-flex items-center gap-2 text-sm font-semibold text-[#F999B7]">
                 <ArrowLeft size={16} />
                 Quay lại danh sách đơn
             </Link>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold">Đơn hàng {order.orderCode || order._id}</h1>
+                    {/* h1 của trang là "Chi tiết đơn hàng" ở dải đầu khung; mã đơn là tiêu đề cấp 2. */}
+                    <h2 className="text-2xl font-bold text-[#2B1B24]">Đơn hàng {order.orderCode || order._id}</h2>
                     <p className="mt-2 text-sm text-[#7A6A70]">
                         {order.createdAt ? new Date(order.createdAt).toLocaleString("vi-VN") : "--"}
                     </p>

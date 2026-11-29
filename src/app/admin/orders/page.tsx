@@ -125,13 +125,7 @@ export default function StaffOrdersPage() {
 
     return (
         <div className="min-w-0 space-y-6">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold text-[#2B1B24]">Đơn hàng</h1>
-                    <p className="mt-2 text-sm text-[#7A6A70]">Quản lý và theo dõi tất cả đơn hàng trong hệ thống</p>
-                </div>
-            </div>
-
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
             {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
 
             {/* Số theo nhóm của backend: "pending" gồm chờ thanh toán và chờ xác nhận; chỉ theo bộ lọc ngày. */}
@@ -260,7 +254,7 @@ export default function StaffOrdersPage() {
                                         <td className="truncate px-5 py-4" title={order.createdAt ? new Date(order.createdAt).toLocaleString("vi-VN") : "--"}>{order.createdAt ? new Date(order.createdAt).toLocaleString("vi-VN") : "--"}</td>
                                         <td className="px-5 py-4">
                                             <div className="flex justify-end">
-                                                <Link href={`/staff/orders/${order._id}`} className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#EADDE2] text-[#2B1B24]" title="Xem chi tiết">
+                                                <Link href={`/admin/orders/${encodeURIComponent(order._id)}`} className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#EADDE2] text-[#2B1B24]" title="Xem chi tiết">
                                                     <Eye size={15} />
                                                 </Link>
                                             </div>

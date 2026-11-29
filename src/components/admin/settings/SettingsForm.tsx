@@ -739,17 +739,11 @@ function DayRangeFields({ name, label }: { name: "innerDays" | "nationwideDays";
     );
 }
 
+// Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn dòng phụ (lần lưu gần nhất…).
 function PageShell({ meta, children }: { meta?: ReactNode; children: ReactNode }) {
     return (
         <div className="min-w-0 space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold text-[#2B1B24]">Cài đặt cửa hàng</h1>
-                <p className="mt-2 text-sm text-[#7A6A70]">
-                    Thông tin cửa hàng, giao hàng, thanh toán, lịch tư vấn, hạng thành viên và tồn kho dùng chung cho website, trợ
-                    lý AI và email.
-                </p>
-                {meta}
-            </div>
+            {meta ? <div>{meta}</div> : null}
             {children}
         </div>
     );
