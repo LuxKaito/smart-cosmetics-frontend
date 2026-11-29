@@ -24,7 +24,7 @@ export default async function BeautyReviewsPage() {
             featuredTitle="Bài viết nổi bật"
             postType="REVIEW"
             initialPage={await loadListingPage("REVIEW")}
-            articleBaseHref="/review-my-pham"
+            articleBaseHref="/reviews"
         />
     );
 }

@@ -347,10 +347,10 @@ export default function Header() {
                         <CalendarHeart size={17} strokeWidth={2.2} aria-hidden="true" />
                         Đặt lịch tư vấn
                     </Link>
-                    <Link href="/chinh-sach-doi-tra">Chính sách đổi trả</Link>
-                    <Link href="/he-thong-cua-hang">Hệ thống cửa hàng</Link>
-                    <Link href="/review-my-pham">GÓC LÀM ĐẸP LUXBERRY</Link>
-                    <Link href="/tin-tuc-luxberry">Tin tức LuxBerry</Link>
+                    <Link href="/policies/returns">Chính sách đổi trả</Link>
+                    <Link href="/stores">Hệ thống cửa hàng</Link>
+                    <Link href="/reviews">GÓC LÀM ĐẸP LUXBERRY</Link>
+                    <Link href="/news">Tin tức LuxBerry</Link>
                     <Link href="/skin">Phân tích da</Link>
                 </nav>
             </div>

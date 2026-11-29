@@ -1,6 +1,6 @@
 import type { Pagination } from "./api";
 
-// POLICY: trang chính sách (đổi trả…), đọc theo slug, ví dụ /chinh-sach-doi-tra.
+// POLICY: trang chính sách (đổi trả…), đọc theo slug, ví dụ slug chinh-sach-doi-tra (trang /policies/returns).
 export type AdminPostType = "NEWS" | "REVIEW" | "POLICY";
 export type AdminPostStatus = "DRAFT" | "PUBLISHED";
 // BESTSELLER: ảnh bên trái mục "Top bán chạy" của trang chủ.

@@ -96,8 +96,8 @@ export function HomeEditorial() {
             <EditorialSection
                 title="GÓC LÀM ĐẸP LUXBERRY"
                 articles={articles}
-                viewAllHref="/review-my-pham"
-                articleBaseHref="/review-my-pham"
+                viewAllHref="/reviews"
+                articleBaseHref="/reviews"
             />
         </section>
     );

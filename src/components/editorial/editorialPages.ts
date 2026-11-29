@@ -7,7 +7,7 @@ import {
 } from "../../services/contentService";
 import type { EditorialArticle, EditorialArticlePage } from "../../types/content";
 
-// Dữ liệu và metadata dùng chung cho bốn route bài viết (/tin-tuc-luxberry, /review-my-pham và trang chi tiết).
+// Dữ liệu và metadata dùng chung cho bốn route bài viết (/news, /reviews và trang chi tiết).
 // `cache` của React gộp lời gọi của generateMetadata và của trang trong cùng một request thành một lần gọi API.
 
 export const LISTING_PAGE_SIZE = 12;

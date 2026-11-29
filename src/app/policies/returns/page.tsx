@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Headphones, RefreshCcw } from "lucide-react";
-import Footer from "../../components/layout/Footer";
-import Header from "../../components/layout/Header";
-import { EditorialArticleBody } from "../../components/editorial/EditorialDetailPage";
-import { loadArticle } from "../../components/editorial/editorialPages";
-import { fetchShopInfo } from "../../services/shopService";
-import type { ShopInfo } from "../../types/settings";
+import Footer from "../../../components/layout/Footer";
+import Header from "../../../components/layout/Header";
+import { EditorialArticleBody } from "../../../components/editorial/EditorialDetailPage";
+import { loadArticle } from "../../../components/editorial/editorialPages";
+import { fetchShopInfo } from "../../../services/shopService";
+import type { ShopInfo } from "../../../types/settings";
 
 // Nội dung chính sách là bài viết loại POLICY (admin soạn ở trang Nội dung), đọc lúc chạy: admin sửa bài thì lần mở sau
 // thấy ngay. Mục "Liên hệ hỗ trợ" lấy hotline, email, giờ mở cửa từ GET /shop. Lúc build image không có BFF.

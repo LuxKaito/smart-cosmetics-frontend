@@ -37,12 +37,12 @@ const formatDate = (value?: string | null) => {
     return Number.isNaN(date.getTime()) ? "--" : date.toLocaleDateString("vi-VN");
 };
 
-// Đường dẫn công khai của bài đã xuất bản (route theo loại bài). Bài chính sách nằm ngay ở gốc (/chinh-sach-doi-tra):
-// chỉ slug nào đã có trang riêng mới có link, slug khác chưa có route nên không hiện "Xem trên trang".
-const POLICY_ROUTES = new Set(["chinh-sach-doi-tra"]);
+// Đường dẫn công khai của bài đã xuất bản (route theo loại bài). Bài chính sách đọc theo slug ở trang riêng
+// (slug chinh-sach-doi-tra → /policies/returns): slug nào chưa có trang thì không hiện "Xem trên trang".
+const POLICY_ROUTES = new Map([["chinh-sach-doi-tra", "/policies/returns"]]);
 const publicPostHref = (post: AdminPost): string | null => {
-    if (post.type === "POLICY") return POLICY_ROUTES.has(post.slug) ? `/${post.slug}` : null;
-    return `${post.type === "REVIEW" ? "/review-my-pham" : "/tin-tuc-luxberry"}/${post.slug}`;
+    if (post.type === "POLICY") return POLICY_ROUTES.get(post.slug) ?? null;
+    return `${post.type === "REVIEW" ? "/reviews" : "/news"}/${post.slug}`;
 };
 
 const POST_TYPE_BADGE: Record<AdminPostType, { tone: "purple" | "pink" | "blue"; label: string }> = {

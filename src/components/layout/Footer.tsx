@@ -14,7 +14,7 @@ const LINK_COLUMNS: Array<{ title: string; links: Array<{ href: string; label: s
     {
         title: "Chăm sóc khách hàng",
         links: [
-            { href: "/chinh-sach-doi-tra", label: "Chính sách đổi trả" },
+            { href: "/policies/returns", label: "Chính sách đổi trả" },
             { href: "/account/orders", label: "Đơn hàng của tôi" },
             { href: "/account/vouchers", label: "Voucher của tôi" },
             { href: "/account/appointments", label: "Lịch hẹn tư vấn" },
@@ -23,10 +23,10 @@ const LINK_COLUMNS: Array<{ title: string; links: Array<{ href: string; label: s
     {
         title: "Về LuxBerry",
         links: [
-            { href: "/he-thong-cua-hang", label: "Hệ thống cửa hàng" },
+            { href: "/stores", label: "Hệ thống cửa hàng" },
             { href: "/products", label: "Tất cả sản phẩm" },
-            { href: "/tin-tuc-luxberry", label: "Tin tức LuxBerry" },
-            { href: "/review-my-pham", label: "Góc làm đẹp" },
+            { href: "/news", label: "Tin tức LuxBerry" },
+            { href: "/reviews", label: "Góc làm đẹp" },
         ],
     },
     {
