@@ -60,7 +60,8 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | `/admin/overview` | `src/app/admin/overview/page.tsx` | Inline dashboard; `DonutChart`, `RevenueChart`, `StatCard`, `adminOverviewService`; cảnh báo `unavailable` (catalog, user-access); nhãn/màu trạng thái từ `orderStatus.ts`. |
 | `/admin/settings` | `src/app/admin/settings/page.tsx` | Cài đặt cửa hàng; server kiểm quyền `settings.manage` (đọc `/auth/me`), render `components/admin/settings/SettingsForm` (5 tab: Cửa hàng — thông tin, dải cam kết, mạng xã hội, dòng chữ chạy; Giao hàng — phí, tỉnh nội thành, số ngày giao; Thanh toán — giữ đơn, COD/SePay; Lịch tư vấn — khung giờ, dịch vụ; Khách hàng & kho — hạng thành viên, ngưỡng tồn kho; `GET/PUT /admin/settings` qua `adminSettingsService`). |
 | `/admin/products` | `src/app/admin/products/page.tsx` | Inline; filter, pagination, `ProductForm` (gợi ý từ `GET /admin/products/options`; khi sửa, tồn kho đổi bằng `PATCH /admin/products/:id/stock` với `delta`), dialog, badge, `adminProductService`. |
-| `/admin/users` | `src/app/admin/users/page.tsx` | Inline; account drawer, role form, filter, pagination, dialog, badge. |
+| `/admin/users` | `src/app/admin/users/page.tsx` | Inline; account drawer, role form, filter, pagination, dialog, badge. Thao tác hàng: "Sửa", "Gửi link đặt lại mật khẩu" (icon `KeyRound`, `ConfirmDialog` → `requestPasswordReset` = `POST /auth/forgot-password`; khoá cho chính mình và tài khoản đã khoá), "Khóa" (đỏ) / "Mở khóa" (xanh). Bảng vừa 1280px không cuộn ngang. |
+| `/admin/account/password` | `src/app/admin/account/password/page.tsx` | Đổi mật khẩu của quản trị (server component, `metadata`), render `ChangePasswordForm`; mở từ menu tài khoản `AdminHeader`. |
 | `/admin/vouchers` | `src/app/admin/vouchers/page.tsx` | Inline; voucher form, filter, pagination, dialog, badge, `adminVoucherService`. |
 | `/admin/flash-sales` | `src/app/admin/flash-sales/page.tsx` | Danh sách đợt flash sale lọc theo trạng thái (chip Sắp diễn ra / Đang diễn ra / Đã kết thúc / Đã dừng), `FlashSaleForm` (tạo / sửa / xem), "Dừng ngay" và "Xoá" (chỉ khi chưa bán suất) qua `ConfirmDialog`; React Query + `adminFlashSaleService`. |
 | `/staff` | `src/app/staff/page.tsx` | Inline tổng quan; `StaffStatCard`, `staffService`; cảnh báo `unavailable` của BFF thay vì số 0. |
@@ -69,6 +70,7 @@ Next.js App Router: route tương ứng thư mục dưới `src/app/`. `[id]` v�
 | `/staff/appointments` | `src/app/staff/appointments/page.tsx` | Server component đọc `?view=day\|week\|list&date=` → `components/staff/schedule/StaffSchedule` (client). Lịch hẹn dạng LỊCH (`GET /staff/appointments?from=&to=`, React Query `['staff-schedule', from, to]`, tải lại 60 giây): Ngày (cột = phòng tư vấn, ô bằng nhau, vạch giờ hiện tại), Tuần (T2–CN, thẻ mini, bấm tên ngày → xem ngày), Danh sách (bảng cũ + cột Phòng); chi tiết panel phải (≥1024px) / bottom sheet; Hoàn thành / Không đến / Đổi giờ / Huỷ; "Đặt hộ khách" (`POST /staff/appointments`, tìm khách `GET /staff/customers?search=`, giờ trống tính từ chính lịch nhân viên). |
 | `/staff/customers` | `src/app/staff/customers/page.tsx` | Danh sách khách inline; filter, pagination, status/stat cards. |
 | `/staff/customers/[id]` | `src/app/staff/customers/[id]/page.tsx` | Chi tiết khách inline; `staffCustomerService`, `StaffOrderStatusBadge`. |
+| `/staff/account/password` | `src/app/staff/account/password/page.tsx` | Đổi mật khẩu của nhân viên (server component, `metadata`), render `ChangePasswordForm`; link ở chân `StaffSidebar`. |
 
 ## Route handler
 

@@ -10,7 +10,6 @@ import {
     ClipboardList,
     Home,
     Newspaper,
-    Package,
     Settings,
     Store,
     TicketPercent,
@@ -39,7 +38,6 @@ interface NavItem {
 const navItems: NavItem[] = [
     { label: "T\u1ed5ng quan", href: "/admin/overview", icon: Home },
     { label: "S\u1ea3n ph\u1ea9m", href: "/admin/products", icon: Box },
-    { label: "T\u00e0i kho\u1ea3n & ph\u00e2n quy\u1ec1n", href: "/admin/users", icon: UsersRound },
     { label: "Khuy\u1ebfn m\u00e3i", href: "/admin/vouchers", icon: TicketPercent },
     { label: "Flash Sale", href: "/admin/flash-sales", icon: Zap },
     { label: "Nội dung", href: "/admin/content", icon: Newspaper },
@@ -47,6 +45,8 @@ const navItems: NavItem[] = [
     // Đơn hàng do khu nhân viên quản lý; quản trị viên có đủ quyền nhân viên nên vào thẳng đó.
     { label: "Đơn hàng", href: "/staff/orders", icon: ClipboardList },
     { label: "Khu nhân viên", href: "/staff", icon: Store },
+    // Quản trị hệ thống để cuối, cạnh nhau: tài khoản nội bộ và cài đặt cửa hàng.
+    { label: "Tài khoản & phân quyền", href: "/admin/users", icon: UsersRound },
     { label: "Cài đặt", href: "/admin/settings", icon: Settings, permission: "settings.manage" },
 ];
 
@@ -122,20 +122,6 @@ export default function AdminSidebar({ isOpen, collapsed, onClose, onToggleColla
                     })}
                 </nav>
 
-                <div className={`mx-5 mb-5 rounded-[18px] border border-[#FFE3EC] bg-[#FFF7FA] p-5 text-center ${collapsed ? "lg:hidden" : ""}`}>
-                    <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FFD4E1] text-[#F999B7] shadow-[0_12px_28px_rgba(249,153,183,0.22)]">
-                        <Package size={30} />
-                    </div>
-                    <p className="font-sans text-xl font-semibold text-[#2B1B24]">
-                        LuxBerry Beauty
-                    </p>
-                    <p className="mt-1 text-sm text-[#7A6A70]">
-                        Skincare & Cosmetics
-                    </p>
-                    <p className="mt-4 text-xs leading-5 text-[#7A6A70]">
-                        {"\u00a9 2026 LuxBerry Beauty. All rights reserved."}
-                    </p>
-                </div>
                 <button
                     type="button"
                     onClick={onToggleCollapse}

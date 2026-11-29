@@ -196,7 +196,7 @@ export default function AdminVouchersPage() {
                                                 <button type="button" onClick={() => { setSelectedVoucher(voucher); setFormMode("edit"); setFormOpen(true); }} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
                                                     <Edit3 size={15} /> Sửa
                                                 </button>
-                                                <button type="button" disabled={!voucher.isActive} onClick={() => setDisableTarget(voucher)} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-[#FFF0F5] px-3 font-semibold text-[#F999B7] disabled:opacity-45">
+                                                <button type="button" disabled={!voucher.isActive} onClick={() => setDisableTarget(voucher)} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 font-semibold text-[#BE123C] transition hover:bg-[#FFE4E6] focus-visible:outline-2 focus-visible:outline-[#BE123C] disabled:cursor-not-allowed disabled:border-[#EADDE2] disabled:bg-[#F5F2F3] disabled:text-[#A79BA1]">
                                                     <Trash2 size={15} /> Vô hiệu
                                                 </button>
                                             </div>
