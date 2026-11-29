@@ -3,6 +3,7 @@
 import { ChevronDown, Clock, Mail, MapPin, Phone } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { ALL_PRODUCTS_HREF } from "../../lib/catalogLinks";
 import { useId, useState, type ReactNode } from "react";
 import { useShopInfo } from "../../hooks/useShopInfo";
 import { toTelHref } from "../../services/shopService";
@@ -24,7 +25,7 @@ const LINK_COLUMNS: Array<{ title: string; links: Array<{ href: string; label: s
         title: "Về LuxBerry",
         links: [
             { href: "/stores", label: "Hệ thống cửa hàng" },
-            { href: "/products", label: "Tất cả sản phẩm" },
+            { href: ALL_PRODUCTS_HREF, label: "Tất cả sản phẩm" },
             { href: "/news", label: "Tin tức LuxBerry" },
             { href: "/reviews", label: "Góc làm đẹp" },
         ],

@@ -1,5 +1,6 @@
 import { cache } from "react";
 import type { Metadata } from "next";
+import { productHref } from "../../lib/catalogLinks";
 import { requestProductDetail } from "../../services/productService";
 import type { Product } from "../../types/product";
 
@@ -56,6 +57,8 @@ export function productMetadata(result: ProductLoadResult): Metadata {
     return {
         title: product.name,
         description: description || undefined,
+        // URL chuẩn là đường dẫn theo slug (link theo mã SP được chuyển hướng 308 về đây).
+        alternates: { canonical: productHref(product) },
         openGraph: {
             type: "website",
             title: product.name,

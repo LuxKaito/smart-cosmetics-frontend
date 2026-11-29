@@ -9,6 +9,7 @@ type CartApiItem = {
         | string
         | {
               _id?: string;
+              slug?: string | null;
               name?: string;
               brand?: string;
               price?: number;
@@ -63,6 +64,7 @@ const normalizeCart = (response: CartResponse | null): CartItem[] => {
         const lineDiscount = Math.max(0, lineOriginalTotal - lineTotal);
         return {
             productId,
+            slug: product?.slug || undefined,
             name: item.productNameSnapshot || product?.name || "",
             image:
                 item.imageSnapshot ||

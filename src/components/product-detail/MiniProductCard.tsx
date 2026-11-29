@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { productHref } from "../../lib/catalogLinks";
 import { canOptimizeImage } from "../../lib/images";
 import { getDiscountPercent, getOriginalPrice, getSalePrice } from "../../lib/pricing";
 import type { Product } from "../../types/product";
@@ -8,7 +9,6 @@ const formatCurrency = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 
 /** Thẻ sản phẩm gọn (ảnh nhỏ + tên + giá) cho cột "Sản phẩm liên quan"; dùng được ở server component. */
 export default function MiniProductCard({ product }: { product: Product }) {
-    const id = product._id || product.id;
     const image =
         product.image ||
         product.image_url ||
@@ -19,7 +19,7 @@ export default function MiniProductCard({ product }: { product: Product }) {
 
     return (
         <Link
-            href={`/products/${id}`}
+            href={productHref(product)}
             className="group flex h-full gap-3 rounded-xl bg-white p-2 ring-1 ring-[#F6E6EC] transition-shadow hover:shadow-[0_8px_20px_rgba(249,153,183,0.18)] lg:p-2.5">
             <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-[#FFF7FA]">
                 {image && image !== "/placeholder.png" ? (

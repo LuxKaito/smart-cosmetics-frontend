@@ -257,7 +257,7 @@ export default function RichTextEditor({
                             }
                         }}
                         className="h-9 min-w-[240px] flex-1 rounded-xl border border-[#FFD4E1] bg-[#FFF7FA] px-3 text-sm outline-none focus:border-[#F999B7]"
-                        placeholder="https://... hoặc /products"
+                        placeholder="https://... hoặc /collections/all"
                         aria-label="Địa chỉ liên kết"
                     />
                     <button type="button" onClick={applyLink} className="h-9 rounded-xl bg-[#F999B7] px-3 text-sm font-semibold text-white">

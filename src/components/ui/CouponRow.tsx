@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { saveVoucher } from "../../services/voucherService";
-import { useAuthStore } from "../../stores/authStore";
+import { useRequireLogin } from "../auth/LoginPromptProvider";
 import type { Voucher } from "../../types/voucher";
 import TactileButton from "./TactileButton";
 
@@ -24,17 +23,14 @@ const describeVoucher = (voucher: Voucher) => {
 };
 
 export default function CouponRow({ coupons }: { coupons: Voucher[] }) {
-    const router = useRouter();
-    const user = useAuthStore((state) => state.user);
+    const requireLogin = useRequireLogin();
     const [savingCode, setSavingCode] = useState("");
     if (!coupons.length) return null;
 
     const loopingCoupons = [...coupons, ...coupons];
     const handleSave = async (code: string) => {
-        if (!user) {
-            router.push(`/login?redirect=${encodeURIComponent("/")}`);
-            return;
-        }
+        // Khách chưa đăng nhập: mời đăng nhập, xong quay lại trang đang xem (trước đây luôn về trang chủ).
+        if (!requireLogin("voucher")) return;
 
         try {
             setSavingCode(code);

@@ -17,11 +17,12 @@ import {
     updateCartItemApi,
 } from "../../services/cartService";
 import { getErrorMessage } from "../../lib/errors";
+import { ALL_PRODUCTS_HREF, productHref } from "../../lib/catalogLinks";
 import { getFlashSaleErrorMessage } from "../../lib/flashSale";
 import { removeFavoriteProduct, saveFavoriteProduct } from "../../services/favoriteService";
 import { useAuthStore } from "../../stores/authStore";
+import { useRequireLogin } from "../../components/auth/LoginPromptProvider";
 import { getCartItems } from "../../utils/cart";
-import { getCurrentUser } from "../../utils/user";
 import type { CartItem } from "../../types/cart";
 
 const formatCurrency = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
@@ -32,6 +33,7 @@ const cartPrimaryActionClass =
 export default function CartPage() {
     const router = useRouter();
     const user = useAuthStore((state) => state.user);
+    const requireLogin = useRequireLogin();
     const [items, setItems] = useState<CartItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
@@ -135,20 +137,13 @@ export default function CartPage() {
     };
 
     const handleCheckout = () => {
-        const user = getCurrentUser();
-        if (!user?._id && !user?.email) {
-            router.push("/login?redirect=/checkout");
-            return;
-        }
-
+        // Khách chưa đăng nhập: mời đăng nhập ngay tại giỏ; đăng nhập / đăng ký xong đi thẳng tới thanh toán.
+        if (!requireLogin("checkout", { redirectTo: "/checkout" })) return;
         router.push("/checkout");
     };
 
     const handleFavorite = async (productId: string, isFavorite: boolean) => {
-        if (!user) {
-            router.push("/login?redirect=/cart");
-            return;
-        }
+        if (!requireLogin("favorites")) return;
         if (isUpdatingFavorite) return;
 
         setIsUpdatingFavorite(true);
@@ -198,7 +193,7 @@ export default function CartPage() {
                         {status.type === "error" ? (
                             <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-full bg-[#B62459] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#98204B]">Tải lại giỏ hàng</button>
                         ) : (
-                            <Link href="/products" className={`${cartPrimaryActionClass} mt-4`}>
+                            <Link href={ALL_PRODUCTS_HREF} className={`${cartPrimaryActionClass} mt-4`}>
                                 Khám phá sản phẩm <ArrowRight size={17} aria-hidden="true" />
                             </Link>
                         )}
@@ -214,7 +209,7 @@ export default function CartPage() {
                             </div>
                             <ul className="divide-y divide-[#F4DCE6]">
                                 {items.map((item) => {
-                                    const productUrl = `/products/${encodeURIComponent(item.productId)}`;
+                                    const productUrl = productHref({ slug: item.slug, _id: item.productId });
                                     const hasDiscount = Number(item.originalPrice) > item.price;
                                     const isFavorite = user?.savedProductIds?.includes(item.productId) ?? false;
 
@@ -282,7 +277,7 @@ export default function CartPage() {
                                 })}
                             </ul>
                             <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#F4DCE6] px-4 py-4">
-                                <Link href="/products" className="inline-flex items-center gap-2 text-sm font-bold text-[#A92755] hover:underline">
+                                <Link href={ALL_PRODUCTS_HREF} className="inline-flex items-center gap-2 text-sm font-bold text-[#A92755] hover:underline">
                                     <ArrowLeft size={16} aria-hidden="true" /> Tiếp tục mua hàng
                                 </Link>
                                 {confirmClear ? (

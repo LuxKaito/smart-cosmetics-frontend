@@ -1,10 +1,13 @@
 import { PRODUCT_PAGE_SIZES } from "../../services/productService";
 
-// Trạng thái bộ lọc trang /products: URL là nguồn duy nhất (chia sẻ link, nút Back của trình duyệt dùng được).
+// Trạng thái bộ lọc trang /collections/{slug}: URL là nguồn duy nhất (chia sẻ link, nút Back của trình duyệt dùng được).
+// Danh mục nằm ở đường dẫn (`/collections/ma-hong`); thương hiệu, giá, loại da, sắp xếp, trang và từ khoá (`?q=`) ở query.
 
 export interface CatalogFilters {
     search: string;
+    /** Tên danh mục cấp 2 đang xem; lấy từ breadcrumb của trang danh mục, không nằm trên query. */
     category: string;
+    /** Tên danh mục cấp 3 hoặc loại cấp 4 đang xem; như `category`. */
     subcategory: string;
     /** `?brands=A&brands=B`; link cũ `?brand=A` vẫn đọc được. */
     brands: string[];
@@ -77,12 +80,13 @@ export function parseCatalogParams(params: ReadableParams): CatalogFilters {
     };
 }
 
-/** Dựng lại query string theo thứ tự cố định; bỏ giá trị mặc định cho URL gọn. */
+/**
+ * Dựng lại query string theo thứ tự cố định; bỏ giá trị mặc định cho URL gọn. Không ghi danh mục: danh mục là phần
+ * `/collections/{slug}` của đường dẫn.
+ */
 export function buildCatalogSearch(filters: CatalogFilters): string {
     const params = new URLSearchParams();
-    if (filters.search) params.set("search", filters.search);
-    if (filters.category) params.set("category", filters.category);
-    if (filters.subcategory) params.set("subcategory", filters.subcategory);
+    if (filters.search) params.set("q", filters.search);
     filters.brands.forEach((brand) => params.append("brands", brand));
     if (filters.skinType) params.set("skin_type", filters.skinType);
     if (filters.minPrice) params.set("minPrice", String(filters.minPrice));

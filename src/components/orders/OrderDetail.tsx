@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { productHref } from "../../lib/catalogLinks";
 import type { OrderItem } from "../../services/orderService";
 import OrderCancelNotice from "./OrderCancelNotice";
 import OrderStatusBadge from "./OrderStatusBadge";
@@ -93,6 +94,8 @@ export default function OrderDetail({
                                 typeof item.productId === "string"
                                     ? item.productId
                                     : item.productId?._id || item.productId?.id;
+                            // Dòng đơn chỉ có mã SP (đơn không lưu slug): /products/SP… tự chuyển hướng 308 sang slug.
+                            const productLink = productHref(item.productId);
                             return (
                                 <div
                                     key={`${item.productNameSnapshot}-${index}`}
@@ -116,7 +119,7 @@ export default function OrderDetail({
                                         </p>
                                         {order.orderStatus === "DELIVERED" && productId ? (
                                             <Link
-                                                href={`/products/${productId}#reviews`}
+                                                href={`${productLink}#reviews`}
                                                 className="mt-2 inline-flex rounded-lg border border-[#FFD4E1] px-3 py-1.5 text-xs font-semibold text-[#B14063] transition hover:bg-[#FFF7FA]">
                                                 Đánh giá sản phẩm
                                             </Link>

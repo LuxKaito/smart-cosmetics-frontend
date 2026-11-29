@@ -2,6 +2,7 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import { ALL_PRODUCTS_HREF } from "../../../lib/catalogLinks";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Clock3, LockKeyhole, PhoneCall, ShieldCheck } from "lucide-react";
@@ -287,7 +288,7 @@ export default function CheckoutPaymentPage() {
                                     Xem đơn hàng
                                 </Link>
                                 <Link
-                                    href="/products"
+                                    href={ALL_PRODUCTS_HREF}
                                     className="rounded-2xl border border-[#FFD4E1] px-5 py-3 text-sm font-semibold text-[#2B1B24]">
                                     Tiếp tục mua sắm
                                 </Link>

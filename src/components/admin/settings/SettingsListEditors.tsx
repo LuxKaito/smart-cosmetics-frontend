@@ -1,8 +1,14 @@
 "use client";
 
+import { useMemo } from "react";
 import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowDownWideNarrow, Plus, Trash2 } from "lucide-react";
+import ImageUploadField from "../ImageUploadField";
+import { homeQueryKeys } from "../../home/homeQueries";
 import { HIGHLIGHT_ICONS } from "../../layout/shopIcons";
+import type { CollectionSummary } from "../../../lib/catalogLinks";
+import { fetchProductCategories } from "../../../services/productService";
 import { fillThreshold, formatShopMoney, formatThresholdMoney } from "../../../services/shopService";
 import {
     BOOKING_ROOM_NAME_MAX,
@@ -16,6 +22,8 @@ import {
     SETTINGS_THRESHOLD_TOKEN,
     SHOP_ANNOUNCEMENT_MAX_LENGTH,
     SHOP_ANNOUNCEMENTS_MAX,
+    SHOP_FEATURED_CATEGORIES_MAX,
+    SHOP_FEATURED_LABEL_MAX,
     SHOP_HIGHLIGHT_ICONS,
     SHOP_HIGHLIGHT_SUBTITLE_MAX,
     SHOP_HIGHLIGHT_TITLE_MAX,
@@ -224,6 +232,213 @@ export function HighlightsEditor() {
                     </ul>
                 </div>
             ) : null}
+        </div>
+    );
+}
+
+type CategoryOption = { slug: string; name: string; label: string };
+
+/**
+ * Danh mục cấp 2–4 xếp theo cây (cha rồi tới các con), thụt lề theo cấp. Không dựa vào thứ tự mảng của API: đi từ
+ * danh mục gốc theo `parent_slug`; mục mồ côi (cha không có trong danh sách) coi như gốc. Vòng lặp cuối chỉ để giữ
+ * mục nằm trong dữ liệu vòng (cha – con trỏ nhau), không thì đã được duyệt hết.
+ */
+function toCategoryOptions(collections: CollectionSummary[]): CategoryOption[] {
+    const slugs = new Set(collections.map((item) => item.slug));
+    const childrenOf = new Map<string, CollectionSummary[]>();
+    const roots: CollectionSummary[] = [];
+    collections.forEach((item) => {
+        if (item.parent_slug && slugs.has(item.parent_slug)) {
+            childrenOf.set(item.parent_slug, [...(childrenOf.get(item.parent_slug) ?? []), item]);
+        } else {
+            roots.push(item);
+        }
+    });
+    const options: CategoryOption[] = [];
+    const seen = new Set<string>();
+    const visit = (item: CollectionSummary, depth: number) => {
+        if (seen.has(item.slug)) return;
+        seen.add(item.slug);
+        // Khoảng trắng thường bị trình duyệt gộp trong <option>: dùng khoảng trắng không ngắt (\u00A0).
+        const indent = depth ? `${"\u00A0".repeat(depth * 4)}└ ` : "";
+        options.push({ slug: item.slug, name: item.name, label: `${indent}${item.name}` });
+        (childrenOf.get(item.slug) ?? []).forEach((child) => visit(child, depth + 1));
+    };
+    roots.forEach((item) => visit(item, 0));
+    collections.forEach((item) => visit(item, Math.max(0, item.level - 2)));
+    return options;
+}
+
+/** "Danh mục nổi bật" ở trang chủ: chọn danh mục, tên hiển thị, icon (ảnh PNG đã có vòng tròn hồng). */
+export function FeaturedCategoriesEditor() {
+    const { control, register, setValue, getValues, formState } = useFormContext<SettingsFormValues>();
+    const { fields, append, remove, move } = useFieldArray({ control, name: "shop.featuredCategories" });
+    const errors = formState.errors.shop?.featuredCategories;
+
+    // Cùng khoá với trang chủ, mega menu và trang danh mục: thường đã có sẵn trong cache.
+    const categoriesQuery = useQuery({
+        queryKey: homeQueryKeys.categories,
+        queryFn: fetchProductCategories,
+        staleTime: 5 * 60_000,
+    });
+    const options = useMemo(
+        () => toCategoryOptions(categoriesQuery.data?.collections ?? []),
+        [categoriesQuery.data],
+    );
+    const optionBySlug = useMemo(() => new Map(options.map((option) => [option.slug, option])), [options]);
+    const optionsMissing = !categoriesQuery.isPending && !options.length;
+
+    return (
+        <div className="space-y-3">
+            {optionsMissing ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFF1F2] px-3 py-2 text-xs leading-5 text-[#BE123C] ring-1 ring-[#FFD4E1]">
+                    <span>Không tải được danh sách danh mục nên chưa chọn được danh mục mới.</span>
+                    <button
+                        type="button"
+                        onClick={() => void categoriesQuery.refetch()}
+                        className="rounded-lg border border-[#FFD4E1] bg-white px-2 py-1 font-semibold outline-none hover:bg-[#FFF7FA] focus-visible:ring-2 focus-visible:ring-[#F999B7]">
+                        Thử lại
+                    </button>
+                </div>
+            ) : null}
+            {fields.length ? (
+                <ol className="space-y-3">
+                    {fields.map((field, index) => {
+                        const itemErrors = errors?.[index];
+                        const selectId = `featured-category-${field.id}`;
+                        return (
+                            <li key={field.id} className="rounded-2xl border border-[#F1E7EC] bg-[#FFFCFD] p-4">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-sm font-bold text-[#2B1B24]">Ô {index + 1}</p>
+                                    <div className="flex gap-1.5">
+                                        <RowButton label="Đưa lên" onClick={() => move(index, index - 1)} disabled={index === 0}>
+                                            <ArrowUp size={16} />
+                                        </RowButton>
+                                        <RowButton
+                                            label="Đưa xuống"
+                                            onClick={() => move(index, index + 1)}
+                                            disabled={index === fields.length - 1}>
+                                            <ArrowDown size={16} />
+                                        </RowButton>
+                                        <RowButton label={`Xoá ô ${index + 1}`} onClick={() => remove(index)} danger>
+                                            <Trash2 size={16} />
+                                        </RowButton>
+                                    </div>
+                                </div>
+                                <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                                    <div className="grid min-w-0 content-start gap-3">
+                                        {/* Controller thay cho register: danh sách danh mục tải sau, select phải hiện đúng giá trị đã lưu khi option tới. */}
+                                        <Controller
+                                            control={control}
+                                            name={`shop.featuredCategories.${index}.collection`}
+                                            render={({ field: selectField }) => {
+                                                const current = selectField.value ?? "";
+                                                // Danh sách chưa tải / tải lỗi thì chưa biết slug còn hay không: chỉ hiện slug.
+                                                const known = !current || optionBySlug.has(current);
+                                                const missingNote = options.length ? " (không còn trong danh mục)" : "";
+                                                return (
+                                                    <div className="min-w-0">
+                                                        <label htmlFor={selectId} className="mb-1 block text-sm font-semibold text-[#2B1B24]">
+                                                            Danh mục
+                                                        </label>
+                                                        <select
+                                                            id={selectId}
+                                                            ref={selectField.ref}
+                                                            name={selectField.name}
+                                                            value={current}
+                                                            onBlur={selectField.onBlur}
+                                                            disabled={categoriesQuery.isPending && !current}
+                                                            onChange={(event) => {
+                                                                const slug = event.target.value;
+                                                                selectField.onChange(slug);
+                                                                // Tên trống thì điền sẵn tên danh mục; admin đã gõ tên riêng thì giữ nguyên.
+                                                                const labelPath = `shop.featuredCategories.${index}.label` as const;
+                                                                const name = optionBySlug.get(slug)?.name;
+                                                                if (name && !getValues(labelPath)?.trim()) {
+                                                                    setValue(labelPath, name.slice(0, SHOP_FEATURED_LABEL_MAX), {
+                                                                        shouldDirty: true,
+                                                                        shouldValidate: formState.isSubmitted,
+                                                                    });
+                                                                }
+                                                            }}
+                                                            className={inputClass}>
+                                                            <option value="">
+                                                                {categoriesQuery.isPending ? "Đang tải danh mục…" : "Chọn danh mục"}
+                                                            </option>
+                                                            {/* Slug đã lưu nhưng không còn trong cây danh mục: giữ nguyên để không âm thầm đổi sang danh mục khác. */}
+                                                            {known ? null : (
+                                                                <option value={current}>
+                                                                    {current}
+                                                                    {missingNote}
+                                                                </option>
+                                                            )}
+                                                            {options.map((option) => (
+                                                                <option key={option.slug} value={option.slug}>
+                                                                    {option.label}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                        <FieldMessage
+                                                            error={itemErrors?.collection?.message}
+                                                            hint={current ? `Link: /collections/${current}` : undefined}
+                                                        />
+                                                    </div>
+                                                );
+                                            }}
+                                        />
+                                        <label className="block min-w-0">
+                                            <span className="mb-1 block text-sm font-semibold text-[#2B1B24]">Tên hiển thị</span>
+                                            <input
+                                                {...register(`shop.featuredCategories.${index}.label`)}
+                                                maxLength={SHOP_FEATURED_LABEL_MAX}
+                                                className={inputClass}
+                                                placeholder="Ví dụ: Chăm sóc da"
+                                            />
+                                            <FieldMessage
+                                                error={itemErrors?.label?.message}
+                                                hint={`Tối đa ${SHOP_FEATURED_LABEL_MAX} ký tự, hiện tối đa 2 dòng dưới icon.`}
+                                            />
+                                        </label>
+                                    </div>
+                                    {/* Không bọc trong <label>: ImageUploadField có nhiều nút riêng. */}
+                                    <div className="min-w-0">
+                                        <p className="mb-1 text-sm font-semibold text-[#2B1B24]">
+                                            Icon <span className="font-normal text-[#7A6A70]">(không bắt buộc)</span>
+                                        </p>
+                                        <Controller
+                                            control={control}
+                                            name={`shop.featuredCategories.${index}.icon_url`}
+                                            render={({ field: iconField }) => (
+                                                <ImageUploadField
+                                                    value={iconField.value ?? ""}
+                                                    onChange={(url) => iconField.onChange(url)}
+                                                    folder="content"
+                                                    previewClassName="h-24 w-24"
+                                                    removeLabel="Xoá icon"
+                                                />
+                                            )}
+                                        />
+                                        <FieldMessage
+                                            error={itemErrors?.icon_url?.message}
+                                            hint="Ảnh vuông PNG nền trong suốt, đã có sẵn vòng tròn hồng (trang chủ không vẽ thêm nền). Bỏ trống thì dùng icon mặc định."
+                                        />
+                                    </div>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ol>
+            ) : (
+                <p className="rounded-2xl border border-dashed border-[#FFD4E1] p-4 text-center text-sm text-[#7A6A70]">
+                    Chưa có ô nào: trang chủ đang tự chọn các danh mục bán chạy.
+                </p>
+            )}
+            <FieldMessage error={arrayMessage(errors)} />
+            <AddButton
+                onClick={() => append({ collection: "", label: "", icon_url: "" })}
+                disabled={fields.length >= SHOP_FEATURED_CATEGORIES_MAX}>
+                <Plus size={16} aria-hidden="true" /> Thêm danh mục ({fields.length}/{SHOP_FEATURED_CATEGORIES_MAX})
+            </AddButton>
         </div>
     );
 }

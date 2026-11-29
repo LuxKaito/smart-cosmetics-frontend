@@ -3,6 +3,7 @@
 // Phản hồi KHÔNG bọc khuôn {success, message, data}; lỗi trước khi luồng bắt đầu có dạng {code, message}.
 import { fetchWithSessionRefresh } from "../lib/apiClient";
 import { AI_API_PREFIX } from "../lib/config";
+import { shopProductHref } from "../lib/catalogLinks";
 
 const CHAT_API = `${AI_API_PREFIX}/chat`;
 
@@ -109,8 +110,8 @@ export const readNumber = (value: unknown): number | null =>
     typeof value === "number" && Number.isFinite(value) ? value : null;
 
 // Thẻ sản phẩm của chatbot: {product_id, name, brand, volume, price, original_price, rating,
-// sold_count, in_stock, image_url, product_url, variants}. Liên kết chi tiết dựng từ mã SP của cửa hàng,
-// không dùng product_url của chatbot (trỏ về giao diện riêng của nó).
+// sold_count, in_stock, image_url, product_url, variants}. ai-bridge ghi product_url = `${FRONTEND_URL}/products/{slug}`:
+// dùng phần đường dẫn của nó khi đúng là trang của cửa hàng, không thì dựng từ mã SP (trang tự chuyển hướng sang slug).
 function normalizeProduct(raw: unknown): ChatbotProduct | null {
     if (!isRecord(raw)) return null;
     const name = readText(raw.name);
@@ -128,9 +129,7 @@ function normalizeProduct(raw: unknown): ChatbotProduct | null {
         original_price: readNumber(raw.original_price),
         rating: readNumber(raw.rating),
         image_url: readText(raw.image_url),
-        product_url: productId
-            ? `/products/${encodeURIComponent(productId)}`
-            : null,
+        product_url: productId ? shopProductHref(readText(raw.product_url), productId) : null,
         badge: raw.in_stock === false ? "HẾT HÀNG" : null,
     };
 }

@@ -13,6 +13,7 @@ import {
     type PaymentMethods,
     type PublicShopInfo,
     type ShippingSettings,
+    type ShopFeaturedCategory,
     type ShopHighlight,
     type ShopHighlightIcon,
     type ShopInfo,
@@ -49,6 +50,24 @@ const normalizeHighlights = (raw: unknown): ShopHighlight[] =>
               .filter((item) => item.title)
         : [];
 
+// Ô "Danh mục nổi bật": bỏ ô thiếu slug, link icon không phải http(s) thì coi như chưa có icon. Nhãn trống (dữ liệu
+// cũ) thì tạm hiện slug để ô vẫn có tên truy cập được.
+const normalizeFeaturedCategories = (raw: unknown): ShopFeaturedCategory[] =>
+    Array.isArray(raw)
+        ? raw
+              .filter(isRecord)
+              .map((item) => {
+                  const collection = text(item.collection);
+                  const icon = text(item.icon_url);
+                  return {
+                      collection,
+                      label: text(item.label) || collection,
+                      icon_url: /^https?:\/\//i.test(icon) ? icon : null,
+                  };
+              })
+              .filter((item) => item.collection)
+        : [];
+
 const normalizeSocials = (raw: unknown): ShopSocials => {
     const value = isRecord(raw) ? raw : {};
     return Object.fromEntries(
@@ -73,6 +92,7 @@ export const normalizeShopInfo = (raw: unknown): ShopInfo => {
         openingHours: text(value.openingHours),
         websiteUrl: text(value.websiteUrl),
         highlights: normalizeHighlights(value.highlights),
+        featuredCategories: normalizeFeaturedCategories(value.featuredCategories),
         socials: normalizeSocials(value.socials),
         announcements: normalizeAnnouncements(value.announcements),
     };

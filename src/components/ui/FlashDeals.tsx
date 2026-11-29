@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
+import { ALL_PRODUCTS_HREF } from "../../lib/catalogLinks";
 import type { Product } from "../../types/product";
 import ProductCard, { enrichProducts } from "./ProductCard";
 
@@ -27,7 +28,7 @@ interface FlashDealsProps {
 export default function FlashDeals({
     deals,
     title,
-    viewAllHref = "/products",
+    viewAllHref = ALL_PRODUCTS_HREF,
     showTitle = true,
     variant = "hot",
     className = "",

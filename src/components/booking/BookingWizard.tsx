@@ -37,6 +37,7 @@ import {
     isSlotGoneError,
 } from "../../services/bookingService";
 import { useAuthStore } from "../../stores/authStore";
+import { useRequireLogin } from "../auth/LoginPromptProvider";
 import { APPOINTMENT_NOTE_MAX, type Appointment, type BookingService, type BookingSlot } from "../../types/booking";
 import BookingDatePicker from "./BookingDatePicker";
 import BookingProgress from "./BookingProgress";
@@ -98,6 +99,7 @@ function BookingWizardContent() {
 
     const user = useAuthStore((state) => state.user);
     const sessionChecked = useAuthStore((state) => state.sessionChecked);
+    const requireLogin = useRequireLogin();
     const { data: shopInfo, isError: shopError, refetch: refetchShop } = useShopInfo();
     const servicesQuery = useBookingServices();
     const services = useMemo(() => servicesQuery.data ?? [], [servicesQuery.data]);
@@ -206,10 +208,9 @@ function BookingWizardContent() {
         setNotice("");
         setSubmitError("");
         const selection = { service: serviceParam, date: dateParam, time: vnTimeOf(slot.startsAt) };
-        if (sessionChecked && !user) {
-            router.push(loginHref(selection));
-            return;
-        }
+        // Khách chưa đăng nhập: mời đăng nhập ngay tại bước chọn giờ thay vì chuyển trang; đăng nhập xong quay lại
+        // đúng bước xác nhận với giờ vừa chọn. Chưa hỏi xong /auth/me thì cứ đi tiếp, bước 4 tự xử lý.
+        if (sessionChecked && !requireLogin("booking", { redirectTo: `${pathname}?${buildQuery(selection)}` })) return;
         navigate(selection);
     };
     const goToStep = (target: number) => {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ALL_PRODUCTS_HREF, collectionHref } from "../../lib/catalogLinks";
 import Image from "next/image";
 import {
     useEffect,
@@ -37,9 +38,7 @@ export default function BrandStrip() {
         image: banner.imageUrl,
         href:
             banner.linkUrl ||
-            (banner.title
-                ? `/products?brand=${encodeURIComponent(banner.title)}`
-                : "/products"),
+            (banner.title ? collectionHref(null, { brands: banner.title }) : ALL_PRODUCTS_HREF),
     }));
     const [activeIndex, setActiveIndex] = useState(0);
     const [visibleCount, setVisibleCount] = useState(5);
