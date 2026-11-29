@@ -67,7 +67,7 @@ export default function AccountFormDrawer({
                 password: form.password,
                 role: form.role,
                 department: form.department,
-                isBlocked: form.isBlocked,
+                isBlocked: form.role === "admin" ? false : form.isBlocked,
             });
             onClose();
         } catch (requestError) {
@@ -124,9 +124,11 @@ export default function AccountFormDrawer({
                     <Field label="Vai trò">
                         <select
                             value={form.role}
-                            onChange={(event) =>
-                                setForm({ ...form, role: event.target.value as AdminUserPayload["role"] })
-                            }
+                            onChange={(event) => {
+                                const role = event.target.value as AdminUserPayload["role"];
+                                // Quản trị viên không được tạo ở trạng thái khoá (backend trả BLOCKED_ADMIN_NOT_ALLOWED).
+                                setForm({ ...form, role, isBlocked: role === "admin" ? false : form.isBlocked });
+                            }}
                             className="admin-input">
                             <option value="admin">Admin</option>
                             <option value="staff">Nhân viên</option>
@@ -148,12 +150,18 @@ export default function AccountFormDrawer({
                     </Field>
                     <Field label="Trạng thái">
                         <select
-                            value={form.isBlocked ? "blocked" : "active"}
+                            value={form.isBlocked && form.role !== "admin" ? "blocked" : "active"}
                             onChange={(event) => setForm({ ...form, isBlocked: event.target.value === "blocked" })}
-                            className="admin-input">
+                            disabled={form.role === "admin"}
+                            className="admin-input disabled:cursor-not-allowed disabled:opacity-70">
                             <option value="active">Hoạt động</option>
                             <option value="blocked">Tạm khóa</option>
                         </select>
+                        {form.role === "admin" ? (
+                            <span className="mt-1 block text-xs text-[#7A6A70]">
+                                Tài khoản quản trị viên luôn ở trạng thái hoạt động.
+                            </span>
+                        ) : null}
                     </Field>
                     <Field label="Mật khẩu">
                         <PasswordInput

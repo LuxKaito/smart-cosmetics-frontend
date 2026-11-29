@@ -15,6 +15,7 @@ import { ClipboardList, Package, ShoppingBag, TrendingUp, WalletCards } from "lu
 import type { AdminOverviewQuery } from "../../../services/adminOverviewService";
 import { formatUnavailableSources } from "../../../services/adminShared";
 import type { AdminOverview } from "../../../types/admin";
+import { nameWithVariant } from "../../../lib/variantSelection";
 import { PAYMENT_METHOD_LABELS } from "../../orders/orderStatus";
 import ProductThumb from "../ui/ProductThumb";
 import DonutChart, { type DonutRow } from "./DonutChart";
@@ -177,9 +178,10 @@ function shortName(name: string, max = 26) {
 }
 
 function TopProducts({ products }: { products: AdminOverview["topSellingProducts"] }) {
+    // Bán chạy theo phân loại: "Tên · 50ml".
     const rows = products.map((product) => ({
-        name: product.name,
-        short: shortName(product.name),
+        name: nameWithVariant(product.name, product.variantTitle),
+        short: shortName(nameWithVariant(product.name, product.variantTitle)),
         unitsSold: Number(product.unitsSold || 0),
         revenue: Number(product.revenue || 0),
     }));
@@ -216,12 +218,16 @@ function LowStock({ products }: { products: AdminOverview["lowStockProducts"] })
     return (
         <ul className="-mx-2 divide-y divide-[#F6E8EE]">
             {products.map((product) => (
-                <li key={product.productId || product.name} className="flex items-center gap-3 px-2 py-2.5">
+                <li
+                    key={`${product.productId || product.name}:${product.variantId ?? ""}`}
+                    className="flex items-center gap-3 px-2 py-2.5">
                     {/* Thiếu ảnh hoặc ảnh tải lỗi thì hiện biểu tượng hộp, không để một ô trống. */}
                     <ProductThumb src={product.image} size={36} />
                     <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-[#2B1B24]" title={product.name}>
-                            {product.name}
+                        <span
+                            className="block truncate text-sm font-medium text-[#2B1B24]"
+                            title={nameWithVariant(product.name, product.variantTitle)}>
+                            {nameWithVariant(product.name, product.variantTitle)}
                         </span>
                         <span className="block text-xs text-[#6B5A62]">Đã bán {count(product.soldCount)}</span>
                     </span>
@@ -348,13 +354,17 @@ export default function SalesSection({
                         </Panel>
                     </div>
 
-                    <Panel title="Sản phẩm sắp hết hàng" subtitle="Tồn kho hiện tại" href="/admin/products" linkLabel="Quản lý tồn kho">
+                    <Panel
+                        title="Phân loại sắp hết hàng"
+                        subtitle="Tồn kho hiện tại của từng phân loại đang bán"
+                        href="/admin/products?status=active&stock=low"
+                        linkLabel="Quản lý tồn kho">
                         {catalogUnavailable ? (
                             <PanelMessage tone="warning">Tạm thời không lấy được dữ liệu tồn kho.</PanelMessage>
                         ) : data.lowStockProducts?.length ? (
                             <LowStock products={data.lowStockProducts} />
                         ) : (
-                            <PanelMessage>Không có sản phẩm nào sắp hết hàng.</PanelMessage>
+                            <PanelMessage>Không có phân loại nào sắp hết hàng.</PanelMessage>
                         )}
                     </Panel>
                 </>

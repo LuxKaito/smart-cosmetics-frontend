@@ -19,6 +19,9 @@ interface ViewedProduct {
     images?: string[];
     sale_price?: number;
     original_price?: number | null;
+    /** Khoảng giá các biến thể: ProductCard hiện "từ …" khi khác nhau. */
+    price_min?: number;
+    price_max?: number;
     stock?: number;
     rating?: number;
     review_count?: number;
@@ -47,6 +50,8 @@ const toSnapshot = (product: Product): ViewedProduct => ({
     images: Array.isArray(product.images) ? product.images.slice(0, 2) : undefined,
     sale_price: product.sale_price ?? product.price,
     original_price: product.original_price ?? null,
+    price_min: product.price_min,
+    price_max: product.price_max,
     stock: product.stock,
     rating: product.rating,
     review_count: product.review_count,

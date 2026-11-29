@@ -7,7 +7,14 @@ import { useState } from "react";
 import { Flame } from "lucide-react";
 import { toast } from "sonner";
 import { getErrorMessage } from "../../lib/errors";
-import { formatShopDateTime, getFlashProgress, readStock, resolveFlashCardPricing } from "../../lib/flashSale";
+import { getVariantErrorMessage, variantLine } from "../../lib/variants";
+import {
+    flashStockOf,
+    formatShopDateTime,
+    getFlashProgress,
+    readStock,
+    resolveFlashCardPricing,
+} from "../../lib/flashSale";
 import { canOptimizeImage } from "../../lib/images";
 import { useCartStore } from "../../stores/cartStore";
 import type { Product } from "../../types/product";
@@ -34,18 +41,22 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
     const addCartItem = useCartStore((state) => state.addItem);
     const [adding, setAdding] = useState(false);
     const info = item.flash_sale ?? null;
-    const { flashPrice, struckPrice, discountPercent } = resolveFlashCardPricing(item);
-    // Tồn kho giới hạn số suất hiện ra (không quảng cáo suất không giao được); thiếu `stock` thì không giới hạn.
-    const stock = readStock(item.stock);
+    // Tồn kho giới hạn số suất hiện ra là tồn kho của BIẾN THỂ được gắn suất (`variant_stock`), không phải tổng sản phẩm:
+    // sản phẩm còn hàng ở biến thể khác thì suất vẫn hết hàng. Thiếu cả hai thì không giới hạn.
+    const stock = flashStockOf(info, readStock(item.stock));
     const progress = getFlashProgress(info, stock);
     // Hết hàng ưu tiên hơn "Hết suất" và cả "Sắp mở bán": còn suất mà kho trống thì khách vẫn không mua được.
     const outOfStock = stock !== null && stock <= 0;
     const soldOut = outOfStock || (!upcoming && progress.soldOut);
     const unavailableLabel = outOfStock ? "Hết hàng" : "Hết suất";
+    // Hết suất / hết hàng: không quảng cáo giá flash, hiện giá thường của biến thể được gắn suất.
+    const { flashPrice, struckPrice, discountPercent, isFlash } = resolveFlashCardPricing(item, soldOut);
     const imageUrl =
         item.image || item.image_url || item.imageUrl || (Array.isArray(item.images) ? item.images[0] : undefined);
     const href = productHref(item);
     const perOrderLimit = info?.per_order_limit ?? 0;
+    // Giá flash là của một biến thể: nói rõ biến thể nào (bỏ qua tên "Mặc định").
+    const flashVariantLabel = variantLine(info?.variant_title);
 
     const handleAdd = async () => {
         if (!productId || upcoming || soldOut || adding) return;
@@ -54,6 +65,9 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
             // Giá gửi kèm chỉ để hiện tạm trong giỏ; máy chủ tự quyết giá flash khi tính tiền.
             await addCartItem({
                 productId,
+                // Suất flash gắn với một biến thể: thêm đúng biến thể đó thì giỏ mới tính giá flash.
+                variantId: info?.variant_id ?? null,
+                variantTitle: info?.variant_title ?? null,
                 name: item.name,
                 price: flashPrice,
                 originalPrice: struckPrice ?? undefined,
@@ -68,7 +82,10 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
                     : "Đã thêm sản phẩm vào giỏ hàng.",
             );
         } catch (error) {
-            toast.error(getErrorMessage(error, "Không thể thêm sản phẩm vào giỏ hàng."));
+            toast.error(
+                getVariantErrorMessage(error, () => ({ name: item.name, variantTitle: info?.variant_title })) ??
+                    getErrorMessage(error, "Không thể thêm sản phẩm vào giỏ hàng."),
+            );
         } finally {
             setAdding(false);
         }
@@ -105,10 +122,11 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
                 <h3 className="flash-sale-card-name">
                     <Link href={href}>{item.name}</Link>
                 </h3>
+                {flashVariantLabel ? <p className="flash-sale-card-note">{flashVariantLabel}</p> : null}
 
                 <div className="flash-sale-card-price">
                     <strong>
-                        <span className="flash-deals-visually-hidden">Giá flash sale </span>
+                        <span className="flash-deals-visually-hidden">{isFlash ? "Giá flash sale " : "Giá bán "}</span>
                         {formatPrice(flashPrice)}
                     </strong>
                     {struckPrice ? (

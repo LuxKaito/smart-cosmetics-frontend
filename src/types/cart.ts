@@ -1,5 +1,12 @@
 export interface CartItem {
     productId: string;
+    /**
+     * Biến thể của dòng (`selectedVariant.variant_id`); null / thiếu ở giỏ cũ hoặc sản phẩm một biến thể. Một dòng giỏ
+     * xác định bằng `productId` + `variantId` (cùng sản phẩm, hai biến thể = hai dòng).
+     */
+    variantId?: string | null;
+    /** Tên biến thể để hiện "Phân loại: …". */
+    variantTitle?: string | null;
     /** Slug trang sản phẩm (`/products/{slug}`); thiếu thì link dùng mã SP và trang tự chuyển hướng. */
     slug?: string;
     name: string;

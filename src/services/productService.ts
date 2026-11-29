@@ -1,6 +1,6 @@
 import { apiRequest } from "../lib/apiClient";
 import type { CollectionSummary } from "../lib/catalogLinks";
-import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
+import { API_PREFIX, SERVER_API_PREFIX, serverApiHeaders } from "../lib/config";
 import { normalizeFlashInfo } from "../lib/flashSale";
 import { getOriginalPrice, getSalePrice } from "../lib/pricing";
 import type {
@@ -10,6 +10,7 @@ import type {
     ProductListResult,
     ProductPriceRange,
     ProductQuery,
+    ProductVariant,
 } from "../types/product";
 
 /** Số sản phẩm mỗi trang người dùng chọn được ở trang danh sách; backend cho tối đa 100. */
@@ -49,6 +50,20 @@ const extractMetaFromDescription = (
 
     return "";
 };
+
+const toOptionalMoney = (value: unknown): number | undefined => {
+    if (value === undefined || value === null || value === "") return undefined;
+    const numeric = Number(value);
+    return Number.isFinite(numeric) ? numeric : undefined;
+};
+
+/** Mã biến thể luôn là chuỗi (so sánh với `?variant=`), `flash_sale` của biến thể qua cùng bộ chuẩn hoá. */
+const normalizeVariant = (variant: ProductVariant): ProductVariant => ({
+    ...variant,
+    variant_id:
+        variant?.variant_id === undefined || variant?.variant_id === null ? undefined : String(variant.variant_id),
+    flash_sale: normalizeFlashInfo(variant?.flash_sale),
+});
 
 export const normalizeProduct = (item: Product | null): Product | null => {
     if (!item || typeof item !== "object") return item;
@@ -103,6 +118,13 @@ export const normalizeProduct = (item: Product | null): Product | null => {
             (Array.isArray(item.images) ? item.images[0] : "/placeholder.png"),
         // Số trong `flash_sale` có thể là chuỗi; thiếu mốc giờ / giá thì bỏ hẳn để giao diện không hiện giá flash sai.
         flash_sale: normalizeFlashInfo(item.flash_sale),
+        default_variant_id:
+            item.default_variant_id === undefined || item.default_variant_id === null || item.default_variant_id === ""
+                ? null
+                : String(item.default_variant_id),
+        price_min: toOptionalMoney(item.price_min),
+        price_max: toOptionalMoney(item.price_max),
+        variants: Array.isArray(item.variants) ? item.variants.map(normalizeVariant) : item.variants,
     };
 };
 
@@ -355,7 +377,7 @@ async function getProductJson(
     let response: Response;
     try {
         response = await fetch(`${fetchPrefix()}${path}${suffix}`, {
-            headers: { Accept: "application/json" },
+            headers: { Accept: "application/json", ...serverApiHeaders() },
             ...(revalidate !== undefined
                 ? { next: { revalidate } }
                 : // Giá, tồn kho đổi liên tục: không qua cache của Next.

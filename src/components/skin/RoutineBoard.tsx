@@ -6,6 +6,7 @@ import { shopProductHref } from "../../lib/catalogLinks";
 import { toast } from "sonner";
 import { Moon, Package, ShoppingBag, Sparkles, Sun } from "lucide-react";
 import { getErrorMessage } from "../../lib/errors";
+import { getVariantErrorMessage } from "../../lib/variants";
 import { formatVnd } from "../../lib/skin/labels";
 import { useCartStore } from "../../stores/cartStore";
 import type {
@@ -139,7 +140,8 @@ function RoutineProductRow({ product }: { product: SkinRoutineProduct }) {
             toast.success(`Đã thêm ${product.product} vào giỏ hàng.`);
         } catch (caught) {
             toast.error(
-                getErrorMessage(caught, "Chưa thêm được vào giỏ hàng."),
+                getVariantErrorMessage(caught, () => ({ name: product.product })) ??
+                    getErrorMessage(caught, "Chưa thêm được vào giỏ hàng."),
             );
         } finally {
             setAdding(false);

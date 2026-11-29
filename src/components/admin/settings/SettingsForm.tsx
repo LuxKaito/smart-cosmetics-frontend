@@ -31,7 +31,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { SHOP_INFO_QUERY_KEY } from "../../../hooks/useShopInfo";
-import { ApiError, getErrorMessage } from "../../../lib/errors";
+import { ApiError, getApiErrorInfo, getErrorMessage } from "../../../lib/errors";
+import { BOOKING_ROOMS_IN_USE, roomsInUseMessages } from "./roomsInUse";
 import { adminSettingsService, extractSettingsErrors } from "../../../services/adminSettingsService";
 import { formatShopMoney } from "../../../services/shopService";
 import { SOCIAL_LINKS } from "../../layout/shopIcons";
@@ -198,6 +199,17 @@ export default function SettingsForm() {
             toast.success("Đã lưu cài đặt.", TOAST_OPTIONS);
         },
         onError: (error) => {
+            const apiError = getApiErrorInfo(error);
+            if (apiError.code === BOOKING_ROOMS_IN_USE) {
+                // Bớt phòng khi phòng sắp bỏ còn lịch: liệt kê từng phòng, mở tab Lịch tư vấn.
+                setFormError([
+                    getErrorMessage(error, "Còn lịch hẹn sắp tới ở phòng tư vấn sắp bỏ."),
+                    ...roomsInUseMessages(apiError.details, settings?.booking.rooms ?? []),
+                ]);
+                jumpToFirstError(["booking.rooms"]);
+                toast.error(getErrorMessage(error, "Không lưu được cài đặt."), TOAST_OPTIONS);
+                return;
+            }
             const { fields, others } = extractSettingsErrors(error, resolveFormField);
             fields.forEach((item) =>
                 setError(item.path as SettingsFieldPath, { type: "server", message: item.message }),

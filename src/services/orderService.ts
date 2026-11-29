@@ -1,5 +1,6 @@
 import { apiRequest } from "../lib/apiClient";
 import { isFlashSaleLine } from "../lib/flashSale";
+import { readLineVariant } from "../lib/variants";
 import type { Voucher } from "../types/voucher";
 
 // Phương thức khách chọn được khi đặt hàng.
@@ -15,6 +16,9 @@ export type PaymentMethod =
 
 export interface CheckoutSummaryItem {
     productId: string;
+    /** Biến thể của dòng (đọc qua readLineVariant: `variantId` / `variant_id` / `selectedVariant`); null ở giỏ cũ. */
+    variantId?: string | null;
+    variantTitle?: string | null;
     name: string;
     image?: string;
     quantity: number;
@@ -69,6 +73,11 @@ export interface CreateOrderPayload {
     paymentMethod: CheckoutPaymentMethod;
     note?: string;
     voucherCode?: string;
+    /**
+     * Tổng tiền của tóm tắt thanh toán khách đang xem (cùng tỉnh, cùng mã giảm giá). Máy chủ tính lại mà khác số này thì
+     * 409 PRICE_CHANGED { expectedTotal, total, summary } và không tạo đơn.
+     */
+    expectedTotal?: number;
 }
 
 /** Một lần đổi trạng thái (`statusHistory` của API chi tiết). `changedBy`: mã khách, id nhân viên hoặc SYSTEM. */
@@ -158,6 +167,9 @@ export interface OrderLineItem {
     lineTotal: number;
     /** Dòng được tính giá flash sale lúc đặt. */
     flash_sale?: boolean;
+    /** Biến thể đã đặt (khách giao đúng dung tích / màu này); null ở đơn cũ trước khi có biến thể. */
+    variant_id?: string | null;
+    variant_title?: string | null;
 }
 
 export async function fetchCheckoutSummary(
@@ -175,7 +187,11 @@ export async function fetchCheckoutSummary(
     });
     return {
         ...summary,
-        items: (summary?.items || []).map((item) => ({ ...item, isFlashSale: isFlashSaleLine(item) })),
+        items: (summary?.items || []).map((item) => ({
+            ...item,
+            ...readLineVariant(item),
+            isFlashSale: isFlashSaleLine(item),
+        })),
     };
 }
 

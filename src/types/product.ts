@@ -21,7 +21,16 @@ export interface Product {
     thumbnail?: string;
     thumb?: string;
     images?: string[];
+    /** Theo id tăng dần; biến thể đầu là mặc định. Chỉ có ở API chi tiết (công khai và quản trị). */
     variants?: ProductVariant[];
+    /**
+     * Biến thể mặc định (biến thể đầu theo id): `sale_price` / `original_price` của sản phẩm là giá của nó. Thiếu / null
+     * = backend cũ hoặc sản phẩm chưa có biến thể: trang chi tiết giữ cách hiện giá theo sản phẩm như trước.
+     */
+    default_variant_id?: string | null;
+    /** Giá thấp nhất / cao nhất của các biến thể đang bán (giá flash nếu biến thể có suất); khác nhau thì thẻ hiện "từ …". */
+    price_min?: number;
+    price_max?: number;
     category?: string;
     categories?: string[];
     /** Slug các cấp danh mục, cùng thứ tự với `categories` (từ cấp 1); link trang danh mục là `/collections/{slug}`. */
@@ -34,6 +43,11 @@ export interface Product {
     benefits?: string;
     product_type?: string;
     description?: string;
+    /**
+     * Mô tả đầy đủ dạng HTML (chữ xen ảnh minh hoạ), backend đã lọc theo danh sách thẻ cho phép; chỉ có ở API chi tiết
+     * sản phẩm. null / thiếu thì trang chi tiết hiển thị `description` (chữ thường).
+     */
+    descriptionHtml?: string | null;
     shortDescription?: string;
     detailDescription?: string;
     specs?: string;
@@ -70,13 +84,24 @@ export interface ProductVariant {
     option1?: string;
     option2?: string;
     option3?: string;
+    /** Giá bán của biến thể; biến thể đang có suất flash còn suất thì đã là giá flash (API công khai). */
     sale_price?: number;
-    original_price?: number;
+    original_price?: number | null;
+    /** Mua được ngay: đang bán (`is_sellable`), giá > 0 và còn hàng. */
     available?: boolean;
+    /**
+     * "Đang bán". false: hàng tặng, tester, mã chưa giá — trang sản phẩm hiện chip "Không bán", không thêm vào giỏ được và
+     * không bao giờ là giá hiển thị. Thiếu (backend cũ) = đang bán.
+     */
+    is_sellable?: boolean;
+    /** Số còn bán được của biến thể (tồn kho thật). Backend cũ chỉ có `inventory_quantity` (số nạp, không giữ hàng). */
+    stock_quantity?: number;
     inventory_quantity?: number;
-    sku?: string;
-    image_url?: string;
+    sku?: string | null;
+    image_url?: string | null;
     product_url?: string;
+    /** Suất flash đang chạy gắn với đúng biến thể này (API công khai); null ở biến thể khác. */
+    flash_sale?: FlashInfo | null;
 }
 
 export interface ProductListResult {

@@ -15,6 +15,7 @@ import ListToolbar, { ToolbarButton, ToolbarSelect } from "../../../components/a
 import StatusTabs from "../../../components/admin/ui/StatusTabs";
 import { pickAllowed, readLimit, useListParams, useSearchParamText } from "../../../hooks/useListParams";
 import { getErrorMessage } from "../../../lib/errors";
+import { formatVoucherDate } from "../../../lib/voucherDates";
 import { adminVoucherService, type AdminVoucherQuery } from "../../../services/adminVoucherService";
 import type { AdminVoucher, AdminVoucherPayload } from "../../../types/admin";
 import type { Pagination } from "../../../types/api";
@@ -25,11 +26,8 @@ const TABLE_ID = "admin-vouchers-table";
 const STATUS_VALUES = ["active", "inactive"] as const;
 const TYPE_VALUES = ["percent", "fixed"] as const;
 
-const formatDate = (value?: string) => {
-    if (!value) return "--";
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "--" : date.toLocaleDateString("vi-VN");
-};
+// Ngày theo giờ Việt Nam, không theo múi giờ của máy đang mở trang.
+const formatDate = formatVoucherDate;
 
 /** Nhãn trạng thái thực tế: đang bật nhưng đã quá hạn / chưa tới ngày thì nói rõ. */
 function voucherState(voucher: AdminVoucher, now: number) {

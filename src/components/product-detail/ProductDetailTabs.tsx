@@ -14,7 +14,7 @@ import {
 } from "../../services/reviewService";
 import type { Product } from "../../types/product";
 import { useRequireLogin } from "../auth/LoginPromptProvider";
-import ProductDescription from "./ProductDescription";
+import ProductDescription, { htmlHasHeading } from "./ProductDescription";
 import { RatingStars } from "./ProductOverview";
 
 type TabKey = "product-info" | "reviews";
@@ -66,15 +66,26 @@ export default function ProductDetailTabs({ product }: { product: Product }) {
         return () => window.removeEventListener("hashchange", sync);
     }, []);
 
-    // Chỉ hiện "Xem thêm" khi nội dung thật sự dài hơn khung thu gọn.
+    // Chỉ hiện "Xem thêm" khi nội dung thật sự dài hơn khung thu gọn. Đo lại khi khung đổi cỡ: ảnh của mô tả HTML
+    // tải chậm (loading="lazy") làm nội dung cao dần sau lần đo đầu.
     useLayoutEffect(() => {
         const element = copyRef.current;
-        if (element) setCanExpand(element.scrollHeight > COLLAPSED_HEIGHT + 40);
+        if (!element) return;
+        const measure = () => setCanExpand(element.scrollHeight > COLLAPSED_HEIGHT + 40);
+        measure();
+        if (typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
     }, [tab]);
 
     const description = product.description || "Thông tin mô tả đang được cập nhật.";
-    const ingredients = product.ingredients || "";
-    const usage = product.usageInstructions || product.usage_instructions || "";
+    // Mô tả HTML của trang nguồn thường đã có mục "Thành phần" / "Hướng dẫn sử dụng": khi đó không lặp lại hai khối riêng.
+    const html = typeof product.descriptionHtml === "string" ? product.descriptionHtml : "";
+    const ingredients = htmlHasHeading(html, "Thành phần") ? "" : product.ingredients || "";
+    const usage = htmlHasHeading(html, "Hướng dẫn sử dụng")
+        ? ""
+        : product.usageInstructions || product.usage_instructions || "";
 
     const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -144,6 +155,7 @@ export default function ProductDetailTabs({ product }: { product: Product }) {
                         text={description}
                         name={product.name || ""}
                         images={product.images?.length ? product.images : product.image_url ? [product.image_url] : []}
+                        html={product.descriptionHtml}
                     />
                     {ingredients ? <InfoBlock title="Thành phần" text={ingredients} /> : null}
                     {usage ? <InfoBlock title="Hướng dẫn sử dụng" text={usage} /> : null}

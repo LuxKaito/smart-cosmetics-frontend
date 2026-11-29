@@ -1,5 +1,5 @@
 import { apiRequest } from "../lib/apiClient";
-import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
+import { API_PREFIX, SERVER_API_PREFIX, serverApiHeaders } from "../lib/config";
 import type { Voucher } from "../types/voucher";
 
 const normalizeVoucher = (voucher: Voucher): Voucher => ({
@@ -33,7 +33,7 @@ export async function fetchPublicVouchers(limit = 12): Promise<Voucher[]> {
 export async function requestPublicVouchers(limit = 12, revalidate?: number): Promise<Voucher[]> {
     const prefix = typeof window === "undefined" ? SERVER_API_PREFIX : API_PREFIX;
     const response = await fetch(`${prefix}/vouchers?limit=${limit}`, {
-        headers: { Accept: "application/json" },
+        headers: { Accept: "application/json", ...serverApiHeaders() },
         ...(revalidate !== undefined ? { next: { revalidate } } : { cache: "no-store" as const }),
         signal: AbortSignal.timeout(8000),
     });

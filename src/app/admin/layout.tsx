@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import AdminLayout from "../../components/admin/AdminLayout";
-import { SERVER_API_PREFIX } from "../../lib/config";
+import { SERVER_API_PREFIX, serverApiHeaders } from "../../lib/config";
 import type { User } from "../../types/auth";
 
 async function resolveAdminUser(): Promise<User | null> {
@@ -11,6 +11,7 @@ async function resolveAdminUser(): Promise<User | null> {
         method: "GET",
         headers: {
             cookie: cookieStore.toString(),
+            ...serverApiHeaders(),
         },
         cache: "no-store",
     }).catch(() => null);

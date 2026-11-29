@@ -19,11 +19,20 @@ export interface FlashInfo {
     regular_price: number;
     quota: number;
     sold: number;
+    /** Suất còn mua được = min(quota − sold, variant_stock); 0 khi hết suất hoặc biến thể được gắn suất hết hàng. */
     remaining: number;
+    /**
+     * Số còn bán được của biến thể được gắn suất (0 khi biến thể không bán). 0 thì thẻ hiện "Hết hàng" và giá vẫn là giá
+     * thường. Thiếu ở backend cũ.
+     */
+    variant_stock?: number;
     per_order_limit: number;
     starts_at: string;
     ends_at: string;
     status: FlashSaleStatus;
+    /** Biến thể được gắn suất: chỉ mua đúng biến thể này mới được giá flash. null / thiếu ở backend cũ. */
+    variant_id?: string | null;
+    variant_title?: string | null;
 }
 
 /** Đợt trả về ở `GET /flash-sales/current`: ACTIVE kết thúc sớm nhất, không có thì UPCOMING gần nhất trong 7 ngày. */
@@ -65,13 +74,17 @@ export interface AdminFlashSaleItem {
     product_code: string;
     name: string;
     image_url: string | null;
+    /** Biến thể được gắn suất (null ở backend cũ = biến thể mặc định). */
+    variant_id: string | null;
+    variant_title: string | null;
+    /** Giá bán thường hiện tại của biến thể được gắn suất. */
     regular_price: number;
     flash_price: number;
     quota: number;
     sold: number;
     per_order_limit: number;
     sort_order: number;
-    /** Tồn kho còn bán được của sản phẩm, nếu máy chủ trả kèm (hiện chưa có: form tự tra `GET /admin/products/:id`). */
+    /** Tồn kho còn bán được của biến thể (`variant_stock`), nếu máy chủ trả kèm; thiếu thì form tự tra sản phẩm. */
     stock?: number;
 }
 
@@ -97,6 +110,8 @@ export interface AdminFlashSalePayload {
     ends_at: string;
     items: Array<{
         product_code: string;
+        /** Biến thể gắn suất; bỏ trống = biến thể mặc định. */
+        variantId?: string;
         flash_price: number;
         quota: number;
         per_order_limit: number;

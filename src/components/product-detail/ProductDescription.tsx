@@ -44,18 +44,75 @@ function emphasizeName(text: string, name: string): ReactNode {
 }
 
 /**
- * Phần "Thông tin sản phẩm": tiêu đề mục in đậm, đoạn văn, danh sách, và ảnh minh hoạ của chính sản phẩm chèn sau mỗi
- * mục (ảnh lấy từ bộ ảnh sản phẩm, bỏ ảnh đại diện đã hiện ở khung ảnh phía trên khi còn ảnh khác).
+ * Kiểu chữ cho mô tả HTML (`descriptionHtml`): cùng cỡ chữ, màu với bản chữ thường bên dưới; ảnh rộng bằng cột mô tả,
+ * bo góc, giữ tỉ lệ (width/height của thẻ, nếu có, chỉ để trình duyệt giữ chỗ).
+ */
+const htmlBodyClass = [
+    "text-[15px] leading-7 text-[#4A3B42] [&>*:first-child]:mt-0",
+    "[&_p]:mb-3 [&_p]:text-justify",
+    "[&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:leading-snug [&_h2]:text-[#2B1B24]",
+    "[&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-[#2B1B24]",
+    "[&_h4]:mb-2 [&_h4]:mt-4 [&_h4]:text-[15px] [&_h4]:font-bold [&_h4]:text-[#2B1B24]",
+    "[&_strong]:font-bold [&_strong]:text-[#2B1B24] [&_b]:font-bold [&_b]:text-[#2B1B24]",
+    "[&_ul]:mb-3 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-5",
+    "[&_li]:marker:text-[#F999B7] [&_li_p]:mb-0",
+    "[&_blockquote]:my-4 [&_blockquote]:rounded-2xl [&_blockquote]:border-l-4 [&_blockquote]:border-[#F999B7] [&_blockquote]:bg-[#FFF7FA] [&_blockquote]:px-4 [&_blockquote]:py-3",
+    "[&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-sm",
+    "[&_td]:border [&_td]:border-[#F2E1E8] [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-[#F2E1E8] [&_th]:bg-[#FFF5F8] [&_th]:px-3 [&_th]:py-2 [&_th]:text-left",
+    "[&_img]:mx-auto [&_img]:my-5 [&_img]:block [&_img]:h-auto [&_img]:w-full [&_img]:max-w-full [&_img]:rounded-2xl",
+].join(" ");
+
+/**
+ * Ảnh của mô tả HTML: tải khi cuộn tới và giải mã không chặn luồng chính. Thuộc tính đã lọc ở backend (chỉ src, alt,
+ * width, height) nên chỉ cần chèn hai thuộc tính này vào thẻ chưa có.
+ */
+/** Chữ để so khớp: bỏ dấu tiếng Việt, đ -> d, viết thường, gộp khoảng trắng. */
+const plainText = (value: string) =>
+    value
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .replace(/đ/gi, "d")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+
+/**
+ * Mô tả HTML có tiêu đề mục (h2–h4) bắt đầu bằng `label` không, so không phân biệt dấu và hoa thường
+ * (ví dụ "Thành phần đầy đủ:" khớp "Thành phần").
+ */
+export function htmlHasHeading(html: string | null | undefined, label: string): boolean {
+    if (typeof html !== "string" || !html) return false;
+    const wanted = plainText(label);
+    return [...html.matchAll(/<h[2-4]\b[^>]*>([\s\S]*?)<\/h[2-4]>/gi)].some((match) =>
+        plainText(match[1].replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ")).startsWith(wanted),
+    );
+}
+
+const withLazyImages = (html: string) =>
+    html.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"');
+
+/**
+ * Phần "Thông tin sản phẩm".
+ * - Có `html` (mô tả đầy đủ của trang nguồn; backend đã lọc theo danh sách thẻ cho phép và đổi tên cửa hàng khi nạp,
+ *   xem `tools/seed/description-html.js` của backend): hiển thị nguyên văn, chữ xen ảnh minh hoạ như trang nguồn.
+ * - Không có: tách chữ thường thành tiêu đề mục in đậm, đoạn văn, danh sách, và chèn ảnh của chính sản phẩm sau mỗi
+ *   mục (ảnh lấy từ bộ ảnh sản phẩm, bỏ ảnh đại diện đã hiện ở khung ảnh phía trên khi còn ảnh khác).
  */
 export default function ProductDescription({
     text,
     name,
     images,
+    html,
 }: {
     text: string;
     name: string;
     images: string[];
+    html?: string | null;
 }) {
+    if (typeof html === "string" && html.trim()) {
+        return <div className={htmlBodyClass} dangerouslySetInnerHTML={{ __html: withLazyImages(html) }} />;
+    }
+
     const blocks = parseDescription(text);
     const unique = [...new Set(images.filter(Boolean))];
     const pool = unique.length > 1 ? unique.slice(1) : unique;

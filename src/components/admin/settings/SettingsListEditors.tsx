@@ -529,6 +529,9 @@ export function RoomsEditor() {
     const { fields, append, remove, move } = useFieldArray({ control, name: "booking.rooms" });
     const items = useWatch({ control, name: "booking.rooms" }) ?? [];
     const errors = formState.errors.booking?.rooms;
+    // Số phòng đang lưu (giá trị lúc mở trang / lần lưu gần nhất).
+    const savedCount = formState.defaultValues?.booking?.rooms?.length ?? 0;
+    const removedCount = savedCount - fields.length;
 
     const nextName = () => {
         const taken = new Set(getValues("booking.rooms").map((room) => room.value.trim().toLowerCase()));
@@ -544,6 +547,16 @@ export function RoomsEditor() {
                 trên lịch của nhân viên và trong email gửi khách. Lịch đã đặt gắn theo <strong>thứ tự phòng</strong> (phòng 1, 2…):
                 đổi tên thì lịch giữ nguyên; sắp xếp lại hay xoá phòng ở giữa thì lịch cũ mang tên phòng ở vị trí mới.
             </p>
+            {removedCount > 0 ? (
+                <p
+                    role="status"
+                    className="rounded-xl bg-[#FFF4E5] px-3 py-2 text-xs leading-5 text-[#7A4B00] ring-1 ring-[#FFD8A8]">
+                    Bạn đang bớt {removedCount} phòng (từ {savedCount} xuống {fields.length}). Nếu phòng số{" "}
+                    {fields.length + 1}
+                    {removedCount > 1 ? ` – ${savedCount}` : ""} còn lịch hẹn sắp tới, hệ thống sẽ không cho lưu: hãy đổi giờ
+                    hoặc huỷ các lịch đó ở trang Lịch hẹn trước.
+                </p>
+            ) : null}
             <ol className="space-y-2">
                 {fields.map((field, index) => {
                     const value = items[index]?.value ?? "";

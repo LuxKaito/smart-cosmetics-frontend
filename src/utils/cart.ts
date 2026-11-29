@@ -17,8 +17,12 @@ export function setCartItems(items: CartItem[]): void {
     emitChange();
 }
 
+/** Cùng sản phẩm, khác biến thể là hai dòng. */
+const sameLine = (item: CartItem, productId: string, variantId?: string | null) =>
+    item.productId === productId && (item.variantId ?? null) === (variantId ?? null);
+
 export function addToCart(item: CartItem): CartItem[] {
-    const found = cartCache.find((entry) => entry.productId === item.productId);
+    const found = cartCache.find((entry) => sameLine(entry, item.productId, item.variantId));
     if (found) {
         found.quantity += Math.max(1, item.quantity || 1);
     } else {
@@ -28,16 +32,16 @@ export function addToCart(item: CartItem): CartItem[] {
     return cartCache;
 }
 
-export function updateCartItem(productId: string, quantity: number): CartItem[] {
+export function updateCartItem(productId: string, quantity: number, variantId?: string | null): CartItem[] {
     cartCache = cartCache.map((item) =>
-        item.productId === productId ? { ...item, quantity: Math.max(1, quantity) } : item,
+        sameLine(item, productId, variantId) ? { ...item, quantity: Math.max(1, quantity) } : item,
     );
     emitChange();
     return cartCache;
 }
 
-export function removeCartItem(productId: string): CartItem[] {
-    cartCache = cartCache.filter((item) => item.productId !== productId);
+export function removeCartItem(productId: string, variantId?: string | null): CartItem[] {
+    cartCache = cartCache.filter((item) => !sameLine(item, productId, variantId));
     emitChange();
     return cartCache;
 }

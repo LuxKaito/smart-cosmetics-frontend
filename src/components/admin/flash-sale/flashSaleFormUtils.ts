@@ -3,7 +3,9 @@
 // (suất còn lại không vượt tồn kho); máy chủ vẫn kiểm lại.
 import { getApiErrorInfo, getErrorMessage } from "../../../lib/errors";
 import { readStock } from "../../../lib/flashSale";
+import { getVariantLabel, variantStock } from "../../../lib/variants";
 import type { AdminFlashSaleDetail, AdminFlashSalePayload, FlashSaleStatus } from "../../../types/flashSale";
+import type { Product, ProductVariant } from "../../../types/product";
 
 /** Giờ cửa hàng là Asia/Ho_Chi_Minh (UTC+7, không đổi giờ mùa hè), không theo múi giờ máy của quản trị viên. */
 const SHOP_OFFSET_MS = 7 * 3600_000;
@@ -67,6 +69,12 @@ export interface FlashSaleFormRow {
     product_code: string;
     name: string;
     image_url: string | null;
+    /** Biến thể được gắn suất; null = chưa biết (dòng mới chờ tra sản phẩm) thì máy chủ dùng biến thể mặc định. */
+    variant_id: string | null;
+    variant_title: string | null;
+    /** Biến thể đã lưu (null với dòng mới): đổi biến thể thì catalog kiểm tồn kho lại như dòng mới. */
+    saved_variant_id: string | null;
+    /** Giá bán thường của biến thể được gắn suất (giá flash phải thấp hơn). */
     regular_price: number;
     flash_price: string;
     quota: string;
@@ -104,6 +112,9 @@ export const toFormValues = (detail: AdminFlashSaleDetail | null): FlashSaleForm
         product_code: item.product_code,
         name: item.name,
         image_url: item.image_url,
+        variant_id: item.variant_id,
+        variant_title: item.variant_title,
+        saved_variant_id: item.variant_id,
         regular_price: item.regular_price,
         flash_price: String(item.flash_price || ""),
         quota: String(item.quota || ""),
@@ -119,7 +130,43 @@ export const toFormValues = (detail: AdminFlashSaleDetail | null): FlashSaleForm
  * Dòng có phải kiểm tồn kho không, khớp catalog (`checkProducts` khi sửa): chỉ dòng mới hoặc dòng tăng suất. Đợt đang
  * chạy mà kho giảm (bán kênh khác) thì vẫn sửa tên, giờ kết thúc được; phần suất vượt kho tự hết khi giữ hàng không đủ.
  */
-export const isStockChecked = (row: FlashSaleFormRow, quota: number) => !row.existing || quota > row.saved_quota;
+export const isStockChecked = (row: FlashSaleFormRow, quota: number) =>
+    !row.existing || quota > row.saved_quota || (row.variant_id ?? null) !== (row.saved_variant_id ?? null);
+
+/**
+ * Biến thể của sản phẩm (tra `GET /admin/products/:id`) khi backend đã bán theo biến thể (biến thể có `stock_quantity`);
+ * backend cũ trả rỗng thì form giữ cách cũ: giá và tồn kho theo sản phẩm, không có ô chọn biến thể.
+ */
+export function sellableVariants(product: Product | undefined): ProductVariant[] {
+    const variants = (product?.variants ?? []).filter((variant) => Boolean(variant.variant_id));
+    return variants.some((variant) => variant.stock_quantity !== undefined && variant.stock_quantity !== null)
+        ? variants
+        : [];
+}
+
+/** Biến thể mặc định của sản phẩm: `default_variant_id`, không có thì biến thể đầu (theo id). */
+const defaultVariantOf = (product: Product | undefined, variants: ProductVariant[]) =>
+    variants.find((variant) => variant.variant_id === String(product?.default_variant_id ?? "")) ?? variants[0];
+
+/**
+ * Ghép dữ liệu biến thể vừa tra vào dòng: biến thể đang chọn (thiếu thì mặc định), giá thường và tồn kho của nó.
+ * Không có dữ liệu biến thể thì trả nguyên dòng (tồn kho sản phẩm vừa tra lấp chỗ trống như trước).
+ */
+export function applyVariantData(row: FlashSaleFormRow, product: Product | undefined): FlashSaleFormRow {
+    const variants = sellableVariants(product);
+    if (!variants.length) {
+        const stock = row.stock ?? readStock(product?.stock);
+        return stock === row.stock ? row : { ...row, stock };
+    }
+    const variant = variants.find((item) => item.variant_id === row.variant_id) ?? defaultVariantOf(product, variants);
+    return {
+        ...row,
+        variant_id: variant.variant_id ?? row.variant_id,
+        variant_title: variant.variant_title || getVariantLabel(variant),
+        regular_price: Number(variant.sale_price || 0) || row.regular_price,
+        stock: variantStock(variant),
+    };
+}
 
 export const quotaExceedsStockMessage = (stock: number) =>
     stock > 0 ? `Suất vượt tồn kho (còn ${stock.toLocaleString("vi-VN")} sản phẩm).` : "Sản phẩm đã hết hàng, hãy bỏ khỏi đợt hoặc nhập thêm hàng.";
@@ -200,6 +247,8 @@ export function toPayload(values: FlashSaleFormValues): AdminFlashSalePayload {
         ends_at: new Date(shopInputToMs(values.endsAt)).toISOString(),
         items: values.rows.map((row) => ({
             product_code: row.product_code,
+            // Bỏ trống = biến thể mặc định (backend cũ không biết trường này và bỏ qua).
+            ...(row.variant_id ? { variantId: row.variant_id } : {}),
             flash_price: Number(row.flash_price),
             quota: Number(row.quota),
             per_order_limit: Number(row.per_order_limit),
@@ -315,6 +364,13 @@ export function mapFlashSaleError(error: unknown): {
                 };
             }
             return { message: getErrorMessage(error, "Dữ liệu chưa hợp lệ, hãy kiểm tra lại các ô.") };
+        case "VARIANT_INVALID":
+        case "VARIANT_REQUIRED":
+            return {
+                message: `Phân loại đã chọn của ${productCode ?? "sản phẩm"} không còn bán hoặc không thuộc sản phẩm. Hãy chọn lại phân loại.`,
+                productCode,
+                field: "product",
+            };
         case "PRODUCT_NOT_FOUND":
         case "PRODUCT_INACTIVE":
             return { message: `Sản phẩm ${productCode ?? ""} không còn bán, hãy bỏ khỏi đợt.`.replace(/\s+/g, " "), productCode, field: "product" };

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { RotateCw, Zap } from "lucide-react";
 import FlashCountdown from "./FlashCountdown";
-import { getFlashProgress, readStock } from "../../lib/flashSale";
+import { flashStockOf, getFlashProgress, readStock } from "../../lib/flashSale";
 import type { FlashInfo } from "../../types/flashSale";
 
 interface ProductFlashStripProps {
@@ -21,7 +21,8 @@ interface ProductFlashStripProps {
  */
 export default function ProductFlashStrip({ info, windowOpen, stock }: ProductFlashStripProps) {
     const router = useRouter();
-    const progress = getFlashProgress(info, readStock(stock));
+    // Tồn kho của biến thể được gắn suất (`variant_stock`) nếu backend gửi, không thì số trang truyền vào.
+    const progress = getFlashProgress(info, flashStockOf(info, readStock(stock)));
 
     if (!windowOpen) {
         return (

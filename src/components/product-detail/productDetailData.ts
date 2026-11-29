@@ -1,6 +1,8 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { productHref } from "../../lib/catalogLinks";
+import { pickSelectedVariantId } from "../../lib/variantSelection";
+import { sellsByVariant } from "../../lib/variants";
 import { requestProductDetail } from "../../services/productService";
 import type { Product } from "../../types/product";
 
@@ -31,6 +33,17 @@ export function collectProductImages(product: Product): string[] {
         .map((variant) => variant.image_url)
         .filter((image): image is string => Boolean(image));
     return Array.from(new Set([...base, ...variantImages])).filter((src) => src !== "/placeholder.png");
+}
+
+/**
+ * Biến thể đang chọn của trang chi tiết (quy tắc ở `pickSelectedVariantId`): `?variant=<id>` hợp lệ → biến thể mặc
+ * định nếu đang bán và còn hàng → biến thể đang bán còn hàng đầu tiên theo id → biến thể mặc định. null khi sản phẩm
+ * không bán theo biến thể (backend cũ): trang giữ cách chọn sẵn cũ. Chạy ở server để giá trong HTML đầu đã đúng biến
+ * thể (không nháy giá lúc hydrate).
+ */
+export function resolveSelectedVariantId(product: Product, requested: string | string[] | undefined): string | null {
+    if (!sellsByVariant(product)) return null;
+    return pickSelectedVariantId(product, requested);
 }
 
 const MAX_DESCRIPTION_LENGTH = 160;

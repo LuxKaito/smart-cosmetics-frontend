@@ -22,6 +22,7 @@ import {
     type StaffOrderAction,
 } from "../../../../components/orders/orderStatus";
 import { getApiErrorInfo, getErrorMessage } from "../../../../lib/errors";
+import { readLineVariant, variantLine } from "../../../../lib/variants";
 import { useAuthStore } from "../../../../stores/authStore";
 
 // Quyền ghi nhận "Đã hoàn tiền" (mặc định chỉ quản trị viên có).
@@ -206,6 +207,12 @@ export default function StaffOrderDetailPage() {
                                 <div key={`${item.productNameSnapshot}-${index}`} className="flex justify-between gap-4 py-4 text-sm">
                                     <span>
                                         <strong className="block">{item.productNameSnapshot}</strong>
+                                        {/* Nhân viên giao đúng biến thể này; đơn cũ không có biến thể thì không hiện. */}
+                                        {variantLine(readLineVariant(item).variantTitle) ? (
+                                            <span className="block font-semibold text-[#B14063]">
+                                                {variantLine(readLineVariant(item).variantTitle)}
+                                            </span>
+                                        ) : null}
                                         <span className="text-[#7A6A70]">Số lượng: {item.quantity}</span>
                                     </span>
                                     <strong>{money(item.lineTotal)}</strong>

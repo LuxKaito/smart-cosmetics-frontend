@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Zap } from "lucide-react";
 import { getDiscountPercent } from "../../lib/pricing";
 import { resolveDisplayPricing } from "../../lib/flashSale";
+import { getPriceRange, getVariantErrorMessage, isVariantRequiredError } from "../../lib/variants";
 import type { Product } from "../../types/product";
 import { useShopInfo } from "../../hooks/useShopInfo";
 import { useCurrentFlashSale, useFlashWindowOpen } from "../../hooks/useFlashSale";
@@ -94,6 +96,7 @@ export default function ProductCard({
     sizes?: string;
 }) {
     const productId = item._id || item.id;
+    const router = useRouter();
     const user = useAuthStore((state) => state.user);
     const requireLogin = useRequireLogin();
     const addCartItem = useCartStore((state) => state.addItem);
@@ -127,7 +130,10 @@ export default function ProductCard({
     useCurrentFlashSale({ enabled: Boolean(item.flash_sale) });
     const flashWindowOpen = useFlashWindowOpen(item.flash_sale);
     const { salePrice, originalPrice, discountPercent, flashLive } = resolveDisplayPricing(item, flashWindowOpen);
-    const hasDiscount = discountPercent > 0;
+    // Biến thể khác giá: hiện "từ {giá thấp nhất}" và bỏ giá gạch / % giảm (đó là số của biến thể mặc định, ghép với
+    // giá thấp nhất sẽ ra mức giảm sai). Đang flash thì giữ nguyên giá flash.
+    const priceRange = flashLive ? null : getPriceRange(item);
+    const hasDiscount = discountPercent > 0 && !priceRange;
     // Số liệu thật từ API (điểm đánh giá, số đánh giá, số đã bán); bằng 0 hoặc thiếu thì không hiện.
     const rating = Number(item.rating);
     const reviewCount = Number(item.review_count);
@@ -172,13 +178,26 @@ export default function ProductCard({
         }
     };
 
+    const chooseVariantOnProductPage = () => {
+        toast.info("Sản phẩm có nhiều phân loại, bạn chọn phân loại (dung tích, màu…) ở trang sản phẩm nhé.");
+        router.push(productHref(item));
+    };
+
     const handleAddToCart = async () => {
         if (!productId || isSoldOut || isAddingToCart) return;
+        // Nhiều biến thể khác giá: thẻ không biết khách muốn biến thể nào, mở trang sản phẩm để chọn.
+        if (priceRange) {
+            chooseVariantOnProductPage();
+            return;
+        }
 
         setIsAddingToCart(true);
         try {
             await addCartItem({
                 productId,
+                // Đang flash: gửi đúng biến thể được gắn suất để giá trong giỏ khớp giá thẻ đang hiện.
+                variantId: flashLive ? (item.flash_sale?.variant_id ?? null) : null,
+                variantTitle: flashLive ? (item.flash_sale?.variant_title ?? null) : null,
                 name: item.name,
                 price: salePrice,
                 originalPrice: hasDiscount ? originalPrice : undefined,
@@ -189,10 +208,14 @@ export default function ProductCard({
             });
             toast.success("Đã thêm sản phẩm vào giỏ hàng.");
         } catch (error) {
+            // Nhiều biến thể cùng giá (không có khoảng giá): máy chủ đòi chọn biến thể.
+            if (isVariantRequiredError(error)) {
+                chooseVariantOnProductPage();
+                return;
+            }
             toast.error(
-                error instanceof Error
-                    ? error.message
-                    : "Không thể thêm sản phẩm vào giỏ hàng.",
+                getVariantErrorMessage(error, () => ({ name: item.name })) ??
+                    (error instanceof Error ? error.message : "Không thể thêm sản phẩm vào giỏ hàng."),
             );
         } finally {
             setIsAddingToCart(false);
@@ -326,7 +349,9 @@ export default function ProductCard({
 
             {!realDataOnly || salePrice > 0 ? (
                 <div className="price-row">
-                    <strong className="main-price">{formatPrice(salePrice)}</strong>
+                    <strong className="main-price">
+                        {priceRange ? `từ ${formatPrice(priceRange.min)}` : formatPrice(salePrice)}
+                    </strong>
                     {hasDiscount ? (
                         <span className="old-price">{formatPrice(originalPrice)}</span>
                     ) : null}

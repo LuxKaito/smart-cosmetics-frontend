@@ -19,13 +19,38 @@ export interface AdminProductOptions {
 }
 
 /**
+ * Một biến thể trong `variants[]` của `POST /admin/products` và `PATCH /admin/products/:id`. Thiếu `variantId` = tạo
+ * biến thể mới; biến thể đang có mà không gửi thì bị xoá (409 VARIANT_IN_USE khi đơn đang giữ hàng / flash sale dùng).
+ */
+export interface AdminProductVariantInput {
+    variantId?: string;
+    title: string;
+    sku?: string | null;
+    salePrice: number;
+    originalPrice?: number | null;
+    /** Số còn bán được của biến thể (đặt giá trị tuyệt đối). */
+    stockQuantity: number;
+    /**
+     * Tồn kho lúc mở form (chỉ biến thể đang có). Bằng `stockQuantity` thì backend không đụng tồn kho; ô đã sửa mà kho đã
+     * đổi thì 409 VARIANT_STOCK_CHANGED { variantId, current }.
+     */
+    expectedStockQuantity?: number;
+    /** "Đang bán" (mặc định true). false: hàng tặng, tester — được giá 0đ, không bán. */
+    isSellable?: boolean;
+    imageUrl?: string | null;
+}
+
+/**
  * Dữ liệu form gửi lên: thêm danh mục cấp 3, 4 (có trong DTO của backend). `stock` chỉ gửi khi tạo mới; khi sửa,
  * tồn kho đổi riêng qua `updateStock` (cộng/trừ) để không ghi đè phần đơn vừa giữ hàng.
+ * `variants`: cả bộ biến thể (ít nhất 1). Có trường này thì backend bỏ qua `sale_price`, `original_price`, `stock`
+ * cấp sản phẩm (tồn kho = tổng biến thể, giá = biến thể mặc định); backend cũ bỏ qua `variants`.
  */
 export type AdminProductFormPayload = Omit<AdminProductPayload, "stock"> & {
     stock?: number;
     category_level_3?: string;
     category_level_4?: string;
+    variants?: AdminProductVariantInput[];
 };
 
 export interface AdminProductQuery {
@@ -36,6 +61,8 @@ export interface AdminProductQuery {
     brand?: string;
     isActive?: boolean;
     sort?: string;
+    /** low: có phân loại đang bán sắp hết (1…ngưỡng Cài đặt); out: có phân loại đang bán đã hết hàng. */
+    stock?: "low" | "out";
 }
 
 const normalizeProduct = (product: Product): Product => ({
