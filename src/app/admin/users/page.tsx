@@ -202,11 +202,8 @@ export default function AdminUsersPage() {
 
     return (
         <div className="min-w-0 space-y-5">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold text-[#2B1B24]">Tài khoản & phân quyền</h1>
-                    <p className="mt-2 text-sm text-[#7A6A70]">Quản lý người dùng và phân quyền truy cập hệ thống</p>
-                </div>
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn nút thao tác. */}
+            <div className="flex flex-wrap justify-end gap-3">
                 <button
                     type="button"
                     onClick={() => setDrawerOpen(true)}

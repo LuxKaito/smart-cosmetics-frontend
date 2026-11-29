@@ -138,11 +138,8 @@ export default function AdminProductsPage() {
 
     return (
         <div className="min-w-0 space-y-6">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold text-[#2B1B24]">Sản phẩm</h1>
-                    <p className="mt-2 text-sm text-[#7A6A70]">Quản lý và theo dõi tất cả sản phẩm trong cửa hàng</p>
-                </div>
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn nút thao tác. */}
+            <div className="flex flex-wrap justify-end gap-3">
                 <button
                     type="button"
                     onClick={() => {

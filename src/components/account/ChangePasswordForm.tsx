@@ -9,8 +9,8 @@ import PasswordStrengthMeter from "../auth/PasswordStrengthMeter";
 const emptyForm = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
 /**
- * Form đổi mật khẩu dùng chung cho khách (/account/change-password), quản trị (/admin/account/password) và nhân viên
- * (/staff/account/password). `POST /auth/change-password` chạy cho mọi vai trò: máy chủ đăng xuất các phiên khác và
+ * Form đổi mật khẩu dùng chung cho khách (/account/change-password) và khung quản trị của quản trị viên lẫn nhân viên
+ * (/admin/account/password; /staff/account/password cũ chuyển 308 về đó). `POST /auth/change-password` chạy cho mọi vai trò: máy chủ đăng xuất các phiên khác và
  * cấp cookie mới cho thiết bị này, nên người dùng vẫn ở lại trang sau khi đổi.
  */
 export default function ChangePasswordForm({ className = "max-w-2xl" }: { className?: string }) {

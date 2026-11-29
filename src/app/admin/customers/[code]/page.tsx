@@ -11,8 +11,9 @@ import type { StaffCustomer, StaffOrder } from "../../../../types/staff";
 const money = (value?: number) => `${Number(value || 0).toLocaleString("vi-VN")}đ`;
 
 export default function StaffCustomerDetailPage() {
-    const params = useParams<{ id: string }>();
-    const customerId = String(params.id || "");
+    // Đoạn `[code]` của đường dẫn mang `_id` của khách: BFF `GET /staff/customers/:id` tìm theo id, chưa nhận mã KH….
+    const params = useParams<{ code: string }>();
+    const customerId = decodeURIComponent(String(params.code || ""));
     const [customer, setCustomer] = useState<StaffCustomer | null>(null);
     const [orders, setOrders] = useState<StaffOrder[]>([]);
     const [loading, setLoading] = useState(true);
@@ -48,14 +49,10 @@ export default function StaffCustomerDetailPage() {
 
     return (
         <div className="space-y-6">
-            <Link href="/staff/customers" className="inline-flex items-center gap-2 text-sm font-semibold text-[#F999B7]">
+            <Link href="/admin/customers" className="inline-flex items-center gap-2 text-sm font-semibold text-[#F999B7]">
                 <ArrowLeft size={16} />
                 Quay lại danh sách khách hàng
             </Link>
-            <div>
-                <h1 className="text-3xl font-bold">Chi tiết khách hàng</h1>
-                <p className="mt-2 text-sm text-[#7A6A70]">Thông tin liên hệ và lịch sử mua hàng.</p>
-            </div>
             {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
             <section className="grid gap-5 lg:grid-cols-[0.75fr_1.25fr]">
                 <div className="rounded-[20px] border border-[#FFE3EC] bg-white p-5">
@@ -94,7 +91,7 @@ export default function StaffCustomerDetailPage() {
                                             <td className="px-4 py-4">{order.createdAt ? new Date(order.createdAt).toLocaleDateString("vi-VN") : "--"}</td>
                                             <td className="px-4 py-4 font-semibold">{money(order.totalAmount)}</td>
                                             <td className="px-4 py-4"><StaffOrderStatusBadge status={order.orderStatus} /></td>
-                                            <td className="px-4 py-4"><Link href={`/staff/orders/${order._id}`} className="font-semibold text-[#F999B7]">Xem</Link></td>
+                                            <td className="px-4 py-4"><Link href={`/admin/orders/${encodeURIComponent(order._id)}`} className="font-semibold text-[#F999B7]">Xem</Link></td>
                                         </tr>
                                     ))
                                 ) : (

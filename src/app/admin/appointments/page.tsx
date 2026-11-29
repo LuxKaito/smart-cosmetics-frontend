@@ -2,7 +2,7 @@ import StaffSchedule from "../../../components/staff/schedule/StaffSchedule";
 import { SCHEDULE_VIEWS, type ScheduleView } from "../../../components/staff/schedule/scheduleModel";
 import { isValidDate, vietnamToday } from "../../../lib/bookingTime";
 
-// Lịch hẹn tư vấn của nhân viên (/staff/appointments?view=day|week|list&date=YYYY-MM-DD).
+// Lịch hẹn tư vấn (/admin/appointments?view=day|week|list&date=YYYY-MM-DD; /staff/appointments cũ chuyển 308 về đây).
 // Khung trang là server component (đọc và kiểm tra tham số URL); lưới lịch tương tác là client component.
 
 export const dynamic = "force-dynamic";
@@ -19,14 +19,8 @@ export default async function StaffAppointmentsPage({ searchParams }: { searchPa
     const date = isValidDate(rawDate) ? rawDate : vietnamToday();
 
     return (
+        // Tiêu đề và hướng dẫn ngắn nằm ở dải đầu khung quản trị (`adminNav.ts`).
         <div className="min-w-0 space-y-4">
-            <div>
-                <h1 className="text-[26px] font-bold text-[#2B1B24]">Lịch hẹn tư vấn</h1>
-                <p className="mt-1 text-sm text-[#6E5D65]">
-                    Lịch đặt trên website, qua trợ lý AI hay do nhân viên tạo đều hiện ở đây. Bấm vào một ô để xem chi tiết và thao
-                    tác; bấm ô trống để đặt hộ khách.
-                </p>
-            </div>
             <StaffSchedule initialView={view} initialDate={date} />
         </div>
     );

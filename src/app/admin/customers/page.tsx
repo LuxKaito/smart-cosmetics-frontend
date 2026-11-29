@@ -70,13 +70,7 @@ export default function StaffCustomersPage() {
 
     return (
         <div className="min-w-0 space-y-6">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold text-[#2B1B24]">Khách hàng</h1>
-                    <p className="mt-2 text-sm text-[#7A6A70]">Tra cứu thông tin và lịch sử mua hàng của khách</p>
-                </div>
-            </div>
-
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
             {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
 
             <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-5">
@@ -163,7 +157,7 @@ export default function StaffCustomersPage() {
                                         </td>
                                         <td className="px-5 py-4">
                                             <div className="flex justify-end">
-                                                <Link href={`/staff/customers/${customer._id}`} className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#EADDE2] text-[#2B1B24]" title="Xem chi tiết">
+                                                <Link href={`/admin/customers/${encodeURIComponent(String(customer._id))}`} className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#EADDE2] text-[#2B1B24]" title="Xem chi tiết">
                                                     <Eye size={15} />
                                                 </Link>
                                             </div>

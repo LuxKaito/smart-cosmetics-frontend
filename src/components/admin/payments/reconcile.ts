@@ -76,4 +76,4 @@ export const formatDateTime = (value?: string | null) => {
 };
 
 /** Trang chi tiết đơn của nhân viên (quản trị viên có đủ quyền nhân viên); `_id` của đơn là mã DH…. */
-export const staffOrderHref = (orderCode: string) => `/staff/orders/${encodeURIComponent(orderCode)}`;
+export const staffOrderHref = (orderCode: string) => `/admin/orders/${encodeURIComponent(orderCode)}`;
