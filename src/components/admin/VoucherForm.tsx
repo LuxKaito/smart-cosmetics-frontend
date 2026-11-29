@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { voucherDateInputValue } from "../../lib/voucherDates";
 import type { AdminVoucher, AdminVoucherPayload } from "../../types/admin";
 
-const voucherSchema = z
+// `minPerUser`: voucher mới phải giới hạn mỗi khách ít nhất 1 lần; voucher cũ đang để 0 (không giới hạn) vẫn sửa được
+// các trường khác mà không bị ép đổi.
+const createVoucherSchema = (minPerUser: number) => z
     .object({
         code: z
             .string()
@@ -24,7 +27,10 @@ const voucherSchema = z
         startDate: z.string().min(1, "Chọn ngày bắt đầu."),
         endDate: z.string().min(1, "Chọn ngày kết thúc."),
         usageLimit: z.coerce.number().int().min(0),
-        usedCount: z.coerce.number().int().min(0),
+        perUserLimit: z.coerce
+            .number()
+            .int("Nhập số nguyên.")
+            .min(minPerUser, "Mỗi khách được dùng ít nhất 1 lần."),
         isActive: z.boolean(),
     })
     .superRefine((data, ctx) => {
@@ -46,7 +52,7 @@ const voucherSchema = z
         }
     });
 
-type VoucherFormValues = z.infer<typeof voucherSchema>;
+type VoucherFormValues = z.infer<ReturnType<typeof createVoucherSchema>>;
 
 interface VoucherFormProps {
     open: boolean;
@@ -64,6 +70,12 @@ export default function VoucherForm({
     onSubmit,
 }: VoucherFormProps) {
     const [submitting, setSubmitting] = useState(false);
+    const usedCount = Number(initialValue?.usedCount || 0);
+    const legacyUnlimited = mode === "edit" && initialValue?.perUserLimit === 0;
+    const schema = useMemo(
+        () => createVoucherSchema(legacyUnlimited ? 0 : 1),
+        [legacyUnlimited],
+    );
     const {
         register,
         handleSubmit,
@@ -71,7 +83,7 @@ export default function VoucherForm({
         formState: { errors },
         reset,
     } = useForm<VoucherFormValues>({
-        resolver: zodResolver(voucherSchema),
+        resolver: zodResolver(schema),
         defaultValues: {
             code: "",
             name: "",
@@ -83,7 +95,7 @@ export default function VoucherForm({
             startDate: "",
             endDate: "",
             usageLimit: 0,
-            usedCount: 0,
+            perUserLimit: 1,
             isActive: true,
         },
     });
@@ -103,10 +115,10 @@ export default function VoucherForm({
                 initialValue?.maxDiscount === undefined
                     ? ""
                     : Number(initialValue.maxDiscount),
-            startDate: toDateInputValue(initialValue?.startDate),
-            endDate: toDateInputValue(initialValue?.endDate),
+            startDate: voucherDateInputValue(initialValue?.startDate),
+            endDate: voucherDateInputValue(initialValue?.endDate),
             usageLimit: Number(initialValue?.usageLimit || 0),
-            usedCount: Number(initialValue?.usedCount || 0),
+            perUserLimit: Number(initialValue?.perUserLimit ?? 1),
             isActive: initialValue?.isActive ?? true,
         });
     }, [initialValue, open, reset]);
@@ -142,10 +154,11 @@ export default function VoucherForm({
                                     values.maxDiscount === null
                                         ? null
                                         : Number(values.maxDiscount),
+                                // YYYY-MM-DD theo giờ Việt Nam: backend lấy trọn ngày (00:00 – 23:59:59.999 +07:00).
                                 startDate: values.startDate,
                                 endDate: values.endDate,
                                 usageLimit: Number(values.usageLimit),
-                                usedCount: Number(values.usedCount),
+                                perUserLimit: Number(values.perUserLimit),
                                 isActive: values.isActive,
                             };
                             await onSubmit(payload);
@@ -244,15 +257,36 @@ export default function VoucherForm({
                             />
                         </Field>
                         <Field
-                            label="Đã sử dụng"
-                            error={errors.usedCount?.message}>
+                            label="Mỗi khách dùng tối đa (lần)"
+                            error={errors.perUserLimit?.message}>
                             <input
-                                {...register("usedCount")}
+                                {...register("perUserLimit")}
                                 className={inputClass}
                                 type="number"
-                                min={0}
+                                min={legacyUnlimited ? 0 : 1}
+                                step={1}
                             />
+                            {legacyUnlimited ? (
+                                <span className="mt-1 block text-xs text-[#7A6A70]">
+                                    0 = không giới hạn (cài đặt cũ của voucher này).
+                                </span>
+                            ) : null}
                         </Field>
+                        {mode === "edit" ? (
+                            <div className="block">
+                                <span className="mb-1 block text-sm font-semibold text-[#2B1B24]">
+                                    Đã sử dụng
+                                </span>
+                                <p className="flex h-11 items-center rounded-2xl border border-[#FFD4E1] bg-white px-4 text-sm text-[#2B1B24]">
+                                    {initialValue?.usageLimit
+                                        ? `${usedCount} / ${initialValue.usageLimit} lượt`
+                                        : `${usedCount} lượt`}
+                                </p>
+                                <span className="mt-1 block text-xs text-[#7A6A70]">
+                                    Tự tăng / giảm theo đơn hàng, không sửa tay.
+                                </span>
+                            </div>
+                        ) : null}
                     </div>
 
                     <Field
@@ -316,13 +350,6 @@ function Field({
         </label>
     );
 }
-
-const toDateInputValue = (value?: string) => {
-    if (!value) return "";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return date.toISOString().slice(0, 10);
-};
 
 const inputClass =
     "h-11 w-full rounded-2xl border border-[#FFD4E1] bg-[#FFF7FA] px-4 text-sm text-[#2B1B24] outline-none placeholder:text-[#b59aa4] focus:border-[#F999B7]";

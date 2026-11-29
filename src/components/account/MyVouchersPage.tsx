@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { TicketPercent } from "lucide-react";
 import AccountLayout from "./AccountLayout";
+import { formatVoucherDate } from "../../lib/voucherDates";
 import { fetchMyVouchers } from "../../services/voucherService";
 import type { Voucher } from "../../types/voucher";
 
@@ -94,13 +95,8 @@ export default function MyVouchersPage() {
                                     <span>Đơn tối thiểu: {money(voucher.minOrderValue)}</span>
                                     <span>
                                         Hiệu lực:{" "}
-                                        {voucher.startDate
-                                            ? new Date(voucher.startDate).toLocaleDateString("vi-VN")
-                                            : "--"}{" "}
-                                        -{" "}
-                                        {voucher.endDate
-                                            ? new Date(voucher.endDate).toLocaleDateString("vi-VN")
-                                            : "--"}
+                                        {formatVoucherDate(voucher.startDate)} -{" "}
+                                        {formatVoucherDate(voucher.endDate)}
                                     </span>
                                     <span>
                                         Lượt dùng:{" "}

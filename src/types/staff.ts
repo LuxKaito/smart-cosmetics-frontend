@@ -17,6 +17,9 @@ export interface StaffOrder {
         quantity: number;
         priceSnapshot: number;
         lineTotal: number;
+        /** Biến thể đã đặt; null ở đơn cũ trước khi có biến thể. */
+        variant_id?: string | null;
+        variant_title?: string | null;
     }>;
     shippingAddress?: {
         fullName: string;

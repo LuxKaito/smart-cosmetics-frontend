@@ -80,9 +80,17 @@ export default function UserRoleForm({ open, user, onClose, onSubmit }: UserRole
                             value={role}
                             onChange={(event) => setRole(event.target.value as AdminAssignableRole)}
                             className="admin-input">
-                            <option value="admin">Admin</option>
+                            {/* Tài khoản đang khoá không nâng lên quản trị viên được (backend: BLOCKED_ADMIN_NOT_ALLOWED). */}
+                            <option value="admin" disabled={user?.isBlocked === true && user?.role !== "admin"}>
+                                Admin
+                            </option>
                             <option value="staff">Nhân viên</option>
                         </select>
+                        {user?.isBlocked && user?.role !== "admin" ? (
+                            <span className="mt-1 block text-xs text-[#7A6A70]">
+                                Mở khóa tài khoản trước khi nâng lên quản trị viên.
+                            </span>
+                        ) : null}
                     </Field>
 
                     <Field label="Phòng ban">
