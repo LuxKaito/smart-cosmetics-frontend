@@ -45,6 +45,7 @@ const normalizeItem = (raw: unknown, index: number): AdminFlashSaleItem => {
         image_url: str(item.image_url, item.imageUrl) || null,
         variant_id: id(item.variant_id, item.variantId),
         variant_title: str(item.variant_title, item.variantTitle) || null,
+        variant_label: str(item.variant_label, item.variantLabel) || null,
         regular_price: num(item.regular_price, item.regularPrice),
         flash_price: num(item.flash_price, item.flashPrice),
         quota: num(item.quota),

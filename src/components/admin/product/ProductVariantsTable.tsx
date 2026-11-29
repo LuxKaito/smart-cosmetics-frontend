@@ -5,6 +5,7 @@ import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import ImageUploadField from "../ImageUploadField";
 import IconActionButton from "../ui/IconActionButton";
 import ProductThumb from "../ui/ProductThumb";
+import { variantLabelOf } from "../../../lib/variantLabel";
 import {
     MAX_VARIANTS,
     emptyVariantRow,
@@ -16,6 +17,8 @@ import {
 } from "./productVariantsForm";
 
 interface ProductVariantsTableProps {
+    /** Nhãn phân loại đang chọn ở form ("Dung tích"…); null = tự động, cột tên hiện "Phân loại". */
+    variantLabel?: string | null;
     rows: VariantRow[];
     onChange: (rows: VariantRow[]) => void;
     errors: VariantRowErrors;
@@ -32,7 +35,16 @@ const cellInputClass =
  * xoá bằng nút biểu tượng. Phân loại đang bán đầu tiên là nguồn giá ở danh sách sản phẩm; tắt "Đang bán" (hàng tặng,
  * tester, mã chưa giá) thì phân loại hiện "Không bán" ở trang sản phẩm, được để giá 0đ. Tổng tồn kho chỉ đọc.
  */
-export default function ProductVariantsTable({ rows, onChange, errors, formError, disabled = false }: ProductVariantsTableProps) {
+export default function ProductVariantsTable({
+    variantLabel = null,
+    rows,
+    onChange,
+    errors,
+    formError,
+    disabled = false,
+}: ProductVariantsTableProps) {
+    // Cột tên theo nhãn của sản phẩm ("Dung tích", "Màu sắc"), như khách thấy ở trang sản phẩm.
+    const nameHeader = variantLabelOf({ variant_label: variantLabel });
     // Dòng đang mở ô ảnh (dán URL / tải ảnh lên) ngay dưới dòng đó.
     const [imageRowKey, setImageRowKey] = useState<string | null>(null);
 
@@ -86,7 +98,7 @@ export default function ProductVariantsTable({ rows, onChange, errors, formError
                 <table className="w-full min-w-[940px] text-left text-sm">
                     <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
                         <tr>
-                            <th className="px-3 py-3">Tên phân loại</th>
+                            <th className="px-3 py-3">{nameHeader}</th>
                             <th className="w-[130px] px-3 py-3">SKU</th>
                             <th className="w-[130px] px-3 py-3">Giá bán</th>
                             <th className="w-[130px] px-3 py-3">Giá gốc</th>

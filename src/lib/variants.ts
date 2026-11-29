@@ -2,22 +2,23 @@
 // lỗi giỏ / đặt hàng theo biến thể. Hợp đồng: plan backend `2026-11-29-bien-the-san-pham.md`, mục "Hợp đồng API".
 import { getApiErrorInfo } from "./errors";
 import type { Product, ProductVariant } from "../types/product";
+import { isShownVariantTitle } from "./variantLabel";
 
-/** Tên mà dữ liệu nguồn đặt cho biến thể duy nhất của sản phẩm: không đáng hiện "Phân loại: …". */
-const PLACEHOLDER_TITLES = new Set(["mặc định", "default", "default title"]);
+// Nhãn phân loại ("Dung tích: 50ml"): hàm thuần ở lib/variantLabel (chạy được bằng node --test), xuất lại ở đây.
+export {
+    DEFAULT_VARIANT_LABEL,
+    VARIANT_LABEL_OPTIONS,
+    isShownVariantTitle,
+    variantLabelInSentence,
+    variantLabelOf,
+    variantLine,
+} from "./variantLabel";
 
 export const getVariantLabel = (variant: ProductVariant) =>
     variant.variant_title ||
     [variant.option1, variant.option2, variant.option3].filter(Boolean).join(" · ") ||
     variant.sku ||
     "Phiên bản";
-
-/** "Phân loại: 50ml" cho giỏ, thanh toán, đơn; null khi không có tên hoặc tên là "Mặc định". */
-export function variantLine(title: string | null | undefined): string | null {
-    const text = String(title ?? "").trim();
-    if (!text || PLACEHOLDER_TITLES.has(text.toLocaleLowerCase("vi"))) return null;
-    return `Phân loại: ${text}`;
-}
 
 /**
  * Tồn kho còn bán được của biến thể: `stock_quantity` (backend mới), thiếu thì `inventory_quantity`; không có số nào thì
@@ -57,10 +58,15 @@ const toTitle = (value: unknown): string | null => (typeof value === "string" &&
 
 /**
  * Đọc biến thể của một dòng (giỏ, tóm tắt thanh toán, đơn). Hợp đồng chốt `selectedVariant` ở giỏ và
- * `variant_id` / `variant_title` ở đơn; tóm tắt thanh toán chưa chốt tên nên nhận cả camelCase.
+ * `variant_id` / `variant_title` / `variant_label` ở đơn; tóm tắt thanh toán chưa chốt tên nên nhận cả camelCase.
+ * `variantLabel` null = hiện "Phân loại" (đơn cũ, sản phẩm chưa chọn nhãn).
  */
-export function readLineVariant(raw: unknown): { variantId: string | null; variantTitle: string | null } {
-    if (!raw || typeof raw !== "object") return { variantId: null, variantTitle: null };
+export function readLineVariant(raw: unknown): {
+    variantId: string | null;
+    variantTitle: string | null;
+    variantLabel: string | null;
+} {
+    if (!raw || typeof raw !== "object") return { variantId: null, variantTitle: null, variantLabel: null };
     const line = raw as Record<string, unknown>;
     const selected =
         line.selectedVariant && typeof line.selectedVariant === "object"
@@ -71,6 +77,9 @@ export function readLineVariant(raw: unknown): { variantId: string | null; varia
         variantTitle: toTitle(
             selected.variant_title ?? selected.variantTitle ?? selected.title ?? line.variant_title ?? line.variantTitle,
         ),
+        variantLabel:
+            toTitle(selected.variant_label ?? selected.variantLabel ?? line.variant_label ?? line.variantLabel)?.trim() ??
+            null,
     };
 }
 
@@ -119,7 +128,7 @@ export function getVariantErrorMessage(error: unknown, lookup?: LineLookup): str
     const found = productCode ? lookup?.(productCode, variantId) : undefined;
     const name = found?.name || (typeof details.name === "string" ? details.name : "");
     const variantTitle = found?.variantTitle || toTitle(details.variantTitle ?? details.variant_title);
-    const shownTitle = variantLine(variantTitle) ? variantTitle : null;
+    const shownTitle = isShownVariantTitle(variantTitle) ? variantTitle : null;
     const subject = name
         ? `"${name}"${shownTitle ? ` (phân loại ${shownTitle})` : ""}`
         : shownTitle

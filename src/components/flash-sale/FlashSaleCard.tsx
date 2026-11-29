@@ -55,8 +55,9 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
         item.image || item.image_url || item.imageUrl || (Array.isArray(item.images) ? item.images[0] : undefined);
     const href = productHref(item);
     const perOrderLimit = info?.per_order_limit ?? 0;
-    // Giá flash là của một biến thể: nói rõ biến thể nào (bỏ qua tên "Mặc định").
-    const flashVariantLabel = variantLine(info?.variant_title);
+    // Giá flash là của một biến thể: nói rõ biến thể nào theo nhãn của sản phẩm ("Dung tích: 15ml", "Màu sắc: Đỏ");
+    // bỏ qua tên "Mặc định".
+    const flashVariantLabel = variantLine(info?.variant_title, item.variant_label);
 
     const handleAdd = async () => {
         if (!productId || upcoming || soldOut || adding) return;
@@ -68,6 +69,7 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
                 // Suất flash gắn với một biến thể: thêm đúng biến thể đó thì giỏ mới tính giá flash.
                 variantId: info?.variant_id ?? null,
                 variantTitle: info?.variant_title ?? null,
+                variantLabel: item.variant_label ?? null,
                 name: item.name,
                 price: flashPrice,
                 originalPrice: struckPrice ?? undefined,

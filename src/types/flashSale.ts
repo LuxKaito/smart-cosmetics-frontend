@@ -77,6 +77,8 @@ export interface AdminFlashSaleItem {
     /** Biến thể được gắn suất (null ở backend cũ = biến thể mặc định). */
     variant_id: string | null;
     variant_title: string | null;
+    /** Nhãn phân loại của sản phẩm ("Dung tích"); null / thiếu = "Phân loại". */
+    variant_label?: string | null;
     /** Giá bán thường hiện tại của biến thể được gắn suất. */
     regular_price: number;
     flash_price: number;

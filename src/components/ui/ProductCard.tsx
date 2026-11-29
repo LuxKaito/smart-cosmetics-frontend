@@ -198,6 +198,7 @@ export default function ProductCard({
                 // Đang flash: gửi đúng biến thể được gắn suất để giá trong giỏ khớp giá thẻ đang hiện.
                 variantId: flashLive ? (item.flash_sale?.variant_id ?? null) : null,
                 variantTitle: flashLive ? (item.flash_sale?.variant_title ?? null) : null,
+                variantLabel: item.variant_label ?? null,
                 name: item.name,
                 price: salePrice,
                 originalPrice: hasDiscount ? originalPrice : undefined,

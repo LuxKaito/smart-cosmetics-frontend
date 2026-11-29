@@ -1001,8 +1001,10 @@ export default function CheckoutPage() {
                                             key={cartLineKey(item.productId, item.variantId)}
                                             className="rounded-2xl border border-[#FFD4E1] p-3">
                                             <p className="text-sm font-semibold">{item.name}</p>
-                                            {variantLine(item.variantTitle) ? (
-                                                <p className="mt-0.5 text-xs text-[#7A6A70]">{variantLine(item.variantTitle)}</p>
+                                            {variantLine(item.variantTitle, item.variantLabel) ? (
+                                                <p className="mt-0.5 text-xs text-[#7A6A70]">
+                                                    {variantLine(item.variantTitle, item.variantLabel)}
+                                                </p>
                                             ) : null}
                                             {item.isFlashSale ? <FlashSaleTag className="mt-1" /> : null}
                                             <p className="mt-1 text-xs text-[#7A6A70]">

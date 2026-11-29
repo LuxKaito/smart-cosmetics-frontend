@@ -97,8 +97,10 @@ export default function OrderDetail({
                                     : item.productId?._id || item.productId?.id;
                             // Dòng đơn chỉ có mã SP (đơn không lưu slug): /products/SP… tự chuyển hướng 308 sang slug.
                             const productLink = productHref(item.productId);
-                            // Đơn cũ (trước khi có biến thể) không có tên biến thể: không hiện dòng "Phân loại".
-                            const variantText = variantLine(readLineVariant(item).variantTitle);
+                            // Đơn cũ (trước khi có biến thể) không có tên biến thể: không hiện dòng phân loại. Nhãn chụp
+                            // lúc đặt ("Dung tích: 50ml"); đơn trước khi có nhãn: "Phân loại: 50ml".
+                            const lineVariant = readLineVariant(item);
+                            const variantText = variantLine(lineVariant.variantTitle, lineVariant.variantLabel);
                             return (
                                 <div
                                     key={`${item.productNameSnapshot}-${index}`}

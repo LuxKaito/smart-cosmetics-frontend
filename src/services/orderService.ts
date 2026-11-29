@@ -19,6 +19,8 @@ export interface CheckoutSummaryItem {
     /** Biến thể của dòng (đọc qua readLineVariant: `variantId` / `variant_id` / `selectedVariant`); null ở giỏ cũ. */
     variantId?: string | null;
     variantTitle?: string | null;
+    /** Nhãn phân loại ("Dung tích"); null = "Phân loại". */
+    variantLabel?: string | null;
     name: string;
     image?: string;
     quantity: number;
@@ -170,6 +172,8 @@ export interface OrderLineItem {
     /** Biến thể đã đặt (khách giao đúng dung tích / màu này); null ở đơn cũ trước khi có biến thể. */
     variant_id?: string | null;
     variant_title?: string | null;
+    /** Nhãn phân loại lúc đặt ("Dung tích: 50ml"); null ở đơn cũ = "Phân loại". */
+    variant_label?: string | null;
 }
 
 export async function fetchCheckoutSummary(
