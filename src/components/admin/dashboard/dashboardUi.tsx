@@ -99,21 +99,29 @@ export function KpiCard({
     /** 0–100. */
     progress?: number;
 }) {
+    // Số tiền ("12.345.000đ") dài hơn một con số ngắn: chữ nhỏ hơn để không tràn thẻ hẹp (2 thẻ một hàng trên điện thoại).
+    const long = value.length > 7;
     const body = (
         <div
-            className={`flex h-full flex-col gap-3 p-4 ${CARD} ${
+            className={`flex h-full flex-col gap-2.5 p-3 sm:gap-3 sm:p-4 ${CARD} ${
                 href ? "transition-shadow hover:shadow-[0_14px_30px_rgba(177,64,99,0.12)] motion-safe:transition-[box-shadow,transform] motion-safe:hover:-translate-y-0.5" : ""
             }`}>
-            <div className="flex items-center gap-3">
-                <span className={`flex size-10 shrink-0 items-center justify-center rounded-full ${TONE[tone].iconBg} ${TONE[tone].text}`}>
-                    <Icon size={20} aria-hidden="true" />
+            <div className="flex items-center gap-2 sm:gap-3">
+                <span
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-full sm:size-10 ${TONE[tone].iconBg} ${TONE[tone].text}`}>
+                    <Icon size={18} aria-hidden="true" />
                 </span>
-                <span className="min-w-0 truncate text-sm font-medium text-[#6B5A62]" title={label}>
+                <span className="line-clamp-2 min-w-0 text-[13px] font-medium leading-snug text-[#6B5A62] sm:text-sm" title={label}>
                     {label}
                 </span>
             </div>
-            <div>
-                <div className="text-[26px] font-bold leading-none tabular-nums text-[#2B1B24] sm:text-[28px]">{value}</div>
+            <div className="min-w-0">
+                <div
+                    className={`font-bold leading-none tabular-nums text-[#2B1B24] [overflow-wrap:anywhere] ${
+                        long ? "text-lg sm:text-[22px]" : "text-[22px] sm:text-[28px]"
+                    }`}>
+                    {value}
+                </div>
                 {sub ? <div className="mt-1.5 text-xs text-[#6B5A62]">{sub}</div> : null}
             </div>
             {progress !== undefined ? <ProgressBar value={progress} tone={tone} label={`${label}: ${progress}%`} /> : null}
@@ -127,9 +135,18 @@ export function KpiCard({
     );
 }
 
-/** Hàng thẻ số liệu: tối đa 4 thẻ một hàng. */
-export function KpiRow({ children }: { children: ReactNode }) {
-    return <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+const KPI_COLUMNS: Record<2 | 3 | 4, string> = {
+    2: "lg:grid-cols-2",
+    3: "lg:grid-cols-3",
+    4: "lg:grid-cols-4",
+};
+
+/**
+ * Hàng thẻ số liệu (tối đa 4 thẻ): một hàng từ 1024px, lưới 2 × 2 trên điện thoại / máy tính bảng. `columns` = số thẻ
+ * khi ít hơn 4, để các thẻ chia đều cả hàng.
+ */
+export function KpiRow({ children, columns = 4 }: { children: ReactNode; columns?: 2 | 3 | 4 }) {
+    return <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${KPI_COLUMNS[columns]}`}>{children}</div>;
 }
 
 /** Tiêu đề một nhóm khối ("Vận hành", "Doanh thu"…): biểu tượng trong vòng tròn + chữ đậm, phần phụ sát phải. */

@@ -17,7 +17,7 @@ smart-cosmetics-frontend/
 │  ├─ app/                  # App Router: trang, layout bảo vệ /admin (quản trị viên + nhân viên), route handler
 │  ├─ components/
 │  │  ├─ account/           # Các màn hình tài khoản và AccountLayout
-│  │  ├─ admin/             # Khung quản trị, biểu mẫu, bảng, bộ lọc, số liệu
+│  │  ├─ admin/             # Khung quản trị, biểu mẫu, bảng, bộ lọc, số liệu; ui/ = khuôn trang danh sách (tab, thanh công cụ, bảng, nút biểu tượng)
 │  │  ├─ auth/              # GoogleSignInButton, PasswordStrengthMeter
 │  │  ├─ booking/           # Đặt lịch tư vấn (/appointments/new), lưới giờ, đổi giờ, lối vào đặt lịch
 │  │  ├─ checkout/          # Thành phần trang thanh toán (hộp "Huỷ thanh toán" ở trang mã QR)
@@ -26,7 +26,7 @@ smart-cosmetics-frontend/
 │  │  ├─ orders/            # Lịch sử/chi tiết đơn, trạng thái và timeline
 │  │  ├─ staff/             # Thành phần vận hành dùng trong khung /admin (lịch hẹn, đơn, phân trang)
 │  │  └─ ui/                 # Thành phần storefront dùng chung
-│  ├─ hooks/                # useChatbot, useShopInfo, useModalDialog, useBooking
+│  ├─ hooks/                # useChatbot, useShopInfo, useModalDialog, useBooking, useListParams (bộ lọc danh sách quản trị trên URL)
 │  ├─ lib/                  # API client, cấu hình URL, lỗi, giá
 │  ├─ providers/            # React Query provider, đồng bộ trạng thái auth/cart
 │  ├─ services/             # Adapter API theo miền nghiệp vụ

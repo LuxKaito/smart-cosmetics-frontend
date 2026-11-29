@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Edit3, OctagonX, Plus, Trash2, Zap } from "lucide-react";
+import { Suspense, useState } from "react";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Edit3, Eye, OctagonX, Plus, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import AdminPagination from "../../../components/admin/AdminPagination";
 import ConfirmDialog from "../../../components/admin/ConfirmDialog";
@@ -14,36 +14,58 @@ import {
     formatShopDateTimeFull,
     mapFlashSaleError,
 } from "../../../components/admin/flash-sale/flashSaleFormUtils";
+import IconActionButton, { RowActions } from "../../../components/admin/ui/IconActionButton";
+import ListTable, { CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
+import ListToolbar, { ToolbarButton } from "../../../components/admin/ui/ListToolbar";
+import StatusTabs from "../../../components/admin/ui/StatusTabs";
+import { pickAllowed, readLimit, useListParams } from "../../../hooks/useListParams";
 import { ADMIN_FLASH_SALES_QUERY_KEY, adminFlashSaleService } from "../../../services/adminFlashSaleService";
 import { FLASH_SALE_CURRENT_QUERY_KEY } from "../../../services/flashSaleService";
 import type { AdminFlashSaleQuery, AdminFlashSaleSummary, FlashSaleStatus } from "../../../types/flashSale";
 import type { Pagination } from "../../../types/api";
 
 const emptyPagination: Pagination = { page: 1, limit: 10, total: 0, pages: 1 };
-const STATUS_FILTERS: Array<{ value: FlashSaleStatus | "ALL"; label: string }> = [
-    { value: "ALL", label: "Tất cả" },
-    { value: "UPCOMING", label: STATUS_LABELS.UPCOMING },
-    { value: "ACTIVE", label: STATUS_LABELS.ACTIVE },
-    { value: "ENDED", label: STATUS_LABELS.ENDED },
-    { value: "STOPPED", label: STATUS_LABELS.STOPPED },
-];
+const STATUS_VALUES: FlashSaleStatus[] = ["UPCOMING", "ACTIVE", "ENDED", "STOPPED"];
+const TABLE_ID = "admin-flash-sales-table";
 
 type PendingAction = { type: "stop" | "delete"; sale: AdminFlashSaleSummary } | null;
 
 export default function AdminFlashSalesPage() {
+    return (
+        <Suspense fallback={null}>
+            <FlashSalesList />
+        </Suspense>
+    );
+}
+
+/**
+ * Đợt flash sale (BFF dùng nhóm quyền voucher): tab trạng thái có số đếm (tổng của từng trạng thái, lấy bằng `limit=1`
+ * vì API không trả số liệu), tab và trang trên URL (`?status=&page=`). API không có tìm kiếm nên thanh công cụ chỉ còn
+ * nút tạo đợt.
+ */
+function FlashSalesList() {
     const queryClient = useQueryClient();
-    const [query, setQuery] = useState<AdminFlashSaleQuery>({ page: 1, limit: 10 });
+    const params = useListParams();
+    const status = pickAllowed(params.get("status"), STATUS_VALUES);
+    const limit = readLimit(params.get("limit"));
     const [formOpen, setFormOpen] = useState(false);
     const [formCode, setFormCode] = useState<string | null>(null);
     const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 
+    const query: AdminFlashSaleQuery = { page: params.page, limit, status: status || undefined };
     const listQuery = useQuery({
         queryKey: [...ADMIN_FLASH_SALES_QUERY_KEY, "list", query],
         queryFn: () => adminFlashSaleService.list(query),
         placeholderData: keepPreviousData,
     });
+    const counts = useQueries({
+        queries: (["", ...STATUS_VALUES] as const).map((value) => ({
+            queryKey: [...ADMIN_FLASH_SALES_QUERY_KEY, "count", value],
+            queryFn: async () => (await adminFlashSaleService.list({ status: value || undefined, limit: 1 })).pagination.total,
+            staleTime: 30_000,
+        })),
+    });
     const sales = listQuery.data?.items ?? [];
-    const pagination = listQuery.data?.pagination ?? emptyPagination;
 
     const afterChange = () => {
         void queryClient.invalidateQueries({ queryKey: ADMIN_FLASH_SALES_QUERY_KEY });
@@ -53,9 +75,7 @@ export default function AdminFlashSalesPage() {
 
     const actionMutation = useMutation({
         mutationFn: (action: NonNullable<PendingAction>) =>
-            action.type === "stop"
-                ? adminFlashSaleService.stop(action.sale.code)
-                : adminFlashSaleService.remove(action.sale.code),
+            action.type === "stop" ? adminFlashSaleService.stop(action.sale.code) : adminFlashSaleService.remove(action.sale.code),
         onSuccess: (_data, action) => {
             afterChange();
             toast.success(action.type === "stop" ? `Đã dừng đợt ${action.sale.code}.` : `Đã xoá đợt ${action.sale.code}.`);
@@ -73,154 +93,130 @@ export default function AdminFlashSalesPage() {
         setFormOpen(true);
     };
 
-    const activeFilter = query.status ?? "ALL";
-
     return (
-        <div className="min-w-0 space-y-6">
-            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn nút thao tác. */}
-            <div className="flex flex-wrap justify-end gap-3">
-                <button
-                    type="button"
-                    onClick={() => openForm(null)}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#F999B7] px-6 font-semibold text-white shadow-[0_12px_24px_rgba(249,153,183,0.24)]">
-                    <Plus size={18} />
-                    Tạo đợt flash sale
-                </button>
-            </div>
+        <div className="min-w-0 space-y-5">
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
+            <StatusTabs
+                tabs={[
+                    { value: "", label: "Tất cả", count: counts[0]?.data },
+                    ...STATUS_VALUES.map((value, index) => ({
+                        value,
+                        label: STATUS_LABELS[value],
+                        count: counts[index + 1]?.data,
+                        attention: value === "ACTIVE",
+                    })),
+                ]}
+                value={status}
+                onChange={(value) => params.write({ status: value || null })}
+                label="Lọc đợt flash sale theo trạng thái"
+                controls={TABLE_ID}
+            />
 
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo trạng thái">
-                {STATUS_FILTERS.map((filter) => {
-                    const active = activeFilter === filter.value;
-                    return (
-                        <button
-                            key={filter.value}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() =>
-                                setQuery((prev) => ({
-                                    ...prev,
-                                    page: 1,
-                                    status: filter.value === "ALL" ? undefined : filter.value,
-                                }))
-                            }
-                            className={`h-10 rounded-full border px-4 text-sm font-semibold transition ${
-                                active
-                                    ? "border-[#F999B7] bg-[#F999B7] text-white"
-                                    : "border-[#FFD4E1] bg-white text-[#2B1B24] hover:border-[#F999B7]"
-                            }`}>
-                            {filter.label}
-                        </button>
-                    );
-                })}
-            </div>
+            <ListToolbar
+                actions={
+                    <ToolbarButton onClick={() => openForm(null)}>
+                        <Plus size={17} aria-hidden="true" />
+                        Tạo đợt flash sale
+                    </ToolbarButton>
+                }
+            />
 
-            {listQuery.isError ? (
-                <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">
-                    {mapFlashSaleError(listQuery.error).message}
-                </p>
-            ) : null}
+            {listQuery.isError ? <ListError>{mapFlashSaleError(listQuery.error).message}</ListError> : null}
 
-            <section className="overflow-hidden rounded-[20px] border border-[#FFE3EC] bg-white shadow-[0_16px_38px_rgba(43,27,36,0.04)]">
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1040px] text-left text-sm">
-                        <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
-                            <tr>
-                                <th className="px-5 py-4">Mã</th>
-                                <th className="px-5 py-4">Tên đợt</th>
-                                <th className="px-5 py-4">Khung giờ (giờ VN)</th>
-                                <th className="px-5 py-4">Sản phẩm</th>
-                                <th className="px-5 py-4">Đã bán / suất</th>
-                                <th className="px-5 py-4">Trạng thái</th>
-                                <th className="px-5 py-4 text-right">Thao tác</th>
+            <ListTable
+                id={TABLE_ID}
+                label="Danh sách đợt flash sale"
+                columns={["26%", "22%", "9%", "15%", "11%", 136]}
+                busy={listQuery.isFetching}
+                head={
+                    <tr>
+                        <th className={TH}>Đợt</th>
+                        <th className={TH}>Khung giờ (giờ VN)</th>
+                        <th className={`${TH} text-right`}>Sản phẩm</th>
+                        <th className={TH}>Đã bán / suất</th>
+                        <th className={TH}>Trạng thái</th>
+                        <th className={`${TH} text-right`}>
+                            <span className="sr-only">Thao tác</span>
+                        </th>
+                    </tr>
+                }
+                footer={
+                    <AdminPagination
+                        pagination={listQuery.data?.pagination ?? { ...emptyPagination, limit }}
+                        onPageChange={params.setPage}
+                        onLimitChange={(next) => params.write({ limit: next === 10 ? null : next })}
+                    />
+                }>
+                {listQuery.isPending ? (
+                    <TableMessageRow colSpan={6}>Đang tải flash sale...</TableMessageRow>
+                ) : sales.length ? (
+                    sales.map((sale) => {
+                        const editable = sale.status === "UPCOMING" || sale.status === "ACTIVE";
+                        const percent = sale.total_quota ? Math.min(100, Math.round((sale.total_sold / sale.total_quota) * 100)) : 0;
+                        return (
+                            <tr key={sale.code} className={ROW}>
+                                <td className={TD}>
+                                    <span className="inline-flex max-w-full truncate rounded-md bg-[#FFE3EC] px-2 py-0.5 font-mono text-xs font-bold text-[#B14063]">
+                                        {sale.code}
+                                    </span>
+                                    <span className="mt-1 block truncate font-semibold text-[#2B1B24]" title={sale.name}>
+                                        {sale.name}
+                                    </span>
+                                </td>
+                                <td className={TD}>
+                                    <span className="block truncate text-[#2B1B24]">{formatShopDateTimeFull(sale.starts_at)}</span>
+                                    <span className={CELL_SUB}>→ {formatShopDateTimeFull(sale.ends_at)}</span>
+                                </td>
+                                <td className={`${TD} text-right font-semibold tabular-nums text-[#2B1B24]`}>
+                                    {sale.item_count.toLocaleString("vi-VN")}
+                                </td>
+                                <td className={TD}>
+                                    <span className="block truncate font-semibold tabular-nums text-[#2B1B24]">
+                                        {sale.total_sold.toLocaleString("vi-VN")} / {sale.total_quota.toLocaleString("vi-VN")}
+                                    </span>
+                                    <span className="mt-1.5 block h-1.5 w-full max-w-28 overflow-hidden rounded-full bg-[#FFE3EC]" aria-hidden="true">
+                                        <span className="block h-full rounded-full bg-[#D6336C]" style={{ width: `${percent}%` }} />
+                                    </span>
+                                </td>
+                                <td className={TD}>
+                                    <StatusBadge tone={STATUS_TONES[sale.status]}>{STATUS_LABELS[sale.status]}</StatusBadge>
+                                </td>
+                                <td className={TD}>
+                                    <RowActions>
+                                        <IconActionButton
+                                            label={editable ? `Sửa đợt ${sale.code}` : `Xem chi tiết đợt ${sale.code}`}
+                                            icon={editable ? Edit3 : Eye}
+                                            onClick={() => openForm(sale.code)}
+                                        />
+                                        <IconActionButton
+                                            label="Dừng ngay"
+                                            icon={OctagonX}
+                                            tone="danger"
+                                            disabled={!editable}
+                                            disabledReason="Đợt đã kết thúc hoặc đã dừng"
+                                            onClick={() => setPendingAction({ type: "stop", sale })}
+                                        />
+                                        {/* Quy tắc 7: chỉ xoá được khi chưa bán suất nào; còn lại dùng "Dừng ngay". */}
+                                        <IconActionButton
+                                            label="Xoá đợt"
+                                            icon={Trash2}
+                                            tone="danger"
+                                            disabled={sale.total_sold > 0}
+                                            disabledReason="Đã bán suất: không xoá được, hãy dùng Dừng ngay"
+                                            onClick={() => setPendingAction({ type: "delete", sale })}
+                                        />
+                                    </RowActions>
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F5E5EC]">
-                            {listQuery.isPending ? (
-                                <tr>
-                                    <td colSpan={7} className="py-12 text-center text-[#7A6A70]">Đang tải flash sale...</td>
-                                </tr>
-                            ) : sales.length ? (
-                                sales.map((sale) => {
-                                    const editable = sale.status === "UPCOMING" || sale.status === "ACTIVE";
-                                    const percent = sale.total_quota
-                                        ? Math.min(100, Math.round((sale.total_sold / sale.total_quota) * 100))
-                                        : 0;
-                                    return (
-                                        <tr key={sale.code} className="hover:bg-[#FFF9FB]">
-                                            <td className="whitespace-nowrap px-5 py-4">
-                                                <StatusBadge tone="pink">{sale.code}</StatusBadge>
-                                            </td>
-                                            <td className="px-5 py-4">
-                                                <p className="max-w-[260px] truncate font-semibold text-[#2B1B24]" title={sale.name}>
-                                                    {sale.name}
-                                                </p>
-                                            </td>
-                                            <td className="whitespace-nowrap px-5 py-4">
-                                                <p>{formatShopDateTimeFull(sale.starts_at)}</p>
-                                                <p className="text-xs text-[#7A6A70]">→ {formatShopDateTimeFull(sale.ends_at)}</p>
-                                            </td>
-                                            <td className="whitespace-nowrap px-5 py-4 font-semibold text-[#2B1B24]">
-                                                {sale.item_count.toLocaleString("vi-VN")}
-                                            </td>
-                                            <td className="px-5 py-4">
-                                                <p className="whitespace-nowrap font-semibold text-[#2B1B24]">
-                                                    {sale.total_sold.toLocaleString("vi-VN")} / {sale.total_quota.toLocaleString("vi-VN")}
-                                                </p>
-                                                <div className="mt-1.5 h-1.5 w-28 overflow-hidden rounded-full bg-[#FFE3EC]" aria-hidden="true">
-                                                    <div className="h-full rounded-full bg-[#F999B7]" style={{ width: `${percent}%` }} />
-                                                </div>
-                                            </td>
-                                            <td className="whitespace-nowrap px-5 py-4">
-                                                <StatusBadge tone={STATUS_TONES[sale.status]}>{STATUS_LABELS[sale.status]}</StatusBadge>
-                                            </td>
-                                            <td className="px-5 py-4">
-                                                <div className="flex justify-end gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openForm(sale.code)}
-                                                        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
-                                                        {editable ? <Edit3 size={15} /> : <Eye size={15} />}
-                                                        {editable ? "Sửa" : "Xem"}
-                                                    </button>
-                                                    {editable ? (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setPendingAction({ type: "stop", sale })}
-                                                            className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl bg-[#FFF0DF] px-3 font-semibold text-[#C2410C]">
-                                                            <OctagonX size={15} /> Dừng ngay
-                                                        </button>
-                                                    ) : null}
-                                                    {/* Quy tắc 7: chỉ xoá được khi chưa bán suất nào; còn lại dùng "Dừng ngay". */}
-                                                    <button
-                                                        type="button"
-                                                        disabled={sale.total_sold > 0}
-                                                        title={sale.total_sold > 0 ? "Đã bán suất: không xoá được, hãy dùng Dừng ngay" : "Xoá đợt"}
-                                                        onClick={() => setPendingAction({ type: "delete", sale })}
-                                                        className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 font-semibold text-[#BE123C] transition hover:bg-[#FFE4E6] focus-visible:outline-2 focus-visible:outline-[#BE123C] disabled:cursor-not-allowed disabled:border-[#EADDE2] disabled:bg-[#F5F2F3] disabled:text-[#A79BA1] disabled:hover:bg-[#F5F2F3]">
-                                                        <Trash2 size={15} /> Xoá
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })
-                            ) : (
-                                <tr>
-                                    <td colSpan={7} className="py-12 text-center text-[#7A6A70]">
-                                        <Zap size={28} className="mx-auto mb-2 text-[#F999B7]" aria-hidden="true" />
-                                        Chưa có đợt flash sale phù hợp.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-                <AdminPagination
-                    pagination={pagination}
-                    onPageChange={(page) => setQuery((prev) => ({ ...prev, page }))}
-                    onLimitChange={(limit) => setQuery((prev) => ({ ...prev, page: 1, limit }))}
-                />
-            </section>
+                        );
+                    })
+                ) : (
+                    <TableMessageRow colSpan={6}>
+                        <Zap size={28} className="mx-auto mb-2 text-[#D6336C]" aria-hidden="true" />
+                        {status ? "Không có đợt nào ở trạng thái này." : "Chưa có đợt flash sale nào."}
+                    </TableMessageRow>
+                )}
+            </ListTable>
 
             <FlashSaleForm open={formOpen} code={formCode} onClose={() => setFormOpen(false)} />
             <ConfirmDialog

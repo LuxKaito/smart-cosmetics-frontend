@@ -1,35 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Edit3, ExternalLink, Plus, Search, Trash2 } from "lucide-react";
-import AdminFilterBar from "../../../components/admin/AdminFilterBar";
+import { Suspense, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Edit3, ExternalLink, Plus, Trash2 } from "lucide-react";
 import AdminPagination from "../../../components/admin/AdminPagination";
 import ConfirmDialog from "../../../components/admin/ConfirmDialog";
-import ContentBannerForm, {
-    BANNER_POSITION_LABELS,
-} from "../../../components/admin/ContentBannerForm";
+import ContentBannerForm, { BANNER_POSITION_LABELS } from "../../../components/admin/ContentBannerForm";
 import ContentPostForm from "../../../components/admin/ContentPostForm";
 import StatusBadge from "../../../components/admin/StatusBadge";
-import {
-    adminContentService,
-    type AdminPostQuery,
-} from "../../../services/adminContentService";
+import IconActionButton, { RowActions } from "../../../components/admin/ui/IconActionButton";
+import ListTable, { CELL_MAIN, CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
+import ListToolbar, { ToolbarButton, ToolbarSelect } from "../../../components/admin/ui/ListToolbar";
+import StatusTabs from "../../../components/admin/ui/StatusTabs";
+import { pickAllowed, readLimit, useListParams, useSearchParamText } from "../../../hooks/useListParams";
+import { getErrorMessage } from "../../../lib/errors";
+import { adminContentService, type AdminPostQuery } from "../../../services/adminContentService";
 import type { Pagination } from "../../../types/api";
-import type {
-    AdminBanner,
-    AdminBannerPayload,
-    AdminPost,
-    AdminPostPayload,
-    AdminPostStatus,
-    AdminPostType,
-} from "../../../types/content";
+import type { AdminBanner, AdminBannerPayload, AdminPost, AdminPostPayload, AdminPostType } from "../../../types/content";
 
 const emptyPagination: Pagination = { page: 1, limit: 10, total: 0, pages: 1 };
+const QUERY_KEY = ["admin-content"] as const;
+const TABLE_ID = "admin-content-table";
+const TAB_VALUES = ["banners"] as const;
+const TYPE_VALUES = ["NEWS", "REVIEW", "POLICY"] as const;
+const POST_STATUS_VALUES = ["PUBLISHED", "DRAFT"] as const;
 
-type ContentTab = "posts" | "banners";
-type DeleteTarget =
-    | { kind: "post"; item: AdminPost }
-    | { kind: "banner"; item: AdminBanner };
+type DeleteTarget = { kind: "post"; item: AdminPost } | { kind: "banner"; item: AdminBanner };
 
 const formatDate = (value?: string | null) => {
     if (!value) return "--";
@@ -38,7 +34,7 @@ const formatDate = (value?: string | null) => {
 };
 
 // Đường dẫn công khai của bài đã xuất bản (route theo loại bài). Bài chính sách đọc theo slug ở trang riêng
-// (slug chinh-sach-doi-tra → /policies/returns): slug nào chưa có trang thì không hiện "Xem trên trang".
+// (slug chinh-sach-doi-tra → /policies/returns): slug nào chưa có trang thì không có "Xem trên trang".
 const POLICY_ROUTES = new Map([["chinh-sach-doi-tra", "/policies/returns"]]);
 const publicPostHref = (post: AdminPost): string | null => {
     if (post.type === "POLICY") return POLICY_ROUTES.get(post.slug) ?? null;
@@ -51,89 +47,63 @@ const POST_TYPE_BADGE: Record<AdminPostType, { tone: "purple" | "pink" | "blue";
     POLICY: { tone: "blue", label: "Chính sách" },
 };
 
-const messageOf = (error: unknown, fallback: string) =>
-    error instanceof Error ? error.message : fallback;
-
 export default function AdminContentPage() {
-    const [tab, setTab] = useState<ContentTab>("posts");
-    const [error, setError] = useState("");
+    return (
+        <Suspense fallback={null}>
+            <ContentLists />
+        </Suspense>
+    );
+}
 
-    const [posts, setPosts] = useState<AdminPost[]>([]);
-    const [pagination, setPagination] = useState<Pagination>(emptyPagination);
-    const [query, setQuery] = useState<AdminPostQuery>({ page: 1, limit: 10 });
-    const [typeFilter, setTypeFilter] = useState<AdminPostType | "all">("all");
-    const [statusFilter, setStatusFilter] = useState<AdminPostStatus | "all">("all");
-    const [searchText, setSearchText] = useState("");
-    const [postsLoading, setPostsLoading] = useState(true);
+/**
+ * Nội dung (quyền `content.update`): tab Bài viết / Banner có số đếm (`?tab=banners`). Bài viết có thanh công cụ tìm theo
+ * tiêu đề + loại bài + trạng thái đăng, mọi bộ lọc trên URL (`?q=&type=&status=`); banner là danh sách ngắn, không lọc.
+ */
+function ContentLists() {
+    const queryClient = useQueryClient();
+    const params = useListParams();
+    const [searchText, setSearchText] = useSearchParamText(params);
+    const tab = pickAllowed(params.get("tab"), TAB_VALUES) || "posts";
+    const type = pickAllowed(params.get("type"), TYPE_VALUES);
+    const postStatus = pickAllowed(params.get("status"), POST_STATUS_VALUES);
+    const keyword = params.get("q").trim();
+    const limit = readLimit(params.get("limit"));
+
     const [postFormOpen, setPostFormOpen] = useState(false);
     const [selectedPost, setSelectedPost] = useState<AdminPost | null>(null);
-
-    const [banners, setBanners] = useState<AdminBanner[]>([]);
-    const [bannersLoading, setBannersLoading] = useState(false);
-    const [bannersLoaded, setBannersLoaded] = useState(false);
     const [bannerFormOpen, setBannerFormOpen] = useState(false);
     const [selectedBanner, setSelectedBanner] = useState<AdminBanner | null>(null);
-
     const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [actionError, setActionError] = useState("");
 
-    const loadPosts = useCallback(async () => {
-        try {
-            setPostsLoading(true);
-            setError("");
-            const response = await adminContentService.listPosts(query);
-            setPosts(response.items);
-            setPagination(response.pagination);
-        } catch (requestError) {
-            setPosts([]);
-            setError(messageOf(requestError, "Không tải được bài viết."));
-        } finally {
-            setPostsLoading(false);
-        }
-    }, [query]);
-
-    const loadBanners = useCallback(async () => {
-        try {
-            setBannersLoading(true);
-            setError("");
-            setBanners(await adminContentService.listBanners());
-        } catch (requestError) {
-            setBanners([]);
-            setError(messageOf(requestError, "Không tải được banner."));
-        } finally {
-            setBannersLoading(false);
-            setBannersLoaded(true);
-        }
-    }, []);
-
-    useEffect(() => {
-        void loadPosts();
-    }, [loadPosts]);
-
-    useEffect(() => {
-        if (tab === "banners" && !bannersLoaded) void loadBanners();
-    }, [tab, bannersLoaded, loadBanners]);
-
-    const applyFilters = () => {
-        setQuery((prev) => ({
-            ...prev,
-            page: 1,
-            category: typeFilter === "all" ? undefined : typeFilter,
-            status: statusFilter === "all" ? undefined : statusFilter,
-            search: searchText.trim() || undefined,
-        }));
+    const postQuery: AdminPostQuery = {
+        page: params.page,
+        limit,
+        category: type || undefined,
+        status: postStatus || undefined,
+        search: keyword || undefined,
     };
+    const posts = useQuery({
+        queryKey: [...QUERY_KEY, "posts", postQuery],
+        queryFn: () => adminContentService.listPosts(postQuery),
+        placeholderData: keepPreviousData,
+        enabled: tab === "posts",
+    });
+    // Tổng số bài (không lọc) cho huy hiệu tab, và danh sách banner (ngắn, tải một lần) cho cả số đếm lẫn bảng.
+    const postTotal = useQuery({
+        queryKey: [...QUERY_KEY, "posts-total"],
+        queryFn: async () => (await adminContentService.listPosts({ limit: 1 })).pagination.total,
+        staleTime: 30_000,
+    });
+    const banners = useQuery({
+        queryKey: [...QUERY_KEY, "banners"],
+        queryFn: () => adminContentService.listBanners(),
+    });
+    const reload = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+    const filtered = Boolean(keyword || type || postStatus);
 
-    const resetFilters = () => {
-        setTypeFilter("all");
-        setStatusFilter("all");
-        setSearchText("");
-        setQuery({ page: 1, limit: pagination.limit || 10 });
-    };
-
-    const submitPost = async (
-        payload: AdminPostPayload | Partial<AdminPostPayload>,
-    ) => {
+    const submitPost = async (payload: AdminPostPayload | Partial<AdminPostPayload>) => {
         if (selectedPost) {
             await adminContentService.updatePost(selectedPost._id, payload);
         } else {
@@ -141,243 +111,290 @@ export default function AdminContentPage() {
             await adminContentService.createPost(payload as AdminPostPayload);
         }
         setPostFormOpen(false);
-        await loadPosts();
+        await reload();
     };
 
     const submitBanner = async (payload: AdminBannerPayload) => {
-        if (selectedBanner) {
-            await adminContentService.updateBanner(selectedBanner._id, payload);
-        } else {
-            await adminContentService.createBanner(payload);
-        }
+        if (selectedBanner) await adminContentService.updateBanner(selectedBanner._id, payload);
+        else await adminContentService.createBanner(payload);
         setBannerFormOpen(false);
-        await loadBanners();
+        await reload();
     };
 
     const confirmDelete = async () => {
         if (!deleteTarget) return;
         try {
             setDeleting(true);
-            setError("");
-            if (deleteTarget.kind === "post") {
-                await adminContentService.removePost(deleteTarget.item._id);
-                await loadPosts();
-            } else {
-                await adminContentService.removeBanner(deleteTarget.item._id);
-                await loadBanners();
-            }
+            setActionError("");
+            if (deleteTarget.kind === "post") await adminContentService.removePost(deleteTarget.item._id);
+            else await adminContentService.removeBanner(deleteTarget.item._id);
             setDeleteTarget(null);
+            await reload();
         } catch (requestError) {
             setDeleteTarget(null);
-            setError(messageOf(requestError, "Không xoá được nội dung."));
+            setActionError(getErrorMessage(requestError, "Không xoá được nội dung."));
         } finally {
             setDeleting(false);
         }
     };
 
-    const openCreate = () => {
-        if (tab === "posts") {
-            setSelectedPost(null);
-            setPostFormOpen(true);
-        } else {
-            setSelectedBanner(null);
-            setBannerFormOpen(true);
-        }
-    };
+    const createButton =
+        tab === "posts" ? (
+            <ToolbarButton
+                onClick={() => {
+                    setSelectedPost(null);
+                    setPostFormOpen(true);
+                }}>
+                <Plus size={17} aria-hidden="true" />
+                Thêm bài viết
+            </ToolbarButton>
+        ) : (
+            <ToolbarButton
+                onClick={() => {
+                    setSelectedBanner(null);
+                    setBannerFormOpen(true);
+                }}>
+                <Plus size={17} aria-hidden="true" />
+                Thêm banner
+            </ToolbarButton>
+        );
 
     return (
-        <div className="min-w-0 space-y-6">
-            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn nút thao tác. */}
-            <div className="flex flex-wrap justify-end gap-3">
-                <button
-                    type="button"
-                    onClick={openCreate}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#F999B7] px-6 font-semibold text-white shadow-[0_12px_24px_rgba(249,153,183,0.24)]">
-                    <Plus size={18} />
-                    {tab === "posts" ? "Thêm bài viết" : "Thêm banner"}
-                </button>
-            </div>
+        <div className="min-w-0 space-y-5">
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
+            <StatusTabs
+                tabs={[
+                    { value: "posts", label: "Bài viết", count: postTotal.data },
+                    { value: "banners", label: "Banner", count: banners.data?.length },
+                ]}
+                value={tab}
+                onChange={(value) => {
+                    setActionError("");
+                    // Mỗi tab có bộ lọc riêng: đổi tab thì bỏ bộ lọc của tab kia.
+                    setSearchText("");
+                    params.write({ tab: value === "posts" ? null : value, q: null, type: null, status: null, limit: null });
+                }}
+                label="Loại nội dung"
+                controls={TABLE_ID}
+            />
 
-            <div className="flex gap-2" role="tablist" aria-label="Loại nội dung">
-                {(
-                    [
-                        { value: "posts", label: "Bài viết" },
-                        { value: "banners", label: "Banner" },
-                    ] as { value: ContentTab; label: string }[]
-                ).map((item) => (
-                    <button
-                        key={item.value}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === item.value}
-                        onClick={() => {
-                            setError("");
-                            setTab(item.value);
-                        }}
-                        className={`h-11 rounded-xl px-5 text-sm font-semibold ${
-                            tab === item.value
-                                ? "bg-[#F999B7] text-white"
-                                : "border border-[#FFD4E1] bg-white text-[#2B1B24]"
-                        }`}>
-                        {item.label}
-                    </button>
-                ))}
-            </div>
+            {tab === "posts" ? (
+                <ListToolbar
+                    search={{ value: searchText, onChange: setSearchText, placeholder: "Tìm theo tiêu đề…", label: "Tìm bài viết theo tiêu đề" }}
+                    filtered={filtered}
+                    onReset={() => {
+                        setSearchText("");
+                        params.write({ q: null, type: null, status: null });
+                    }}
+                    actions={createButton}>
+                    <ToolbarSelect
+                        aria-label="Lọc theo loại bài"
+                        value={type}
+                        onChange={(event) => params.write({ type: event.target.value || null })}>
+                        <option value="">Mọi loại bài</option>
+                        <option value="NEWS">Tin tức LuxBerry</option>
+                        <option value="REVIEW">Review mỹ phẩm</option>
+                        <option value="POLICY">Chính sách</option>
+                    </ToolbarSelect>
+                    <ToolbarSelect
+                        aria-label="Lọc theo trạng thái đăng"
+                        value={postStatus}
+                        onChange={(event) => params.write({ status: event.target.value || null })}>
+                        <option value="">Mọi trạng thái đăng</option>
+                        <option value="PUBLISHED">Đã đăng</option>
+                        <option value="DRAFT">Bản nháp</option>
+                    </ToolbarSelect>
+                </ListToolbar>
+            ) : (
+                <ListToolbar actions={createButton} />
+            )}
 
-            {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
+            {actionError ? <ListError>{actionError}</ListError> : null}
 
             {tab === "posts" ? (
                 <>
-                    <AdminFilterBar>
-                        <label className="relative min-w-[240px] flex-1">
-                            <span className="sr-only">Tìm theo tiêu đề</span>
-                            <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#b59aa4]" />
-                            <input
-                                value={searchText}
-                                onChange={(event) => setSearchText(event.target.value)}
-                                onKeyDown={(event) => {
-                                    if (event.key === "Enter") applyFilters();
-                                }}
-                                maxLength={120}
-                                placeholder="Tìm theo tiêu đề"
-                                className="admin-input has-left-icon w-full"
+                    {posts.isError ? <ListError>{getErrorMessage(posts.error, "Không tải được bài viết.")}</ListError> : null}
+                    <ListTable
+                        id={TABLE_ID}
+                        label="Danh sách bài viết"
+                        columns={["46%", "14%", "12%", "11%", 136]}
+                        busy={posts.isFetching}
+                        head={
+                            <tr>
+                                <th className={TH}>Bài viết</th>
+                                <th className={TH}>Loại</th>
+                                <th className={TH}>Trạng thái</th>
+                                <th className={TH}>Ngày đăng</th>
+                                <th className={`${TH} text-right`}>
+                                    <span className="sr-only">Thao tác</span>
+                                </th>
+                            </tr>
+                        }
+                        footer={
+                            <AdminPagination
+                                pagination={posts.data?.pagination ?? { ...emptyPagination, limit }}
+                                onPageChange={params.setPage}
+                                onLimitChange={(next) => params.write({ limit: next === 10 ? null : next })}
                             />
-                        </label>
-                        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as AdminPostType | "all")} className="admin-input">
-                            <option value="all">Tất cả loại bài</option>
-                            <option value="NEWS">Tin tức LuxBerry</option>
-                            <option value="REVIEW">Review mỹ phẩm</option>
-                            <option value="POLICY">Chính sách</option>
-                        </select>
-                        <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as AdminPostStatus | "all")} className="admin-input">
-                            <option value="all">Tất cả trạng thái</option>
-                            <option value="PUBLISHED">Đã đăng</option>
-                            <option value="DRAFT">Bản nháp</option>
-                        </select>
-                        <button type="button" onClick={applyFilters} className="h-12 rounded-xl bg-[#F999B7] px-5 font-semibold text-white">
-                            Lọc
-                        </button>
-                        <button type="button" onClick={resetFilters} className="h-12 rounded-xl border border-[#F999B7] bg-white px-5 font-semibold text-[#F999B7]">
-                            Bỏ lọc
-                        </button>
-                    </AdminFilterBar>
-
-                    <section className="overflow-hidden rounded-[20px] border border-[#FFE3EC] bg-white shadow-[0_16px_38px_rgba(43,27,36,0.04)]">
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[960px] text-left text-sm">
-                                <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
-                                    <tr>
-                                        <th className="px-5 py-4">Bài viết</th>
-                                        <th className="px-5 py-4">Loại</th>
-                                        <th className="px-5 py-4">Trạng thái</th>
-                                        <th className="px-5 py-4">Ngày đăng</th>
-                                        <th className="px-5 py-4 text-center">Thao tác</th>
+                        }>
+                        {posts.isPending ? (
+                            <TableMessageRow colSpan={5}>Đang tải bài viết...</TableMessageRow>
+                        ) : posts.data?.items.length ? (
+                            posts.data.items.map((post) => {
+                                const publicHref = post.status === "PUBLISHED" ? publicPostHref(post) : null;
+                                return (
+                                    <tr key={post._id} className={ROW}>
+                                        <td className={TD}>
+                                            <div className="flex min-w-0 items-center gap-3">
+                                                {post.thumbnailUrl ? (
+                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                    <img
+                                                        src={post.thumbnailUrl}
+                                                        alt=""
+                                                        className="h-11 w-16 shrink-0 rounded-lg border border-[#F3E3EA] bg-[#FFF7FA] object-cover"
+                                                    />
+                                                ) : (
+                                                    <span aria-hidden="true" className="h-11 w-16 shrink-0 rounded-lg border border-[#F3E3EA] bg-[#FFF7FA]" />
+                                                )}
+                                                <div className="min-w-0">
+                                                    <span className={CELL_MAIN} title={post.title}>
+                                                        {post.title}
+                                                    </span>
+                                                    <span className={CELL_SUB} title={post.slug}>
+                                                        /{post.slug}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td className={TD}>
+                                            <StatusBadge tone={POST_TYPE_BADGE[post.type].tone}>{POST_TYPE_BADGE[post.type].label}</StatusBadge>
+                                        </td>
+                                        <td className={TD}>
+                                            {post.status === "PUBLISHED" ? (
+                                                <StatusBadge tone="green">Đã đăng</StatusBadge>
+                                            ) : (
+                                                <StatusBadge tone="gray">Bản nháp</StatusBadge>
+                                            )}
+                                        </td>
+                                        <td className={`${TD} whitespace-nowrap text-[#6B5A62]`}>{formatDate(post.publishedAt || post.createdAt)}</td>
+                                        <td className={TD}>
+                                            <RowActions>
+                                                {publicHref ? (
+                                                    <IconActionButton label="Xem trên trang" icon={ExternalLink} href={publicHref} external />
+                                                ) : (
+                                                    <IconActionButton
+                                                        label="Xem trên trang"
+                                                        icon={ExternalLink}
+                                                        disabled
+                                                        disabledReason={
+                                                            post.status === "PUBLISHED"
+                                                                ? "Bài chính sách này chưa có trang hiển thị"
+                                                                : "Bài chưa đăng nên chưa xem được trên trang"
+                                                        }
+                                                    />
+                                                )}
+                                                <IconActionButton
+                                                    label="Sửa bài viết"
+                                                    icon={Edit3}
+                                                    onClick={() => {
+                                                        setSelectedPost(post);
+                                                        setPostFormOpen(true);
+                                                    }}
+                                                />
+                                                <IconActionButton
+                                                    label="Xoá bài viết"
+                                                    icon={Trash2}
+                                                    tone="danger"
+                                                    onClick={() => setDeleteTarget({ kind: "post", item: post })}
+                                                />
+                                            </RowActions>
+                                        </td>
                                     </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#F5E5EC]">
-                                    {postsLoading ? (
-                                        <tr><td colSpan={5} className="py-12 text-center text-[#7A6A70]">Đang tải bài viết...</td></tr>
-                                    ) : posts.length ? (
-                                        posts.map((post) => (
-                                            <tr key={post._id} className="hover:bg-[#FFF9FB]">
-                                                <td className="px-5 py-4">
-                                                    <div className="flex items-center gap-3">
-                                                        {post.thumbnailUrl ? (
-                                                            // eslint-disable-next-line @next/next/no-img-element
-                                                            <img src={post.thumbnailUrl} alt="" className="h-12 w-16 shrink-0 rounded-lg bg-[#FFF7FA] object-cover" />
-                                                        ) : (
-                                                            <span className="h-12 w-16 shrink-0 rounded-lg bg-[#FFF7FA]" />
-                                                        )}
-                                                        <div className="min-w-0">
-                                                            <p className="max-w-[380px] truncate font-semibold text-[#2B1B24]" title={post.title}>{post.title}</p>
-                                                            <p className="max-w-[380px] truncate text-xs text-[#7A6A70]" title={post.slug}>/{post.slug}</p>
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                                <td className="px-5 py-4 whitespace-nowrap"><StatusBadge tone={POST_TYPE_BADGE[post.type].tone}>{POST_TYPE_BADGE[post.type].label}</StatusBadge></td>
-                                                <td className="px-5 py-4 whitespace-nowrap">{post.status === "PUBLISHED" ? <StatusBadge tone="green">Đã đăng</StatusBadge> : <StatusBadge tone="gray">Bản nháp</StatusBadge>}</td>
-                                                <td className="px-5 py-4 whitespace-nowrap">{formatDate(post.publishedAt || post.createdAt)}</td>
-                                                <td className="px-5 py-4">
-                                                    <div className="flex justify-end gap-2">
-                                                        {post.status === "PUBLISHED" && publicPostHref(post) ? (
-                                                            <a href={publicPostHref(post) ?? undefined} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
-                                                                <ExternalLink size={15} /> Xem trên trang
-                                                            </a>
-                                                        ) : null}
-                                                        <button type="button" onClick={() => { setSelectedPost(post); setPostFormOpen(true); }} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
-                                                            <Edit3 size={15} /> Sửa
-                                                        </button>
-                                                        <button type="button" onClick={() => setDeleteTarget({ kind: "post", item: post })} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 font-semibold text-[#BE123C] transition hover:bg-[#FFE4E6] focus-visible:outline-2 focus-visible:outline-[#BE123C] disabled:cursor-not-allowed disabled:border-[#EADDE2] disabled:bg-[#F5F2F3] disabled:text-[#A79BA1]">
-                                                            <Trash2 size={15} /> Xoá
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    ) : (
-                                        <tr><td colSpan={5} className="py-12 text-center text-[#7A6A70]">Chưa có bài viết phù hợp.</td></tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                        <AdminPagination
-                            pagination={pagination}
-                            onPageChange={(page) => setQuery((prev) => ({ ...prev, page }))}
-                            onLimitChange={(limit) => setQuery((prev) => ({ ...prev, page: 1, limit }))}
-                        />
-                    </section>
+                                );
+                            })
+                        ) : (
+                            <TableMessageRow colSpan={5}>{filtered ? "Không có bài viết nào khớp bộ lọc." : "Chưa có bài viết nào."}</TableMessageRow>
+                        )}
+                    </ListTable>
                 </>
             ) : (
-                <section className="overflow-hidden rounded-[20px] border border-[#FFE3EC] bg-white shadow-[0_16px_38px_rgba(43,27,36,0.04)]">
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[960px] text-left text-sm">
-                            <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
-                                <tr>
-                                    <th className="px-5 py-4">Banner</th>
-                                    <th className="px-5 py-4">Vị trí</th>
-                                    <th className="px-5 py-4">Thứ tự</th>
-                                    <th className="px-5 py-4">Trạng thái</th>
-                                    <th className="px-5 py-4 text-center">Thao tác</th>
+                <>
+                    {banners.isError ? <ListError>{getErrorMessage(banners.error, "Không tải được banner.")}</ListError> : null}
+                    <ListTable
+                        id={TABLE_ID}
+                        label="Danh sách banner"
+                        columns={["48%", "17%", "8%", "12%", 100]}
+                        busy={banners.isFetching}
+                        head={
+                            <tr>
+                                <th className={TH}>Banner</th>
+                                <th className={TH}>Vị trí</th>
+                                <th className={`${TH} text-right`}>Thứ tự</th>
+                                <th className={TH}>Trạng thái</th>
+                                <th className={`${TH} text-right`}>
+                                    <span className="sr-only">Thao tác</span>
+                                </th>
+                            </tr>
+                        }>
+                        {banners.isPending ? (
+                            <TableMessageRow colSpan={5}>Đang tải banner...</TableMessageRow>
+                        ) : banners.data?.length ? (
+                            banners.data.map((banner) => (
+                                <tr key={banner._id} className={ROW}>
+                                    <td className={TD}>
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                                src={banner.imageUrl}
+                                                alt=""
+                                                className="h-12 w-24 shrink-0 rounded-lg border border-[#F3E3EA] bg-[#FFF7FA] object-cover"
+                                            />
+                                            <div className="min-w-0">
+                                                <span className={CELL_MAIN} title={banner.title}>
+                                                    {banner.title || "--"}
+                                                </span>
+                                                <span className={CELL_SUB} title={banner.linkUrl}>
+                                                    {banner.linkUrl || "Không có liên kết"}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td className={`${TD} truncate text-[#2B1B24]`}>{BANNER_POSITION_LABELS[banner.position]}</td>
+                                    <td className={`${TD} text-right tabular-nums`}>{banner.sortOrder}</td>
+                                    <td className={TD}>
+                                        {banner.isActive ? (
+                                            <StatusBadge tone="green">Đang hiển thị</StatusBadge>
+                                        ) : (
+                                            <StatusBadge tone="gray">Đang ẩn</StatusBadge>
+                                        )}
+                                    </td>
+                                    <td className={TD}>
+                                        <RowActions>
+                                            <IconActionButton
+                                                label="Sửa banner"
+                                                icon={Edit3}
+                                                onClick={() => {
+                                                    setSelectedBanner(banner);
+                                                    setBannerFormOpen(true);
+                                                }}
+                                            />
+                                            <IconActionButton
+                                                label="Xoá banner"
+                                                icon={Trash2}
+                                                tone="danger"
+                                                onClick={() => setDeleteTarget({ kind: "banner", item: banner })}
+                                            />
+                                        </RowActions>
+                                    </td>
                                 </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#F5E5EC]">
-                                {bannersLoading ? (
-                                    <tr><td colSpan={5} className="py-12 text-center text-[#7A6A70]">Đang tải banner...</td></tr>
-                                ) : banners.length ? (
-                                    banners.map((banner) => (
-                                        <tr key={banner._id} className="hover:bg-[#FFF9FB]">
-                                            <td className="px-5 py-4">
-                                                <div className="flex items-center gap-3">
-                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                    <img src={banner.imageUrl} alt="" className="h-14 w-28 shrink-0 rounded-lg bg-[#FFF7FA] object-cover" />
-                                                    <div className="min-w-0">
-                                                        <p className="max-w-[320px] truncate font-semibold text-[#2B1B24]" title={banner.title}>{banner.title || "--"}</p>
-                                                        <p className="max-w-[320px] truncate text-xs text-[#7A6A70]" title={banner.linkUrl}>{banner.linkUrl || "Không có liên kết"}</p>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-5 py-4 whitespace-nowrap">{BANNER_POSITION_LABELS[banner.position]}</td>
-                                            <td className="px-5 py-4 whitespace-nowrap">{banner.sortOrder}</td>
-                                            <td className="px-5 py-4 whitespace-nowrap">{banner.isActive ? <StatusBadge tone="green">Đang hiển thị</StatusBadge> : <StatusBadge tone="gray">Đang ẩn</StatusBadge>}</td>
-                                            <td className="px-5 py-4">
-                                                <div className="flex justify-end gap-2">
-                                                    <button type="button" onClick={() => { setSelectedBanner(banner); setBannerFormOpen(true); }} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
-                                                        <Edit3 size={15} /> Sửa
-                                                    </button>
-                                                    <button type="button" onClick={() => setDeleteTarget({ kind: "banner", item: banner })} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 font-semibold text-[#BE123C] transition hover:bg-[#FFE4E6] focus-visible:outline-2 focus-visible:outline-[#BE123C] disabled:cursor-not-allowed disabled:border-[#EADDE2] disabled:bg-[#F5F2F3] disabled:text-[#A79BA1]">
-                                                        <Trash2 size={15} /> Xoá
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr><td colSpan={5} className="py-12 text-center text-[#7A6A70]">Chưa có banner nào. Vị trí chưa có banner đang bật sẽ không hiển thị trên trang chủ.</td></tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
+                            ))
+                        ) : (
+                            <TableMessageRow colSpan={5}>
+                                Chưa có banner nào. Vị trí chưa có banner đang bật sẽ không hiển thị trên trang chủ.
+                            </TableMessageRow>
+                        )}
+                    </ListTable>
+                </>
             )}
 
             <ContentPostForm

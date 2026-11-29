@@ -1,82 +1,96 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Clock3, Edit3, Plus, Search, Ticket, TicketPercent, Trash2, XCircle } from "lucide-react";
-import AdminFilterBar from "../../../components/admin/AdminFilterBar";
+import { Suspense, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban, Clock3, Edit3, Plus, TicketMinus } from "lucide-react";
+import { toast } from "sonner";
 import AdminPagination from "../../../components/admin/AdminPagination";
 import ConfirmDialog from "../../../components/admin/ConfirmDialog";
-import StatCard from "../../../components/admin/StatCard";
 import StatusBadge from "../../../components/admin/StatusBadge";
 import VoucherForm from "../../../components/admin/VoucherForm";
+import { KpiCard, KpiRow, count, money } from "../../../components/admin/dashboard/dashboardUi";
+import IconActionButton, { RowActions } from "../../../components/admin/ui/IconActionButton";
+import ListTable, { CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
+import ListToolbar, { ToolbarButton, ToolbarSelect } from "../../../components/admin/ui/ListToolbar";
+import StatusTabs from "../../../components/admin/ui/StatusTabs";
+import { pickAllowed, readLimit, useListParams, useSearchParamText } from "../../../hooks/useListParams";
+import { getErrorMessage } from "../../../lib/errors";
 import { adminVoucherService, type AdminVoucherQuery } from "../../../services/adminVoucherService";
 import type { AdminVoucher, AdminVoucherPayload } from "../../../types/admin";
 import type { Pagination } from "../../../types/api";
 
 const emptyPagination: Pagination = { page: 1, limit: 10, total: 0, pages: 1 };
-const emptyStats = { total: 0, active: 0, inactive: 0, expired: 0, lowUsageLeft: 0 };
-const money = (value?: number | null) => `${Number(value || 0).toLocaleString("vi-VN")}đ`;
+const QUERY_KEY = ["admin-vouchers"] as const;
+const TABLE_ID = "admin-vouchers-table";
+const STATUS_VALUES = ["active", "inactive"] as const;
+const TYPE_VALUES = ["percent", "fixed"] as const;
 
-type StatusFilter = "all" | "active" | "inactive";
-type TypeFilter = "all" | "percent" | "fixed";
+const formatDate = (value?: string) => {
+    if (!value) return "--";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "--" : date.toLocaleDateString("vi-VN");
+};
+
+/** Nhãn trạng thái thực tế: đang bật nhưng đã quá hạn / chưa tới ngày thì nói rõ. */
+function voucherState(voucher: AdminVoucher, now: number) {
+    if (!voucher.isActive) return <StatusBadge tone="gray">Đã ngừng</StatusBadge>;
+    if (new Date(voucher.endDate).getTime() < now) return <StatusBadge tone="orange">Hết hạn</StatusBadge>;
+    if (new Date(voucher.startDate).getTime() > now) return <StatusBadge tone="blue">Chưa bắt đầu</StatusBadge>;
+    return <StatusBadge tone="green">Đang hoạt động</StatusBadge>;
+}
 
 export default function AdminVouchersPage() {
-    const [vouchers, setVouchers] = useState<AdminVoucher[]>([]);
-    const [pagination, setPagination] = useState<Pagination>(emptyPagination);
-    const [stats, setStats] = useState(emptyStats);
-    const [query, setQuery] = useState<AdminVoucherQuery>({ page: 1, limit: 10, sort: "-createdAt" });
-    const [searchText, setSearchText] = useState("");
-    const [status, setStatus] = useState<StatusFilter>("all");
-    const [type, setType] = useState<TypeFilter>("all");
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+    return (
+        <Suspense fallback={null}>
+            <VouchersList />
+        </Suspense>
+    );
+}
+
+/**
+ * Khuyến mãi (quyền `voucher.get_all`): tab Tất cả / Đang hoạt động / Không hoạt động có số đếm, thanh công cụ tìm +
+ * loại giảm giá trên URL (`?status=&type=&q=`). Thẻ số liệu chỉ còn voucher đã hết hạn và gần hết lượt.
+ */
+function VouchersList() {
+    const queryClient = useQueryClient();
+    const params = useListParams();
+    const [searchText, setSearchText] = useSearchParamText(params);
+    const status = pickAllowed(params.get("status"), STATUS_VALUES);
+    const type = pickAllowed(params.get("type"), TYPE_VALUES);
+    const keyword = params.get("q").trim();
+    const limit = readLimit(params.get("limit"));
+
     const [formOpen, setFormOpen] = useState(false);
     const [formMode, setFormMode] = useState<"create" | "edit">("create");
     const [selectedVoucher, setSelectedVoucher] = useState<AdminVoucher | null>(null);
     const [disableTarget, setDisableTarget] = useState<AdminVoucher | null>(null);
     const [saving, setSaving] = useState(false);
 
-    const loadVouchers = useCallback(async () => {
-        try {
-            setLoading(true);
-            setError("");
-            const response = await adminVoucherService.list(query);
-            setVouchers(response.items || []);
-            setPagination(response.pagination || emptyPagination);
-            setStats(response.stats || emptyStats);
-        } catch (requestError) {
-            setVouchers([]);
-            setError(requestError instanceof Error ? requestError.message : "Không tải được khuyến mãi.");
-        } finally {
-            setLoading(false);
-        }
-    }, [query]);
-
-    useEffect(() => {
-        void loadVouchers();
-    }, [loadVouchers]);
-
-    const applyFilters = () => {
-        setQuery((prev) => ({
-            ...prev,
-            page: 1,
-            search: searchText.trim() || undefined,
-            discountType: type === "all" ? undefined : type,
-            isActive: status === "all" ? undefined : status === "active",
-        }));
+    const query: AdminVoucherQuery = {
+        page: params.page,
+        limit,
+        sort: "-createdAt",
+        search: keyword || undefined,
+        discountType: type || undefined,
+        isActive: status ? status === "active" : undefined,
     };
-
-    const resetFilters = () => {
-        setSearchText("");
-        setStatus("all");
-        setType("all");
-        setQuery({ page: 1, limit: pagination.limit || 10, sort: "-createdAt" });
-    };
+    const list = useQuery({
+        queryKey: [...QUERY_KEY, "list", query],
+        queryFn: () => adminVoucherService.list(query),
+        placeholderData: keepPreviousData,
+    });
+    const stats = list.data?.stats;
+    const vouchers = list.data?.items ?? [];
+    const filtered = Boolean(keyword || type);
+    const reload = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+    // Mốc so hạn dùng chung cho cả trang trong một lần dựng.
+    const now = list.dataUpdatedAt || 0;
 
     const submitVoucher = async (payload: AdminVoucherPayload) => {
         if (formMode === "create") await adminVoucherService.create(payload);
         else if (selectedVoucher?._id) await adminVoucherService.update(selectedVoucher._id, payload);
         setFormOpen(false);
-        await loadVouchers();
+        await reload();
     };
 
     const disableVoucher = async () => {
@@ -85,135 +99,168 @@ export default function AdminVouchersPage() {
             setSaving(true);
             await adminVoucherService.disable(disableTarget._id);
             setDisableTarget(null);
-            await loadVouchers();
+            await reload();
+        } catch (requestError) {
+            toast.error(getErrorMessage(requestError, "Không vô hiệu hoá được voucher."));
         } finally {
             setSaving(false);
         }
     };
 
     return (
-        <div className="min-w-0 space-y-6">
-            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`); ở đây chỉ còn nút thao tác. */}
-            <div className="flex flex-wrap justify-end gap-3">
-                <button
-                    type="button"
-                    onClick={() => {
-                        setSelectedVoucher(null);
-                        setFormMode("create");
-                        setFormOpen(true);
-                    }}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#F999B7] px-6 font-semibold text-white shadow-[0_12px_24px_rgba(249,153,183,0.24)]">
-                    <Plus size={18} />
-                    Thêm khuyến mãi
-                </button>
-            </div>
-
-            {error ? <p className="rounded-2xl border border-[#FFD4E1] bg-white p-4 text-sm text-[#E11D48]">{error}</p> : null}
-
-            <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-                <StatCard label="Tổng khuyến mãi" value={String(stats.total)} icon={Ticket} />
-                <StatCard label="Đang hoạt động" value={String(stats.active)} icon={TicketPercent} />
-                <StatCard label="Không hoạt động" value={String(stats.inactive)} icon={XCircle} />
-                <StatCard label="Đã hết hạn" value={String(stats.expired)} icon={Clock3} />
-                <StatCard label="Gần hết lượt" value={String(stats.lowUsageLeft)} icon={TicketPercent} />
-            </section>
-
-            <AdminFilterBar>
-                <div className="relative">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7A6A70]" size={17} />
-                    <input
-                        value={searchText}
-                        onChange={(event) => setSearchText(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === "Enter") applyFilters();
-                        }}
-                        className="admin-input has-left-icon"
-                        placeholder="Tìm theo mã, tên hoặc mô tả..."
-                    />
-                </div>
-                <select value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)} className="admin-input">
-                    <option value="all">Tất cả trạng thái</option>
-                    <option value="active">Đang hoạt động</option>
-                    <option value="inactive">Không hoạt động</option>
-                </select>
-                <select value={type} onChange={(event) => setType(event.target.value as TypeFilter)} className="admin-input">
-                    <option value="all">Tất cả loại</option>
-                    <option value="percent">Theo phần trăm</option>
-                    <option value="fixed">Theo số tiền</option>
-                </select>
-                <button type="button" onClick={applyFilters} className="h-12 rounded-xl bg-[#F999B7] px-5 font-semibold text-white">
-                    Lọc
-                </button>
-                <button type="button" onClick={resetFilters} className="h-12 rounded-xl border border-[#F999B7] bg-white px-5 font-semibold text-[#F999B7]">
-                    Bỏ lọc
-                </button>
-            </AdminFilterBar>
-
-            <section className="overflow-hidden rounded-[20px] border border-[#FFE3EC] bg-white shadow-[0_16px_38px_rgba(43,27,36,0.04)]">
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1120px] text-left text-sm">
-                        <thead className="bg-[#FFF7FA] text-xs uppercase text-[#7A6A70]">
-                            <tr>
-                                <th className="w-12 px-5 py-4"><input type="checkbox" /></th>
-                                <th className="px-5 py-4">Mã</th>
-                                <th className="px-5 py-4">Tên khuyến mãi</th>
-                                <th className="px-5 py-4">Loại</th>
-                                <th className="px-5 py-4">Giá trị</th>
-                                <th className="px-5 py-4">Điều kiện</th>
-                                <th className="px-5 py-4">Thời gian</th>
-                                <th className="px-5 py-4">Trạng thái</th>
-                                <th className="px-5 py-4 text-center">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F5E5EC]">
-                            {loading ? (
-                                <tr><td colSpan={9} className="py-12 text-center text-[#7A6A70]">Đang tải khuyến mãi...</td></tr>
-                            ) : vouchers.length ? (
-                                vouchers.map((voucher) => (
-                                    <tr key={voucher._id} className="hover:bg-[#FFF9FB]">
-                                        <td className="px-5 py-4"><input type="checkbox" /></td>
-                                        <td className="px-5 py-4 whitespace-nowrap"><StatusBadge tone="pink">{voucher.code}</StatusBadge></td>
-                                        <td className="px-5 py-4">
-                                            <p className="max-w-[280px] truncate font-semibold text-[#2B1B24]" title={voucher.name}>{voucher.name}</p>
-                                            <p className="max-w-[280px] truncate text-xs text-[#7A6A70]" title={voucher.description || "--"}>{voucher.description || "--"}</p>
-                                        </td>
-                                        <td className="px-5 py-4 whitespace-nowrap">{voucher.discountType === "percent" ? <StatusBadge tone="pink">Phần trăm</StatusBadge> : <StatusBadge tone="blue">Số tiền</StatusBadge>}</td>
-                                        <td className="px-5 py-4 whitespace-nowrap font-bold text-[#2B1B24]">{voucher.discountType === "percent" ? `${voucher.discountValue}%` : money(voucher.discountValue)}</td>
-                                        <td className="px-5 py-4 whitespace-nowrap">
-                                            <p>Đơn từ {money(voucher.minOrderValue)}</p>
-                                            {voucher.maxDiscount ? <p className="text-xs text-[#7A6A70]">Tối đa {money(voucher.maxDiscount)}</p> : null}
-                                        </td>
-                                        <td className="px-5 py-4 whitespace-nowrap">
-                                            <p>{new Date(voucher.startDate).toLocaleDateString("vi-VN")}</p>
-                                            <p>{new Date(voucher.endDate).toLocaleDateString("vi-VN")}</p>
-                                        </td>
-                                        <td className="px-5 py-4 whitespace-nowrap">{voucher.isActive ? <StatusBadge tone="green">Đang hoạt động</StatusBadge> : <StatusBadge tone="gray">Không hoạt động</StatusBadge>}</td>
-                                        <td className="px-5 py-4">
-                                            <div className="flex justify-end gap-2">
-                                                <button type="button" onClick={() => { setSelectedVoucher(voucher); setFormMode("edit"); setFormOpen(true); }} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#EADDE2] px-3 font-semibold text-[#2B1B24]">
-                                                    <Edit3 size={15} /> Sửa
-                                                </button>
-                                                <button type="button" disabled={!voucher.isActive} onClick={() => setDisableTarget(voucher)} className="inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#FECDD3] bg-[#FFF1F2] px-3 font-semibold text-[#BE123C] transition hover:bg-[#FFE4E6] focus-visible:outline-2 focus-visible:outline-[#BE123C] disabled:cursor-not-allowed disabled:border-[#EADDE2] disabled:bg-[#F5F2F3] disabled:text-[#A79BA1]">
-                                                    <Trash2 size={15} /> Vô hiệu
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr><td colSpan={9} className="py-12 text-center text-[#7A6A70]">Chưa có voucher phù hợp.</td></tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-                <AdminPagination
-                    pagination={pagination}
-                    onPageChange={(page) => setQuery((prev) => ({ ...prev, page }))}
-                    onLimitChange={(limit) => setQuery((prev) => ({ ...prev, page: 1, limit }))}
+        <div className="min-w-0 space-y-5">
+            {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
+            <KpiRow columns={2}>
+                <KpiCard
+                    label="Đã hết hạn"
+                    value={stats ? count(stats.expired) : "--"}
+                    icon={Clock3}
+                    tone="amber"
+                    sub="Quá ngày kết thúc, khách không dùng được nữa"
                 />
-            </section>
+                <KpiCard
+                    label="Gần hết lượt"
+                    value={stats ? count(stats.lowUsageLeft) : "--"}
+                    icon={TicketMinus}
+                    tone="rose"
+                    sub="Lượt dùng còn lại sắp chạm giới hạn"
+                />
+            </KpiRow>
 
-            <VoucherForm open={formOpen} mode={formMode} initialValue={selectedVoucher} onClose={() => setFormOpen(false)} onSubmit={submitVoucher} />
+            <StatusTabs
+                tabs={[
+                    { value: "", label: "Tất cả", count: stats?.total },
+                    { value: "active", label: "Đang hoạt động", count: stats?.active },
+                    { value: "inactive", label: "Không hoạt động", count: stats?.inactive },
+                ]}
+                value={status}
+                onChange={(value) => params.write({ status: value || null })}
+                label="Lọc khuyến mãi theo trạng thái"
+                controls={TABLE_ID}
+            />
+
+            <ListToolbar
+                search={{ value: searchText, onChange: setSearchText, placeholder: "Tìm mã hoặc tên khuyến mãi…", label: "Tìm khuyến mãi" }}
+                filtered={filtered}
+                onReset={() => {
+                    setSearchText("");
+                    params.write({ q: null, type: null });
+                }}
+                actions={
+                    <ToolbarButton
+                        onClick={() => {
+                            setSelectedVoucher(null);
+                            setFormMode("create");
+                            setFormOpen(true);
+                        }}>
+                        <Plus size={17} aria-hidden="true" />
+                        Thêm khuyến mãi
+                    </ToolbarButton>
+                }>
+                <ToolbarSelect
+                    aria-label="Lọc theo loại giảm giá"
+                    value={type}
+                    onChange={(event) => params.write({ type: event.target.value || null })}>
+                    <option value="">Mọi loại giảm</option>
+                    <option value="percent">Giảm theo phần trăm</option>
+                    <option value="fixed">Giảm số tiền</option>
+                </ToolbarSelect>
+            </ListToolbar>
+
+            {list.isError ? <ListError>{getErrorMessage(list.error, "Không tải được khuyến mãi.")}</ListError> : null}
+
+            <ListTable
+                id={TABLE_ID}
+                label="Danh sách khuyến mãi"
+                columns={["28%", "14%", "15%", "16%", "12%", 100]}
+                busy={list.isFetching}
+                head={
+                    <tr>
+                        <th className={TH}>Khuyến mãi</th>
+                        <th className={TH}>Giá trị</th>
+                        <th className={TH}>Điều kiện</th>
+                        <th className={TH}>Thời gian</th>
+                        <th className={TH}>Trạng thái</th>
+                        <th className={`${TH} text-right`}>
+                            <span className="sr-only">Thao tác</span>
+                        </th>
+                    </tr>
+                }
+                footer={
+                    <AdminPagination
+                        pagination={list.data?.pagination ?? { ...emptyPagination, limit }}
+                        onPageChange={params.setPage}
+                        onLimitChange={(next) => params.write({ limit: next === 10 ? null : next })}
+                    />
+                }>
+                {list.isPending ? (
+                    <TableMessageRow colSpan={6}>Đang tải khuyến mãi...</TableMessageRow>
+                ) : vouchers.length ? (
+                    vouchers.map((voucher) => (
+                        <tr key={voucher._id} className={ROW}>
+                            <td className={TD}>
+                                <span className="inline-flex max-w-full truncate rounded-md bg-[#FFE3EC] px-2 py-0.5 font-mono text-xs font-bold text-[#B14063]">
+                                    {voucher.code}
+                                </span>
+                                <span className="mt-1 block truncate font-semibold text-[#2B1B24]" title={voucher.name}>
+                                    {voucher.name}
+                                </span>
+                            </td>
+                            <td className={TD}>
+                                <span className="block truncate font-bold text-[#2B1B24]">
+                                    {voucher.discountType === "percent" ? `Giảm ${voucher.discountValue}%` : `Giảm ${money(voucher.discountValue)}`}
+                                </span>
+                                <span className={CELL_SUB}>{voucher.maxDiscount ? `Tối đa ${money(voucher.maxDiscount)}` : "Không giới hạn mức giảm"}</span>
+                            </td>
+                            <td className={TD}>
+                                <span className="block truncate text-[#2B1B24]">Đơn từ {money(voucher.minOrderValue)}</span>
+                                <span className={CELL_SUB}>
+                                    Đã dùng {count(voucher.usedCount)}
+                                    {voucher.usageLimit ? `/${count(voucher.usageLimit)}` : ""} lượt
+                                </span>
+                            </td>
+                            <td className={TD}>
+                                <span className="block whitespace-nowrap text-[#2B1B24]">{formatDate(voucher.startDate)}</span>
+                                <span className={CELL_SUB}>đến {formatDate(voucher.endDate)}</span>
+                            </td>
+                            <td className={TD}>{voucherState(voucher, now)}</td>
+                            <td className={TD}>
+                                <RowActions>
+                                    <IconActionButton
+                                        label={`Sửa khuyến mãi ${voucher.code}`}
+                                        icon={Edit3}
+                                        onClick={() => {
+                                            setSelectedVoucher(voucher);
+                                            setFormMode("edit");
+                                            setFormOpen(true);
+                                        }}
+                                    />
+                                    <IconActionButton
+                                        label={`Vô hiệu hoá ${voucher.code}`}
+                                        icon={Ban}
+                                        tone="danger"
+                                        disabled={!voucher.isActive}
+                                        disabledReason="Khuyến mãi đã ngừng hoạt động"
+                                        onClick={() => setDisableTarget(voucher)}
+                                    />
+                                </RowActions>
+                            </td>
+                        </tr>
+                    ))
+                ) : (
+                    <TableMessageRow colSpan={6}>
+                        {filtered || status ? "Không có khuyến mãi nào khớp bộ lọc." : "Chưa có khuyến mãi nào."}
+                    </TableMessageRow>
+                )}
+            </ListTable>
+
+            <VoucherForm
+                open={formOpen}
+                mode={formMode}
+                initialValue={selectedVoucher}
+                onClose={() => setFormOpen(false)}
+                onSubmit={submitVoucher}
+            />
             <ConfirmDialog
                 open={Boolean(disableTarget)}
                 title="Vô hiệu hóa voucher"

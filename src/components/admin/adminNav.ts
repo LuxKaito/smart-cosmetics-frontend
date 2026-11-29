@@ -24,6 +24,8 @@ export interface AdminPage {
     title: string;
     /** Mô tả ngắn hiện dưới tiêu đề ở dải đầu trang. */
     subtitle: string;
+    /** Mô tả theo quyền của người xem (thay `subtitle`), vd Tổng quan không nhắc "doanh thu" với nhân viên. */
+    subtitleFor?: (permissions: readonly string[]) => string;
     /** Quyền phải có ĐỦ để mở trang (bỏ trống: ai vào được khung quản trị cũng mở được). */
     need?: string[];
     /** Chỉ khớp đúng đường dẫn (Tổng quan), không khớp trang con. */
@@ -52,6 +54,17 @@ export const ADMIN_PAGES: AdminPage[] = [
         href: "/admin",
         title: "Tổng quan",
         subtitle: "Tình hình đơn hàng, lịch hẹn và doanh thu của cửa hàng",
+        // Chỉ kể những khối người xem thấy (cùng quyền với các nhóm của trang Tổng quan).
+        subtitleFor: (permissions) => {
+            const parts = [
+                permissions.includes("order.get_all") ? "đơn hàng" : "",
+                permissions.includes("appointment.manage") ? "lịch hẹn" : "",
+                permissions.includes("statistics.view") ? "doanh thu" : "",
+            ].filter(Boolean);
+            if (!parts.length) return "Số liệu cửa hàng theo quyền của tài khoản";
+            const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} và ${parts[parts.length - 1]}` : parts[0];
+            return `Tình hình ${list} của cửa hàng`;
+        },
         exact: true,
         nav: { group: "overview", icon: LayoutDashboard },
     },
@@ -160,12 +173,13 @@ export function findAdminPage(path: string): { page: AdminPage; isDetail: boolea
 const hasAll = (permissions: readonly string[], need?: string[]) =>
     !need || need.every((permission) => permissions.includes(permission));
 
-/** Tiêu đề + mô tả cho dải đầu trang; đường dẫn lạ (404 trong khung) thì không có. */
-export function adminPageHeading(path: string): { title: string; subtitle: string } | null {
+/** Tiêu đề + mô tả cho dải đầu trang (mô tả theo quyền khi trang có `subtitleFor`); đường dẫn lạ (404 trong khung) thì không có. */
+export function adminPageHeading(path: string, permissions: readonly string[] = []): { title: string; subtitle: string } | null {
     const hit = findAdminPage(path);
     if (!hit) return null;
-    const source = hit.isDetail && hit.page.detail ? hit.page.detail : hit.page;
-    return { title: source.title, subtitle: source.subtitle };
+    if (hit.isDetail && hit.page.detail) return { title: hit.page.detail.title, subtitle: hit.page.detail.subtitle };
+    const page = hit.page;
+    return { title: page.title, subtitle: page.subtitleFor ? page.subtitleFor(permissions) : page.subtitle };
 }
 
 /** Người dùng có mở được trang ở `path` không (trang con cần quyền của trang cha cộng quyền riêng của trang con). */

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
     Area,
     AreaChart,
@@ -17,6 +16,7 @@ import type { AdminOverviewQuery } from "../../../services/adminOverviewService"
 import { formatUnavailableSources } from "../../../services/adminShared";
 import type { AdminOverview } from "../../../types/admin";
 import { PAYMENT_METHOD_LABELS } from "../../orders/orderStatus";
+import ProductThumb from "../ui/ProductThumb";
 import DonutChart, { type DonutRow } from "./DonutChart";
 import { useAdminOverview } from "./dashboardQueries";
 import {
@@ -217,17 +217,8 @@ function LowStock({ products }: { products: AdminOverview["lowStockProducts"] })
         <ul className="-mx-2 divide-y divide-[#F6E8EE]">
             {products.map((product) => (
                 <li key={product.productId || product.name} className="flex items-center gap-3 px-2 py-2.5">
-                    {product.image ? (
-                        <Image
-                            src={product.image}
-                            alt=""
-                            width={36}
-                            height={36}
-                            className="size-9 shrink-0 rounded-lg border border-[#F3E3EA] object-cover"
-                        />
-                    ) : (
-                        <span aria-hidden="true" className="size-9 shrink-0 rounded-lg border border-[#F3E3EA] bg-[#FFF7FA]" />
-                    )}
+                    {/* Thiếu ảnh hoặc ảnh tải lỗi thì hiện biểu tượng hộp, không để một ô trống. */}
+                    <ProductThumb src={product.image} size={36} />
                     <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-[#2B1B24]" title={product.name}>
                             {product.name}
