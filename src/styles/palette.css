@@ -141,6 +141,133 @@ main,
     width: min(1600px, calc(100% - 40px));
 }
 
+/* "Danh mục nổi bật" do admin chọn (Cài đặt → Cửa hàng): thẻ trắng, icon PNG đã có sẵn vòng tròn hồng nên không vẽ
+   thêm nền/vòng phía sau. Nhấc thẻ khi hover do motion.css lo qua [data-motion-card] (tự tắt khi giảm chuyển động).
+   Máy tính: tối đa 8 thẻ một hàng chia đều bề ngang (hàng cuối thiếu thẻ thì canh giữa); tablet/mobile: một hàng
+   cuộn ngang có snap. */
+.category-tile-row {
+    --category-tile-gap: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--category-tile-gap);
+    max-width: calc(var(--category-tile-columns, 8) * 200px + (var(--category-tile-columns, 8) - 1) * var(--category-tile-gap));
+    margin: 0 auto;
+    padding: 6px 0 4px;
+    list-style: none;
+}
+
+.category-tile-item {
+    display: flex;
+    flex: 0 0 calc((100% - (var(--category-tile-columns, 8) - 1) * var(--category-tile-gap)) / var(--category-tile-columns, 8));
+    min-width: 0;
+}
+
+.category-tile {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 18px 12px 16px;
+    border: 1px solid #F6D7E2;
+    border-radius: 14px;
+    background: #FFFFFF;
+    color: #2B1B24;
+    text-align: center;
+    text-decoration: none;
+    box-shadow: 0 8px 22px rgba(240, 108, 152, 0.1);
+    transition: box-shadow 250ms ease, border-color 250ms ease;
+}
+
+.category-tile:hover {
+    border-color: #F2B8CC;
+    box-shadow: 0 12px 28px rgba(240, 108, 152, 0.18);
+}
+
+.category-tile:focus-visible {
+    outline: 2px solid #D84478;
+    outline-offset: 3px;
+}
+
+/* Co theo thẻ khi màn hình máy tính hẹp (8 thẻ ở ~1000px chỉ còn ~100px mỗi thẻ), tối đa 96px. */
+.category-tile-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 100%;
+    max-width: 96px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+}
+
+.category-tile-icon--empty {
+    display: grid;
+    place-items: center;
+    font-size: 30px;
+    color: #F06C98;
+}
+
+.category-tile-label {
+    display: -webkit-box;
+    overflow: hidden;
+    min-height: calc(2 * 1.35em);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #2B1B24;
+    overflow-wrap: anywhere;
+    transition: color 200ms ease;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.category-tile:hover .category-tile-label,
+.category-tile:focus-visible .category-tile-label {
+    color: #D84478;
+}
+
+@media (max-width: 980px) {
+    /* Một hàng cuộn ngang: padding dọc để bóng và lúc nhấc thẻ không bị cắt bởi vùng cuộn. */
+    .category-tile-row {
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        max-width: none;
+        gap: 12px;
+        padding: 8px 4px 18px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-padding-inline: 4px;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: thin;
+    }
+
+    .category-tile-item {
+        flex: 0 0 140px;
+        scroll-snap-align: start;
+    }
+
+    .category-tile {
+        padding: 14px 10px 12px;
+    }
+
+    .category-tile-label {
+        font-size: 14px;
+    }
+}
+
+@media (max-width: 480px) {
+    .category-tile-item {
+        flex-basis: 128px;
+    }
+
+    .category-tile-icon {
+        max-width: 84px;
+    }
+}
+
 .container.hot-products-container {
     width: min(1280px, calc(100% - 30px));
 }

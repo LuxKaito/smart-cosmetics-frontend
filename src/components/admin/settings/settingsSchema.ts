@@ -13,6 +13,7 @@ import {
     BOOKING_SERVICE_PREPARE_MAX,
     BOOKING_SERVICES_MAX,
     BOOKING_SERVICES_MIN,
+    COLLECTION_SLUG_PATTERN,
     INVENTORY_BEST_SELLER_MAX,
     INVENTORY_LOW_STOCK_MAX,
     LOYALTY_MIN_SPENT_MAX,
@@ -27,6 +28,9 @@ import {
     SHIPPING_PROVINCE_MAX_LENGTH,
     SHOP_ANNOUNCEMENT_MAX_LENGTH,
     SHOP_ANNOUNCEMENTS_MAX,
+    SHOP_FEATURED_CATEGORIES_MAX,
+    SHOP_FEATURED_ICON_URL_MAX,
+    SHOP_FEATURED_LABEL_MAX,
     SHOP_HIGHLIGHT_ICONS,
     SHOP_HIGHLIGHT_SUBTITLE_MAX,
     SHOP_HIGHLIGHT_TITLE_MAX,
@@ -113,6 +117,25 @@ export const settingsSchema = z
                     }),
                 )
                 .max(SHOP_HIGHLIGHTS_MAX, `Tối đa ${SHOP_HIGHLIGHTS_MAX} ô cam kết.`),
+            // "Danh mục nổi bật" ở trang chủ. Icon giữ dạng chuỗi ("" = chưa có) để dirty tracking không lẫn null với "";
+            // toPayloadValue đổi "" thành null khi gửi.
+            featuredCategories: z
+                .array(
+                    z.object({
+                        collection: z
+                            .string()
+                            .trim()
+                            .min(1, "Chọn danh mục.")
+                            .regex(COLLECTION_SLUG_PATTERN, "Danh mục không hợp lệ."),
+                        label: requiredText("tên hiển thị", SHOP_FEATURED_LABEL_MAX),
+                        icon_url: z
+                            .string()
+                            .trim()
+                            .max(SHOP_FEATURED_ICON_URL_MAX, `Link icon tối đa ${SHOP_FEATURED_ICON_URL_MAX} ký tự.`)
+                            .refine((value) => !value || isHttpUrl(value), "Link icon phải bắt đầu bằng http:// hoặc https://"),
+                    }),
+                )
+                .max(SHOP_FEATURED_CATEGORIES_MAX, `Tối đa ${SHOP_FEATURED_CATEGORIES_MAX} danh mục.`),
             socials: z.object(
                 Object.fromEntries(SHOP_SOCIAL_KEYS.map((key) => [key, socialUrl])) as Record<
                     (typeof SHOP_SOCIAL_KEYS)[number],
@@ -218,6 +241,16 @@ export const settingsSchema = z
         const issue = (path: (string | number)[], message: string) =>
             ctx.addIssue({ code: z.ZodIssueCode.custom, message, path });
 
+        // Catalog từ chối danh mục lặp ("danh mục bị lặp"): báo ngay ở ô thứ hai.
+        const featuredSlugs = new Set<string>();
+        data.shop.featuredCategories.forEach((item, index) => {
+            const slug = item.collection.trim();
+            if (slug && featuredSlugs.has(slug)) {
+                issue(["shop", "featuredCategories", index, "collection"], "Danh mục này đã có ở ô khác.");
+            }
+            featuredSlugs.add(slug);
+        });
+
         const { open, close, services } = data.booking;
         // "HH:mm" cùng độ dài nên so sánh chuỗi đúng thứ tự thời gian.
         const timesValid = SETTINGS_TIME_PATTERN.test(open) && SETTINGS_TIME_PATTERN.test(close);
@@ -278,6 +311,11 @@ export const toFormValues = (settings: ShopSettings): SettingsFormValues => ({
         mapsUrl: settings.shop.mapsUrl,
         openingHours: settings.shop.openingHours,
         highlights: settings.shop.highlights.map((item) => ({ ...item })),
+        featuredCategories: settings.shop.featuredCategories.map((item) => ({
+            collection: item.collection,
+            label: item.label,
+            icon_url: item.icon_url ?? "",
+        })),
         socials: Object.fromEntries(
             SHOP_SOCIAL_KEYS.map((key) => [key, settings.shop.socials[key] ?? ""]),
         ) as SettingsFormValues["shop"]["socials"],
@@ -332,6 +370,13 @@ const toPayloadValue = (group: keyof SettingsFormValues, field: string, values: 
             icon: item.icon,
             title: item.title.trim(),
             subtitle: item.subtitle.trim(),
+        }));
+    }
+    if (group === "shop" && field === "featuredCategories") {
+        return values.shop.featuredCategories.map((item) => ({
+            collection: item.collection.trim(),
+            label: item.label.trim(),
+            icon_url: item.icon_url.trim() || null,
         }));
     }
     if (group === "shipping" && field === "innerProvinces") {
@@ -394,6 +439,9 @@ const FORM_FIELDS = new Set<string>([
     "shop.highlights.*.icon",
     "shop.highlights.*.title",
     "shop.highlights.*.subtitle",
+    "shop.featuredCategories.*.collection",
+    "shop.featuredCategories.*.label",
+    "shop.featuredCategories.*.icon_url",
     ...SHOP_SOCIAL_KEYS.map((key) => `shop.socials.${key}`),
     "shop.announcements.*.value",
     "shipping.innerHcmFee",
@@ -421,6 +469,8 @@ const FORM_FIELDS = new Set<string>([
 const FIELD_ALIASES: Record<string, string> = {
     "shop.highlights": "shop.highlights.root",
     "shop.highlights.*": "shop.highlights.root",
+    "shop.featuredCategories": "shop.featuredCategories.root",
+    "shop.featuredCategories.*": "shop.featuredCategories.root",
     "shop.announcements": "shop.announcements.root",
     "shop.announcements.*": "shop.announcements.*.value",
     "shipping.innerProvinces.*": "shipping.innerProvinces",

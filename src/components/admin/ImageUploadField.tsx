@@ -16,6 +16,8 @@ interface ImageUploadFieldProps {
     disabled?: boolean;
     previewClassName?: string;
     folder?: MediaUploadFolder;
+    /** Chữ của nút xoá ảnh (mặc định "Xoá ảnh"). */
+    removeLabel?: string;
 }
 
 const inputClass =
@@ -29,6 +31,7 @@ export default function ImageUploadField({
     disabled = false,
     previewClassName = "h-32 w-full",
     folder,
+    removeLabel = "Xoá ảnh",
 }: ImageUploadFieldProps) {
     const fileRef = useRef<HTMLInputElement | null>(null);
     const [uploading, setUploading] = useState(false);
@@ -99,7 +102,7 @@ export default function ImageUploadField({
                         disabled={disabled || uploading}
                         onClick={() => onChange("")}
                         className="absolute right-2 top-2 inline-flex h-8 items-center gap-1 rounded-xl border border-[#FFD4E1] bg-white/95 px-3 text-xs font-semibold text-[#c25879] shadow-sm disabled:opacity-60">
-                        <X size={14} /> Xoá ảnh
+                        <X size={14} /> {removeLabel}
                     </button>
                 </div>
             ) : null}
