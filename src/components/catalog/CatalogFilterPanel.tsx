@@ -3,6 +3,7 @@
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { ProductFilterOption, ProductPriceRange } from "../../types/product";
+import { locateSubcategory } from "../../services/productService";
 import {
     PRICE_PRESETS,
     foldVietnamese,
@@ -17,6 +18,8 @@ export interface CatalogFilterPanelProps {
     filters: CatalogFilters;
     categories: string[];
     subcategoriesByCategory: Record<string, string[]>;
+    /** Danh mục cấp 2 → danh mục cấp 3 → loại sản phẩm cấp 4 (lọc bằng chính tham số `subcategory`). */
+    typesBySubcategory: Record<string, Record<string, string[]>>;
     brands: ProductFilterOption[];
     skinTypes: ProductFilterOption[];
     priceRange: ProductPriceRange | null;
@@ -31,6 +34,7 @@ export default function CatalogFilterPanel({
     filters,
     categories,
     subcategoriesByCategory,
+    typesBySubcategory,
     brands,
     skinTypes,
     priceRange,
@@ -45,6 +49,7 @@ export default function CatalogFilterPanel({
                         filters={filters}
                         categories={categories}
                         subcategoriesByCategory={subcategoriesByCategory}
+                        typesBySubcategory={typesBySubcategory}
                         onChange={onChange}
                         idPrefix={idPrefix}
                     />
@@ -103,9 +108,13 @@ function CategoryTree({
     filters,
     categories,
     subcategoriesByCategory,
+    typesBySubcategory,
     onChange,
     idPrefix,
-}: Pick<CatalogFilterPanelProps, "filters" | "categories" | "subcategoriesByCategory" | "onChange" | "idPrefix">) {
+}: Pick<
+    CatalogFilterPanelProps,
+    "filters" | "categories" | "subcategoriesByCategory" | "typesBySubcategory" | "onChange" | "idPrefix"
+>) {
     const [expanded, setExpanded] = useState(filters.category);
 
     useEffect(() => {
@@ -130,7 +139,12 @@ function CategoryTree({
             </li>
             {categories.map((category, index) => {
                 const children = subcategoriesByCategory[category] || [];
+                const typesByChild = typesBySubcategory[category] || {};
                 const isSelected = filters.category === category;
+                // Đang lọc theo loại cấp 4 thì danh mục cấp 3 chứa loại đó được coi là đang mở.
+                const activeChild = isSelected
+                    ? locateSubcategory({ subcategoriesByCategory, typesBySubcategory }, category, filters.subcategory)
+                    : { subcategory: "", type: "" };
                 const isExpanded = expanded === category;
                 const childrenId = `${idPrefix}-category-${index}`;
                 return (
@@ -166,6 +180,8 @@ function CategoryTree({
                             <ul id={childrenId} className="mb-1 ml-3 border-l border-[#F6E0E8] pl-2">
                                 {children.map((child) => {
                                     const childSelected = isSelected && filters.subcategory === child;
+                                    const types = typesByChild[child] || [];
+                                    const childOpen = activeChild.subcategory === child && types.length > 0;
                                     return (
                                         <li key={child}>
                                             <button
@@ -181,6 +197,33 @@ function CategoryTree({
                                                 }`}>
                                                 {child}
                                             </button>
+                                            {childOpen ? (
+                                                <ul className="mb-1 ml-3 border-l border-[#F6E0E8] pl-2">
+                                                    {types.map((type) => {
+                                                        const typeSelected = activeChild.type === type;
+                                                        return (
+                                                            <li key={type}>
+                                                                <button
+                                                                    type="button"
+                                                                    aria-pressed={typeSelected}
+                                                                    onClick={() =>
+                                                                        onChange({
+                                                                            category,
+                                                                            subcategory: typeSelected ? child : type,
+                                                                        })
+                                                                    }
+                                                                    className={`w-full rounded-md px-2.5 py-1 text-left text-[13px] leading-snug transition-colors ${
+                                                                        typeSelected
+                                                                            ? "bg-[#FFF0F5] font-bold text-[#B8325F]"
+                                                                            : "text-[#6B5B63] hover:text-[#D84478]"
+                                                                    }`}>
+                                                                    {type}
+                                                                </button>
+                                                            </li>
+                                                        );
+                                                    })}
+                                                </ul>
+                                            ) : null}
                                         </li>
                                     );
                                 })}

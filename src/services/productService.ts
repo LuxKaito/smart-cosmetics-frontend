@@ -208,21 +208,45 @@ export async function fetchProductById(id: string): Promise<Product> {
     return (normalizeProduct(product) || product) as Product;
 }
 
-export async function fetchProductCategories(): Promise<{
+/** Cây danh mục cho menu và bộ lọc: cấp 2 → cấp 3 → loại sản phẩm (cấp 4). */
+export interface ProductCategoryTree {
     categories: string[];
     subcategoriesByCategory: Record<string, string[]>;
-}> {
+    /** Danh mục cấp 2 → danh mục cấp 3 → các loại cấp 4. Lọc theo loại: gửi tên loại ở tham số `subcategory`. */
+    typesBySubcategory: Record<string, Record<string, string[]>>;
+}
+
+const toCategoryTree = (data: Partial<ProductCategoryTree> | null | undefined): ProductCategoryTree => ({
+    categories: data?.categories || [],
+    subcategoriesByCategory: data?.subcategoriesByCategory || {},
+    typesBySubcategory: data?.typesBySubcategory || {},
+});
+
+/**
+ * Danh mục cấp 3 chứa giá trị `subcategory` đang lọc (cấp 3 thì chính nó, cấp 4 thì danh mục cha của loại đó) và
+ * loại cấp 4 đang chọn nếu có. Dùng cho breadcrumb và để mở đúng nhánh của bộ lọc.
+ */
+export function locateSubcategory(
+    tree: Pick<ProductCategoryTree, "subcategoriesByCategory" | "typesBySubcategory">,
+    category: string,
+    subcategory: string,
+): { subcategory: string; type: string } {
+    if (!category || !subcategory) return { subcategory, type: "" };
+    if ((tree.subcategoriesByCategory[category] || []).includes(subcategory)) {
+        return { subcategory, type: "" };
+    }
+    const parent = Object.entries(tree.typesBySubcategory[category] || {}).find(([, types]) =>
+        types.includes(subcategory),
+    );
+    return parent ? { subcategory: parent[0], type: subcategory } : { subcategory, type: "" };
+}
+
+export async function fetchProductCategories(): Promise<ProductCategoryTree> {
     try {
-        const data = await apiRequest<{
-            categories: string[];
-            subcategoriesByCategory?: Record<string, string[]>;
-        }>({
+        const data = await apiRequest<Partial<ProductCategoryTree>>({
             url: "/products/categories",
         });
-        return {
-            categories: data?.categories || [],
-            subcategoriesByCategory: data?.subcategoriesByCategory || {},
-        };
+        return toCategoryTree(data);
     } catch {
         const { items } = await fetchProducts({ page: 1, limit: 20 });
         const categorySet = new Set<string>();
@@ -238,6 +262,7 @@ export async function fetchProductCategories(): Promise<{
         return {
             categories: Array.from(categorySet),
             subcategoriesByCategory: {},
+            typesBySubcategory: {},
         };
     }
 }
@@ -362,16 +387,7 @@ export async function requestProductList(query: {
  * Cây danh mục (`GET /products/categories`) gọi bằng fetch cho server component; cùng dạng với
  * `fetchProductCategories` để dùng chung khoá React Query `["product-categories"]`. Lỗi thì ném `ProductRequestError`.
  */
-export async function requestProductCategories(revalidate?: number): Promise<{
-    categories: string[];
-    subcategoriesByCategory: Record<string, string[]>;
-}> {
-    const data = (await getProductJson("/products/categories", undefined, revalidate)) as {
-        categories?: string[];
-        subcategoriesByCategory?: Record<string, string[]>;
-    } | null;
-    return {
-        categories: data?.categories || [],
-        subcategoriesByCategory: data?.subcategoriesByCategory || {},
-    };
+export async function requestProductCategories(revalidate?: number): Promise<ProductCategoryTree> {
+    const data = (await getProductJson("/products/categories", undefined, revalidate)) as Partial<ProductCategoryTree> | null;
+    return toCategoryTree(data);
 }

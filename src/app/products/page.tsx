@@ -15,6 +15,7 @@ import {
 } from "../../components/catalog/catalogQuery";
 import {
     fetchProductCategories,
+    locateSubcategory,
     fetchProductFilters,
     fetchProducts,
 } from "../../services/productService";
@@ -98,6 +99,17 @@ function ProductsPageContent() {
         [filters, navigate],
     );
 
+    // `subcategory` trên URL có thể là danh mục cấp 3 hoặc loại sản phẩm cấp 4: tìm danh mục cấp 3 chứa nó.
+    const located = locateSubcategory(
+        {
+            subcategoriesByCategory: categoryData?.subcategoriesByCategory ?? {},
+            typesBySubcategory: categoryData?.typesBySubcategory ?? {},
+        },
+        filters.category,
+        filters.subcategory,
+    );
+    const trail = [filters.category, located.subcategory, located.type].filter(Boolean);
+
     const title =
         filters.subcategory ||
         filters.category ||
@@ -125,7 +137,7 @@ function ProductsPageContent() {
                         <>
                             <span aria-hidden="true">›</span>
                             <span className="truncate font-semibold text-[#2B1B24]">
-                                {filters.subcategory ? `${filters.category} › ${filters.subcategory}` : filters.category}
+                                {trail.join(" › ")}
                             </span>
                         </>
                     ) : null}
@@ -142,6 +154,7 @@ function ProductsPageContent() {
                     onRetry={() => void productsQuery.refetch()}
                     categories={categoryData?.categories ?? []}
                     subcategoriesByCategory={categoryData?.subcategoriesByCategory ?? {}}
+                    typesBySubcategory={categoryData?.typesBySubcategory ?? {}}
                     brands={productFilters?.brands ?? []}
                     skinTypes={productFilters?.skinTypes ?? []}
                     priceRange={productFilters?.priceRange ?? null}

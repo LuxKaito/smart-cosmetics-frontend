@@ -3391,3 +3391,49 @@ main,
         bottom: calc(80px + env(safe-area-inset-bottom));
     }
 }
+
+/* Mega menu danh mục: nhóm danh mục con (cấp 3) có tiêu đề, bên dưới là loại sản phẩm (cấp 4), xếp theo cột báo. */
+.category-mega-menu .mega-menu-masonry {
+    grid-column: 1 / -1;
+    columns: 3 190px;
+    column-gap: 28px;
+}
+
+.category-mega-menu .mega-menu-masonry > .mega-menu-group {
+    break-inside: avoid;
+    margin: 0 0 18px;
+}
+
+.header-category-dropdown .category-sidebar li.has-submenu > .category-mega-menu {
+    width: min(860px, calc(100vw - 330px));
+}
+
+.category-sidebar .mega-menu-group > h4 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+}
+
+.category-sidebar .mega-menu-heading-link {
+    color: #B14063;
+    text-decoration: none;
+    transition: color 140ms ease;
+}
+
+.category-sidebar .mega-menu-heading-link:hover,
+.category-sidebar .mega-menu-heading-link:focus-visible {
+    color: #D84478;
+    text-decoration: underline;
+}
+
+.header-category-dropdown .category-sidebar .mega-menu-group ul > li {
+    margin: 0 0 6px;
+}
+
+/* Trang Phân tích da (mobile): thanh nút "Phân tích da" dính đáy, đẩy nút trợ lý nổi lên trên thanh. */
+@media (max-width: 639px) {
+    body:has([data-skin-cta-bar]) [data-chat-launcher] {
+        bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+}

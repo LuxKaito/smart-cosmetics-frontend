@@ -51,6 +51,8 @@ export interface ProductSectionProps {
     onRetry: () => void;
     categories: string[];
     subcategoriesByCategory: Record<string, string[]>;
+    /** Danh mục cấp 2 → danh mục cấp 3 → loại sản phẩm cấp 4. */
+    typesBySubcategory: Record<string, Record<string, string[]>>;
     /** Từ `GET /products/filters`; rỗng thì ẩn khối lọc tương ứng. */
     brands: ProductFilterOption[];
     skinTypes: ProductFilterOption[];
@@ -73,6 +75,7 @@ export default function ProductSection({
     onRetry,
     categories,
     subcategoriesByCategory,
+    typesBySubcategory,
     brands,
     skinTypes,
     priceRange,
@@ -113,6 +116,7 @@ export default function ProductSection({
         filters,
         categories,
         subcategoriesByCategory,
+        typesBySubcategory,
         brands,
         skinTypes,
         priceRange,
