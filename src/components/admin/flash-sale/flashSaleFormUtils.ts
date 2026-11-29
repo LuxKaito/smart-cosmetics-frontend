@@ -1,6 +1,8 @@
 // Chuyển đổi giờ, kiểm tra dữ liệu và đổi mã lỗi cho form flash sale quản trị. Quy tắc kiểm tra bám đúng plan
-// (1: khung giờ, 2: giá / suất / giới hạn, 7: sửa đợt, 8: giá flash < giá thường hiện tại); máy chủ vẫn kiểm lại.
+// (1: khung giờ, 2: giá / suất / giới hạn, 7: sửa đợt, 8: giá flash < giá thường hiện tại) và luật tồn kho của catalog
+// (suất còn lại không vượt tồn kho); máy chủ vẫn kiểm lại.
 import { getApiErrorInfo, getErrorMessage } from "../../../lib/errors";
+import { readStock } from "../../../lib/flashSale";
 import type { AdminFlashSaleDetail, AdminFlashSalePayload, FlashSaleStatus } from "../../../types/flashSale";
 
 /** Giờ cửa hàng là Asia/Ho_Chi_Minh (UTC+7, không đổi giờ mùa hè), không theo múi giờ máy của quản trị viên. */
@@ -73,6 +75,10 @@ export interface FlashSaleFormRow {
     sold: number;
     /** Dòng đã lưu trong đợt (đợt ACTIVE thì không đổi được giá flash của dòng này). */
     existing: boolean;
+    /** Số suất đã lưu (0 với dòng mới): catalog chỉ kiểm tồn kho cho dòng mới hoặc dòng tăng suất. */
+    saved_quota: number;
+    /** Tồn kho còn bán được; null = chưa biết (dòng đã lưu đang chờ tra sản phẩm) thì bỏ qua kiểm tồn kho. */
+    stock: number | null;
 }
 
 export interface FlashSaleFormValues {
@@ -104,8 +110,19 @@ export const toFormValues = (detail: AdminFlashSaleDetail | null): FlashSaleForm
         per_order_limit: String(item.per_order_limit || ""),
         sold: item.sold,
         existing: true,
+        saved_quota: item.quota,
+        stock: readStock(item.stock),
     })),
 });
+
+/**
+ * Dòng có phải kiểm tồn kho không, khớp catalog (`checkProducts` khi sửa): chỉ dòng mới hoặc dòng tăng suất. Đợt đang
+ * chạy mà kho giảm (bán kênh khác) thì vẫn sửa tên, giờ kết thúc được; phần suất vượt kho tự hết khi giữ hàng không đủ.
+ */
+export const isStockChecked = (row: FlashSaleFormRow, quota: number) => !row.existing || quota > row.saved_quota;
+
+export const quotaExceedsStockMessage = (stock: number) =>
+    stock > 0 ? `Suất vượt tồn kho (còn ${stock.toLocaleString("vi-VN")} sản phẩm).` : "Sản phẩm đã hết hàng, hãy bỏ khỏi đợt hoặc nhập thêm hàng.";
 
 /** Đợt ACTIVE: giá flash của dòng đã lưu bị khoá (quy tắc 7: muốn đổi giá thì dừng đợt rồi tạo đợt mới). */
 export const isFlashPriceLocked = (row: FlashSaleFormRow, status: FlashSaleStatus | null) =>
@@ -157,6 +174,9 @@ export function validateFlashSaleForm(
             rowErrors.quota = `Số suất từ 1 đến ${MAX_QUOTA.toLocaleString("vi-VN")}.`;
         } else if (quota < row.sold) {
             rowErrors.quota = `Đã bán ${row.sold} suất, không hạ thấp hơn.`;
+        } else if (row.stock !== null && isStockChecked(row, quota) && quota - row.sold > row.stock) {
+            // Suất còn lại (trừ số đã bán) phải có hàng thật trong kho, giống FLASH_SALE_QUOTA_EXCEEDS_STOCK của catalog.
+            rowErrors.quota = quotaExceedsStockMessage(row.stock);
         }
 
         if (!row.per_order_limit.trim() || !isPositiveInteger(limit) || limit > MAX_QUOTA) {
@@ -189,13 +209,17 @@ export function toPayload(values: FlashSaleFormValues): AdminFlashSalePayload {
 
 /**
  * Lỗi máy chủ → thông báo tiếng Việt. Lỗi gắn với một sản phẩm (`details.productCode`) trả kèm mã sản phẩm để form
- * báo đỏ đúng dòng; `regularPrice` (giá thường hiện tại) để cập nhật giá thường đang hiện của dòng.
+ * báo đỏ đúng dòng; `regularPrice` (giá thường hiện tại) để cập nhật giá thường đang hiện của dòng, `stock` (tồn kho
+ * hiện tại) để cập nhật tồn kho đang hiện.
  */
 export function mapFlashSaleError(error: unknown): {
     message: string;
     productCode?: string;
     field?: "flash_price" | "quota" | "product";
     regularPrice?: number;
+    stock?: number;
+    /** Thông báo ngắn đặt dưới ô của dòng (mặc định dùng `message`). */
+    rowMessage?: string;
 } {
     const { code, details } = getApiErrorInfo(error);
     const productCode = typeof details.productCode === "string" ? details.productCode : undefined;
@@ -232,6 +256,23 @@ export function mapFlashSaleError(error: unknown): {
                 productCode,
                 field: "flash_price",
                 regularPrice: hasRegular ? regularPrice : undefined,
+            };
+        }
+        case "FLASH_SALE_QUOTA_EXCEEDS_STOCK": {
+            // details: { productCode, stock, remaining } — stock 0 nghĩa là sản phẩm đã hết hàng.
+            const stock = readStock(details.stock);
+            const product = productCode ?? "sản phẩm";
+            return {
+                message:
+                    stock === null
+                        ? `Số suất còn lại của ${product} vượt tồn kho hiện tại.`
+                        : stock > 0
+                          ? `Số suất còn lại của ${product} vượt tồn kho (còn ${stock.toLocaleString("vi-VN")} sản phẩm).`
+                          : `${product} đã hết hàng nên không đưa vào flash sale được. Hãy bỏ khỏi đợt hoặc nhập thêm hàng.`,
+                rowMessage: stock === null ? "Suất vượt tồn kho." : quotaExceedsStockMessage(stock),
+                productCode,
+                field: "quota",
+                stock: stock ?? undefined,
             };
         }
         case "FLASH_SALE_LOCKED": {

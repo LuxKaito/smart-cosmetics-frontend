@@ -71,6 +71,8 @@ export interface AdminFlashSaleItem {
     sold: number;
     per_order_limit: number;
     sort_order: number;
+    /** Tồn kho còn bán được của sản phẩm, nếu máy chủ trả kèm (hiện chưa có: form tự tra `GET /admin/products/:id`). */
+    stock?: number;
 }
 
 export interface AdminFlashSaleDetail extends AdminFlashSaleSummary {

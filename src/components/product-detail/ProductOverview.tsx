@@ -295,7 +295,7 @@ export default function ProductOverview({ product, images }: ProductOverviewProp
                     </div>
 
                     {flashInfo && flashInfo.status === "ACTIVE" ? (
-                        <ProductFlashStrip info={flashInfo} windowOpen={flashWindowOpen} />
+                        <ProductFlashStrip info={flashInfo} windowOpen={flashWindowOpen} stock={product.stock} />
                     ) : null}
 
                     <div

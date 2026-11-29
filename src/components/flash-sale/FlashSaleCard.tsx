@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Flame } from "lucide-react";
 import { toast } from "sonner";
 import { getErrorMessage } from "../../lib/errors";
-import { formatShopDateTime, getFlashProgress, resolveFlashCardPricing } from "../../lib/flashSale";
+import { formatShopDateTime, getFlashProgress, readStock, resolveFlashCardPricing } from "../../lib/flashSale";
 import { canOptimizeImage } from "../../lib/images";
 import { useCartStore } from "../../stores/cartStore";
 import type { Product } from "../../types/product";
@@ -35,10 +35,13 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
     const [adding, setAdding] = useState(false);
     const info = item.flash_sale ?? null;
     const { flashPrice, struckPrice, discountPercent } = resolveFlashCardPricing(item);
-    const progress = getFlashProgress(info);
-    const stock = Number(item.stock);
-    const outOfStock = Number.isFinite(stock) && item.stock !== undefined && item.stock !== null && stock <= 0;
-    const soldOut = !upcoming && (progress.soldOut || outOfStock);
+    // Tồn kho giới hạn số suất hiện ra (không quảng cáo suất không giao được); thiếu `stock` thì không giới hạn.
+    const stock = readStock(item.stock);
+    const progress = getFlashProgress(info, stock);
+    // Hết hàng ưu tiên hơn "Hết suất" và cả "Sắp mở bán": còn suất mà kho trống thì khách vẫn không mua được.
+    const outOfStock = stock !== null && stock <= 0;
+    const soldOut = outOfStock || (!upcoming && progress.soldOut);
+    const unavailableLabel = outOfStock ? "Hết hàng" : "Hết suất";
     const imageUrl =
         item.image || item.image_url || item.imageUrl || (Array.isArray(item.images) ? item.images[0] : undefined);
     const href = productHref(item);
@@ -57,7 +60,7 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
                 image: imageUrl,
                 quantity: 1,
                 brand: item.brand,
-                stock: Number.isFinite(stock) ? stock : undefined,
+                stock: stock ?? undefined,
             });
             toast.success(
                 perOrderLimit
@@ -71,7 +74,7 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
         }
     };
 
-    const buttonLabel = upcoming ? "Sắp mở bán" : soldOut ? "Hết suất" : adding ? "Đang thêm…" : "Mua ngay";
+    const buttonLabel = soldOut ? unavailableLabel : upcoming ? "Sắp mở bán" : adding ? "Đang thêm…" : "Mua ngay";
 
     return (
         // data-motion-card: dùng chung hiệu ứng nổi khi rê chuột của motion.css (tự tắt khi prefers-reduced-motion).
@@ -92,7 +95,7 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
                 {discountPercent > 0 ? <span className="flash-sale-card-discount">-{discountPercent}%</span> : null}
                 {soldOut ? (
                     <span className="flash-sale-card-overlay">
-                        <span>Hết suất</span>
+                        <span>{unavailableLabel}</span>
                     </span>
                 ) : null}
             </Link>
@@ -118,7 +121,11 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
 
                 {upcoming ? (
                     <p className="flash-sale-card-note">
-                        {progress.quota ? `${progress.quota.toLocaleString("vi-VN")} suất · ` : ""}
+                        {outOfStock
+                            ? "Tạm hết hàng · "
+                            : progress.quota
+                              ? `${progress.quota.toLocaleString("vi-VN")} suất · `
+                              : ""}
                         mở bán {formatShopDateTime(startsAt)}
                     </p>
                 ) : info ? (
@@ -130,7 +137,9 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
                                     <Flame size={12} aria-hidden="true" /> Sắp hết ·{" "}
                                 </>
                             ) : null}
-                            Đã bán {progress.sold.toLocaleString("vi-VN")}/{progress.quota.toLocaleString("vi-VN")}
+                            {progress.outOfStock
+                                ? `Hết hàng${progress.sold ? ` · Đã bán ${progress.sold.toLocaleString("vi-VN")}` : ""}`
+                                : `Đã bán ${progress.sold.toLocaleString("vi-VN")}/${progress.quota.toLocaleString("vi-VN")}`}
                         </span>
                     </div>
                 ) : null}
@@ -140,7 +149,13 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
                     className="flash-sale-card-button"
                     onClick={handleAdd}
                     disabled={!productId || upcoming || soldOut || adding}
-                    aria-label={upcoming ? `${item.name}: sắp mở bán` : soldOut ? `${item.name}: hết suất` : `Mua ngay ${item.name}`}>
+                    aria-label={
+                        soldOut
+                            ? `${item.name}: ${unavailableLabel.toLowerCase()}`
+                            : upcoming
+                              ? `${item.name}: sắp mở bán`
+                              : `Mua ngay ${item.name}`
+                    }>
                     {buttonLabel}
                 </button>
             </div>

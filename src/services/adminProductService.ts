@@ -67,6 +67,13 @@ export const adminProductService = {
             pagination: normalizePagination(data.pagination),
         };
     },
+    /** Một sản phẩm theo mã (SP000001), kể cả đã ẩn; form flash sale dùng để đọc tồn kho của dòng đã lưu. */
+    async get(productId: string): Promise<Product> {
+        const data = await apiRequest<{ product: Product }>({
+            url: `/admin/products/${encodeURIComponent(productId)}`,
+        });
+        return normalizeProduct(data.product);
+    },
     async getOptions(): Promise<AdminProductOptions> {
         const data = await apiRequest<Partial<AdminProductOptions>>({
             url: "/admin/products/options",
