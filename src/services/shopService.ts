@@ -2,7 +2,7 @@
 // API là nguồn duy nhất (admin sửa ở /admin/settings): không giữ bản sao địa chỉ, hotline, phí ship trong code.
 // API lỗi thì trả null; nơi hiển thị ẩn dòng tương ứng, không hiện số cũ.
 import { cache } from "react";
-import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
+import { API_PREFIX, SERVER_API_PREFIX, serverApiHeaders } from "../lib/config";
 import {
     SETTINGS_THRESHOLD_TOKEN,
     SHOP_HIGHLIGHT_ICONS,
@@ -170,7 +170,7 @@ const prefix = () =>
 /** Gọi GET /shop; ném lỗi khi không gọi được hoặc phản hồi sai dạng (React Query dựa vào đó để biết lỗi). */
 export async function requestShopInfo(): Promise<PublicShopInfo> {
     const response = await fetch(`${prefix()}/shop`, {
-        headers: { Accept: "application/json" },
+        headers: { Accept: "application/json", ...serverApiHeaders() },
         // Admin đổi cài đặt thì lần mở sau thấy ngay, không qua cache của Next.
         cache: "no-store",
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

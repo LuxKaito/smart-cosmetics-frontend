@@ -3,7 +3,7 @@
 // API là nguồn duy nhất: không có bài thì trả rỗng hoặc null (404), API lỗi thì ném ContentRequestError để trang
 // hiện trạng thái lỗi; không thay bằng dữ liệu tĩnh trong src/data.
 import { bannerDisplayStatus } from "../lib/content/bannerSlots";
-import { API_PREFIX, SERVER_API_PREFIX } from "../lib/config";
+import { API_PREFIX, SERVER_API_PREFIX, serverApiHeaders } from "../lib/config";
 import type {
     AdminBannerPosition,
     EditorialArticle,
@@ -87,7 +87,7 @@ async function getData(
     let response: Response;
     try {
         response = await fetch(`${prefix()}${path}${suffix}`, {
-            headers: { Accept: "application/json" },
+            headers: { Accept: "application/json", ...serverApiHeaders() },
             ...(revalidate !== undefined
                 ? { next: { revalidate, tags: [CONTENT_CACHE_TAG] } }
                 : // Trang bài viết render động: admin gỡ hay sửa bài thì lần mở sau thấy ngay, không qua cache của Next.

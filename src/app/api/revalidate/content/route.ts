@@ -1,6 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import { SERVER_API_PREFIX } from "../../../../lib/config";
+import { SERVER_API_PREFIX, serverApiHeaders } from "../../../../lib/config";
 import { CONTENT_CACHE_TAG } from "../../../../services/contentService";
 
 export const runtime = "nodejs";
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
 
     const response = await fetch(`${SERVER_API_PREFIX}/auth/me`, {
         method: "GET",
-        headers: { cookie, Accept: "application/json" },
+        headers: { cookie, Accept: "application/json", ...serverApiHeaders() },
         cache: "no-store",
         signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
     }).catch(() => null);
