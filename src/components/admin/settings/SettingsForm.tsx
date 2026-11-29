@@ -18,6 +18,7 @@ import {
     CreditCard,
     DoorOpen,
     Globe,
+    LayoutGrid,
     ListChecks,
     MapPinned,
     Megaphone,
@@ -42,6 +43,7 @@ import {
     SHIPPING_DAYS_MAX,
     SHIPPING_INNER_PROVINCES_MAX,
     SHIPPING_PROVINCE_MAX_LENGTH,
+    SHOP_FEATURED_CATEGORIES_MAX,
     SHOP_SOCIAL_KEYS,
     SHOP_SOCIAL_URL_MAX,
 } from "../../../types/settings";
@@ -57,7 +59,14 @@ import {
     type SettingsTabKey,
 } from "./settingsSchema";
 import { Field, FieldMessage, Section, Switch, TagInput } from "./SettingsFields";
-import { AnnouncementsEditor, HighlightsEditor, RoomsEditor, ServicesEditor, TiersEditor } from "./SettingsListEditors";
+import {
+    AnnouncementsEditor,
+    FeaturedCategoriesEditor,
+    HighlightsEditor,
+    RoomsEditor,
+    ServicesEditor,
+    TiersEditor,
+} from "./SettingsListEditors";
 
 // Trang Cài đặt cửa hàng (/admin/settings): nạp GET /admin/settings, lưu PUT /admin/settings (chỉ gửi trường đã đổi).
 // Luật zod (settingsSchema.ts) giống luật kiểm tra của backend; catalog kiểm tra lại khi ghi, lỗi trả về gắn theo ô.
@@ -381,6 +390,14 @@ export default function SettingsForm() {
                             description="Tối đa 6 ô (biểu tượng, tiêu đề, dòng phụ). Không có ô nào thì dải này ẩn."
                             columns={false}>
                             <HighlightsEditor />
+                        </Section>
+
+                        <Section
+                            icon={LayoutGrid}
+                            title="Danh mục nổi bật ở trang chủ"
+                            description={`Tối đa ${SHOP_FEATURED_CATEGORIES_MAX} ô theo thứ tự hiển thị (danh mục, tên, icon). Không có ô nào thì trang chủ tự chọn các danh mục bán chạy.`}
+                            columns={false}>
+                            <FeaturedCategoriesEditor />
                         </Section>
 
                         <Section icon={Share2} title="Mạng xã hội" description="Link hiện ở chân trang; để trống thì ẩn biểu tượng đó.">

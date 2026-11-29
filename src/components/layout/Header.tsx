@@ -4,6 +4,7 @@ import { CalendarCheck2, CalendarHeart, Heart, LockKeyhole, LogOut, MapPin, Pack
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ALL_PRODUCTS_HREF, collectionHref } from "../../lib/catalogLinks";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useShopInfo } from "../../hooks/useShopInfo";
@@ -48,11 +49,8 @@ export default function Header() {
     const handleCatalogSearch = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const keyword = searchText.trim();
-        router.push(
-            keyword
-                ? `/products?search=${encodeURIComponent(keyword)}&page=1`
-                : "/products",
-        );
+        // Tìm kiếm là trang tất cả sản phẩm kèm từ khoá: /collections/all?q=…
+        router.push(keyword ? collectionHref(null, { q: keyword }) : ALL_PRODUCTS_HREF);
     };
 
     const handleLogout = async () => {

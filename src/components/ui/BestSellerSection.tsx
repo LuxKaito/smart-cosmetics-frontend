@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { ALL_PRODUCTS_HREF } from "../../lib/catalogLinks";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import ProductCard from "./ProductCard";
@@ -17,7 +18,7 @@ const TAB_LIMIT = PAGE_SIZE * 3;
 /** Ảnh trang trí mặc định của LuxBerry khi admin chưa đặt banner vị trí BESTSELLER. */
 const DEFAULT_BANNER = {
     image: "/banner/top-selling-luxberry.png",
-    href: "/products?sort=-soldCount",
+    href: `${ALL_PRODUCTS_HREF}?sort=-soldCount`,
     label: "Top sản phẩm bán chạy LuxBerry — Không thể bỏ lỡ",
 };
 

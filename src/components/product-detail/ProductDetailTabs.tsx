@@ -13,6 +13,7 @@ import {
     type ReviewEligibility,
 } from "../../services/reviewService";
 import type { Product } from "../../types/product";
+import { useRequireLogin } from "../auth/LoginPromptProvider";
 import ProductDescription from "./ProductDescription";
 import { RatingStars } from "./ProductOverview";
 
@@ -34,6 +35,7 @@ function reviewEligibilityMessage(reason: ReviewEligibility["reason"]) {
 export default function ProductDetailTabs({ product }: { product: Product }) {
     const router = useRouter();
     const queryClient = useQueryClient();
+    const requireLogin = useRequireLogin();
     const productId = String(product._id || product.id || "");
     const [tab, setTab] = useState<TabKey>("product-info");
     const [expanded, setExpanded] = useState(false);
@@ -187,6 +189,21 @@ export default function ProductDetailTabs({ product }: { product: Product }) {
                             router.refresh();
                         }}
                     />
+                ) : reviewsQuery.isSuccess && eligibility.reason === "AUTH_REQUIRED" ? (
+                    // Khách chưa đăng nhập: nút mở hộp mời đăng nhập; xong quay lại đúng tab đánh giá (#reviews).
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <p className="text-sm text-[#7A6A70]">{reviewEligibilityMessage(eligibility.reason)}</p>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const redirectTo = `${window.location.pathname}${window.location.search}#reviews`;
+                                // Đã đăng nhập mà quyền viết còn là dữ liệu cũ (tải lúc chưa đăng nhập): hỏi lại.
+                                if (requireLogin("review", { redirectTo })) void reviewsQuery.refetch();
+                            }}
+                            className="h-10 rounded-full border-2 border-[#F999B7] bg-white px-5 text-sm font-bold text-[#B14063] hover:bg-[#FFF7FA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B14063]">
+                            Viết đánh giá
+                        </button>
+                    </div>
                 ) : reviewsQuery.isSuccess ? (
                     <p className="mt-3 text-sm text-[#7A6A70]">{reviewEligibilityMessage(eligibility.reason)}</p>
                 ) : null}

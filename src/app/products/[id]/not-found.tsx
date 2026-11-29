@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Footer from "../../../components/layout/Footer";
 import Header from "../../../components/layout/Header";
+import { ALL_PRODUCTS_HREF } from "../../../lib/catalogLinks";
 
 export default function ProductNotFound() {
     return (
@@ -11,7 +12,7 @@ export default function ProductNotFound() {
                     <h1 className="text-2xl font-bold text-[#2B1B24]">Không tìm thấy sản phẩm</h1>
                     <p className="mt-2 text-[#7A6A70]">Sản phẩm có thể đã ẩn hoặc không còn tồn tại.</p>
                     <Link
-                        href="/products"
+                        href={ALL_PRODUCTS_HREF}
                         className="mt-5 inline-block rounded-full bg-[#F06C98] px-5 py-2 text-sm font-bold text-white hover:bg-[#D84478]">
                         Xem sản phẩm khác
                     </Link>

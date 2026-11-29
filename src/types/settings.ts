@@ -23,6 +23,15 @@ export interface ShopHighlight {
     subtitle: string;
 }
 
+/** Một ô "Danh mục nổi bật" ở trang chủ (`ShopFeaturedCategoryDto` của backend). */
+export interface ShopFeaturedCategory {
+    /** Slug danh mục; link là `/collections/{collection}`. */
+    collection: string;
+    label: string;
+    /** Ảnh icon (đã có sẵn vòng tròn hồng trong ảnh) do POST /media/upload trả về; null thì trang chủ dùng icon mặc định. */
+    icon_url: string | null;
+}
+
 /** Mạng xã hội hiện ở footer (`SHOP_SOCIAL_KEYS` của backend); null thì ẩn biểu tượng. */
 export const SHOP_SOCIAL_KEYS = ["facebook", "instagram", "tiktok", "youtube", "zalo"] as const;
 export type ShopSocialKey = (typeof SHOP_SOCIAL_KEYS)[number];
@@ -43,6 +52,8 @@ export interface ShopInfo {
     websiteUrl: string;
     /** Dải cam kết dịch vụ ở footer (tối đa 6); rỗng thì ẩn dải. */
     highlights: ShopHighlight[];
+    /** "Danh mục nổi bật" ở trang chủ theo thứ tự (tối đa 12); rỗng thì trang chủ tự chọn danh mục bán chạy. */
+    featuredCategories: ShopFeaturedCategory[];
     socials: ShopSocials;
     /** Dòng chữ chạy đầu trang (tối đa 5); rỗng thì ẩn dòng chạy. */
     announcements: string[];
@@ -170,6 +181,11 @@ export const SETTINGS_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const SHOP_HIGHLIGHTS_MAX = 6;
 export const SHOP_HIGHLIGHT_TITLE_MAX = 60;
 export const SHOP_HIGHLIGHT_SUBTITLE_MAX = 120;
+export const SHOP_FEATURED_CATEGORIES_MAX = 12;
+export const SHOP_FEATURED_LABEL_MAX = 40;
+export const SHOP_FEATURED_ICON_URL_MAX = 500;
+/** Slug danh mục (`COLLECTION_SLUG_PATTERN` của backend). */
+export const COLLECTION_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SHOP_SOCIAL_URL_MAX = 500;
 export const SHOP_ANNOUNCEMENTS_MAX = 5;
 export const SHOP_ANNOUNCEMENT_MAX_LENGTH = 120;

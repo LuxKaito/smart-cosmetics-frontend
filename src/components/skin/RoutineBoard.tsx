@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { shopProductHref } from "../../lib/catalogLinks";
 import { toast } from "sonner";
 import { Moon, Package, ShoppingBag, Sparkles, Sun } from "lucide-react";
 import { getErrorMessage } from "../../lib/errors";
@@ -162,7 +163,7 @@ function RoutineProductRow({ product }: { product: SkinRoutineProduct }) {
             </div>
             <div className="min-w-0 flex-1">
                 <Link
-                    href={`/products/${encodeURIComponent(product.product_id)}`}
+                    href={shopProductHref(product.product_url, product.product_id)}
                     className="font-semibold text-[#2B1B24] hover:text-[#B14063] hover:underline">
                     {product.product}
                 </Link>

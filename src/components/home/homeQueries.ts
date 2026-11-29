@@ -1,5 +1,6 @@
 // Khoá React Query, hàm tải và hàm xử lý dữ liệu dùng chung cho trang chủ. Không có "use client": `app/page.tsx`
 // (server) dùng cùng khoá để tải trước rồi chuyển sang trình duyệt bằng HydrationBoundary.
+import { collectionHref, collectionSlugOf, type CollectionSummary } from "../../lib/catalogLinks";
 import { getDiscountPercent } from "../../lib/pricing";
 import { fetchHomeProducts } from "../../services/productService";
 import type { Product } from "../../types/product";
@@ -34,16 +35,23 @@ export const homeQueryKeys = {
 export type CategoryTree = {
     categories: string[];
     subcategoriesByCategory: Record<string, string[]>;
+    /** Slug của từng danh mục (`GET /products/categories`), để link tới `/collections/{slug}`. */
+    collections?: CollectionSummary[];
 };
 
-/** Link danh sách sản phẩm theo danh mục gốc / danh mục con (cùng tên tham số với trang /products). */
-export function productsHref(filters: { category?: string; subcategory?: string; sort?: string }) {
-    const params = new URLSearchParams();
-    if (filters.category) params.set("category", filters.category);
-    if (filters.subcategory) params.set("subcategory", filters.subcategory);
-    if (filters.sort) params.set("sort", filters.sort);
-    const query = params.toString();
-    return query ? `/products?${query}` : "/products";
+/**
+ * Link trang danh mục theo danh mục gốc / danh mục con (tên): `/collections/{slug}`; không có danh mục (hoặc chưa biết
+ * slug) thì `/collections/all`. `sort` đi theo query.
+ */
+export function productsHref(
+    filters: { category?: string; subcategory?: string; sort?: string },
+    collections?: CollectionSummary[],
+) {
+    const slug =
+        (filters.subcategory && collectionSlugOf(collections, filters.subcategory)) ||
+        (filters.category && collectionSlugOf(collections, filters.category)) ||
+        undefined;
+    return collectionHref(slug, { sort: filters.sort });
 }
 
 /** Ảnh đại diện của sản phẩm (cùng thứ tự ưu tiên với ProductCard). */
@@ -65,6 +73,7 @@ export function toHomeProduct(product: Product): Product {
     return {
         _id: product._id,
         id: product.id,
+        slug: product.slug,
         name: product.name,
         brand: product.brand,
         price: product.price,
@@ -118,7 +127,7 @@ export function rankSubcategories(products: Product[], tree?: CategoryTree | nul
                 key,
                 category,
                 subcategory,
-                href: productsHref({ category, subcategory }),
+                href: productsHref({ category, subcategory }, tree?.collections),
                 soldCount: 0,
                 products: [],
             };

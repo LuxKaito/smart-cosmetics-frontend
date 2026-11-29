@@ -11,6 +11,8 @@ const MAX_ITEMS = 10;
 /** Bản tóm tắt lưu ở localStorage để hiện thẻ mà không phải gọi lại API cho từng sản phẩm. */
 interface ViewedProduct {
     id: string;
+    /** Slug trang sản phẩm; mục lưu trước khi có slug thì thiếu, link dùng mã SP (trang tự chuyển hướng 308). */
+    slug?: string;
     name: string;
     brand?: string;
     image?: string;
@@ -38,6 +40,7 @@ const readViewed = (): ViewedProduct[] => {
 
 const toSnapshot = (product: Product): ViewedProduct => ({
     id: String(product._id || product.id || ""),
+    slug: product.slug,
     name: product.name,
     brand: product.brand,
     image: product.image || product.image_url,

@@ -42,7 +42,7 @@ const bannerSchema = z.object({
         .trim()
         .refine(
             (value) => !value || isSafeLink(value),
-            "Liên kết phải bắt đầu bằng http://, https:// hoặc / (ví dụ /products).",
+            "Liên kết phải bắt đầu bằng http://, https:// hoặc / (ví dụ /collections/all).",
         ),
     position: z.enum(["HERO", "BRAND", "PROMO", "BESTSELLER"]),
     sortOrder: z.coerce
@@ -181,7 +181,7 @@ export default function ContentBannerForm({
                         <input
                             {...register("linkUrl")}
                             className={inputClass}
-                            placeholder="/products hoặc https://..."
+                            placeholder="/collections/all hoặc https://..."
                         />
                     </Field>
                     <div className="grid gap-4 md:grid-cols-2">

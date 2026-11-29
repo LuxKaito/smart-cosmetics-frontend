@@ -2,12 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { TicketPercent } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { getErrorMessage } from "../../lib/errors";
 import { fetchPublicVouchers, saveVoucher } from "../../services/voucherService";
-import { useAuthStore } from "../../stores/authStore";
+import { useRequireLogin } from "../auth/LoginPromptProvider";
 import type { Voucher } from "../../types/voucher";
 
 const VOUCHER_LIMIT = 6;
@@ -29,9 +28,7 @@ const condition = (voucher: Voucher) => {
 
 /** Dải voucher công khai đang có (GET /vouchers) dưới gallery; khách lưu mã bằng API sẵn có. Không có mã thì ẩn. */
 export default function ProductVoucherStrip() {
-    const router = useRouter();
-    const pathname = usePathname();
-    const user = useAuthStore((state) => state.user);
+    const requireLogin = useRequireLogin();
     const [savingCode, setSavingCode] = useState("");
     const [savedCodes, setSavedCodes] = useState<string[]>([]);
     const { data: vouchers = [] } = useQuery({
@@ -43,10 +40,8 @@ export default function ProductVoucherStrip() {
     if (!vouchers.length) return null;
 
     const handleSave = async (code: string) => {
-        if (!user) {
-            router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
-            return;
-        }
+        // Khách chưa đăng nhập: mời đăng nhập, xong quay lại đúng sản phẩm này để lưu mã.
+        if (!requireLogin("voucher")) return;
         try {
             setSavingCode(code);
             await saveVoucher(code);

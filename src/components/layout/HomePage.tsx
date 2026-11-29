@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
+import { useShopInfo } from "../../hooks/useShopInfo";
+import { collectionHref } from "../../lib/catalogLinks";
 import { fetchBanners } from "../../services/contentService";
 import { fetchProductCategories } from "../../services/productService";
 import { fetchPublicVouchers } from "../../services/voucherService";
@@ -61,28 +63,37 @@ export default function HomePage() {
         queryFn: () => fetchPublicVouchers(12),
         staleTime: HOME_STALE_TIME_MS,
     });
+    // Cùng khoá với Header/Footer (`app/page.tsx` đã tải sẵn trên server); admin lưu Cài đặt thì khoá này được làm mới.
+    const { data: shopInfo } = useShopInfo();
+    const curatedCategories = shopInfo?.shop.featuredCategories;
 
     // Danh mục con xếp theo lượt bán (trong 100 sản phẩm bán chạy nhất), chỉ giữ cặp có trong cây danh mục.
     const subcategoryGroups = useMemo(
         () => rankSubcategories(bestSellers, categoryTree),
         [bestSellers, categoryTree],
     );
-    // "Danh mục nổi bật": 8 danh mục con bán chạy nhất, ảnh là sản phẩm bán chạy nhất của danh mục. Chưa có số liệu bán
-    // thì dùng danh mục gốc (không ảnh).
-    const featuredCategories = useMemo(
-        () =>
-            subcategoryGroups.length
-                ? subcategoryGroups.slice(0, FEATURED_CATEGORY_COUNT).map((group) => ({
-                      label: group.subcategory,
-                      image: group.image,
-                      href: group.href,
-                  }))
-                : (categoryTree?.categories ?? []).slice(0, FEATURED_CATEGORY_COUNT).map((category) => ({
-                      label: category,
-                      href: productsHref({ category }),
-                  })),
-        [subcategoryGroups, categoryTree],
-    );
+    // "Danh mục nổi bật": admin đã chọn ở Cài đặt (`shop.featuredCategories`) thì hiện đúng các ô đó theo thứ tự, icon là
+    // ảnh admin tải lên. Chưa chọn ô nào thì giữ cách cũ: 8 danh mục con bán chạy nhất, ảnh là sản phẩm bán chạy nhất
+    // của danh mục; chưa có số liệu bán thì dùng danh mục gốc (không ảnh).
+    const featuredCategories = useMemo(() => {
+        if (curatedCategories?.length) {
+            return curatedCategories.map((item) => ({
+                label: item.label,
+                image: item.icon_url ?? undefined,
+                href: collectionHref(item.collection),
+            }));
+        }
+        return subcategoryGroups.length
+            ? subcategoryGroups.slice(0, FEATURED_CATEGORY_COUNT).map((group) => ({
+                  label: group.subcategory,
+                  image: group.image,
+                  href: group.href,
+              }))
+            : (categoryTree?.categories ?? []).slice(0, FEATURED_CATEGORY_COUNT).map((category) => ({
+                  label: category,
+                  href: productsHref({ category }, categoryTree?.collections),
+              }));
+    }, [curatedCategories, subcategoryGroups, categoryTree]);
     // Ảnh bên trái "Top bán chạy": banner vị trí BESTSELLER (admin đổi được); chưa có thì dùng ảnh trang trí mặc định.
     const bestSellerBanner = useMemo(() => {
         const banner = banners.find((item) => item.position === "BESTSELLER");
@@ -106,7 +117,10 @@ export default function HomePage() {
 
                 {featuredCategories.length ? (
                     <section className="container category-icons-container">
-                        <CategoryIcons items={featuredCategories} />
+                        <CategoryIcons
+                            items={featuredCategories}
+                            variant={curatedCategories?.length ? "tiles" : "circles"}
+                        />
                     </section>
                 ) : null}
 

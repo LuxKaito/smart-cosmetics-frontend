@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { productHref } from "../../lib/catalogLinks";
 import { useState } from "react";
 import { Flame } from "lucide-react";
 import { toast } from "sonner";
@@ -40,7 +41,7 @@ export default function FlashSaleCard({ item, upcoming, startsAt }: FlashSaleCar
     const soldOut = !upcoming && (progress.soldOut || outOfStock);
     const imageUrl =
         item.image || item.image_url || item.imageUrl || (Array.isArray(item.images) ? item.images[0] : undefined);
-    const href = `/products/${encodeURIComponent(productId)}`;
+    const href = productHref(item);
     const perOrderLimit = info?.per_order_limit ?? 0;
 
     const handleAdd = async () => {
