@@ -2,16 +2,14 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import Header from "../../components/layout/Header";
-import Footer from "../../components/layout/Footer";
-import TactileButton from "../../components/ui/TactileButton";
+import { LightLogin } from "../../components/ui/sign-in";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import {
     loginUser,
@@ -36,6 +34,7 @@ export default function LoginPage() {
     }>({ type: "", message: "" });
     const [showResend, setShowResend] = useState(false);
     const [isResending, setIsResending] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
 
     const {
         register,
@@ -147,140 +146,131 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="min-h-screen bg-[#FFF7FA] text-[#2B1B24]">
-            <Header />
-            <main className="mx-auto max-w-6xl px-4 py-8 md:py-12">
-                <section className="grid gap-6 rounded-[28px] bg-white p-5 shadow-[0_10px_30px_rgba(249,153,183,0.15)] md:grid-cols-2 md:p-8">
-                    <div>
-                        <p className="text-sm font-semibold text-[#7A6A70]">
-                            LuxBerry Beauty
-                        </p>
-                        <h1 className="mt-2 text-3xl font-bold">Đăng nhập</h1>
-                        <p className="mt-2 text-sm text-[#7A6A70]">
-                            Chào mừng bạn quay lại với thế giới làm đẹp của
-                            LuxBerry.
-                        </p>
+        <LightLogin>
+            <form className="relative space-y-5" onSubmit={handleSubmit(onSubmit)}>
+                <FormField id="login-email" label="Email" error={errors.email?.message}>
+                    <input
+                        {...register("email")}
+                        id="login-email"
+                        aria-describedby={errors.email ? "login-email-error" : undefined}
+                        type="email"
+                        autoComplete="email"
+                        aria-invalid={Boolean(errors.email)}
+                        placeholder="ten@example.com"
+                        className="h-12 w-full rounded-lg border border-gray-200 bg-gray-50 px-4 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-300 focus:border-gray-400 focus:bg-white focus:ring-4 focus:ring-lux-pinkLight"
+                    />
+                </FormField>
 
-                        <form
-                            className="mt-6 space-y-4"
-                            onSubmit={handleSubmit(onSubmit)}>
-                            <GoogleSignInButton
-                                text="signin_with"
-                                redirect={redirect}
-                            />
-
-                            <button
-                                type="button"
-                                disabled
-                                className="h-12 w-full rounded-2xl border border-[#FFD4E1] bg-white px-4 text-sm font-semibold text-[#7A6A70] opacity-70">
-                                Đăng nhập với Facebook (sắp có)
-                            </button>
-
-                            <div className="relative py-1">
-                                <div className="h-px bg-[#FFD4E1]" />
-                                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-sm text-[#7A6A70]">
-                                    hoặc
-                                </span>
-                            </div>
-
-                            <FormField
-                                label="Email"
-                                error={errors.email?.message}>
-                                <input
-                                    {...register("email")}
-                                    type="email"
-                                    placeholder="Nhập email"
-                                    className="h-12 w-full rounded-2xl border border-[#FFD4E1] bg-white px-4 outline-none focus:border-[#F999B7]"
-                                />
-                            </FormField>
-
-                            <FormField
-                                label="Mật khẩu"
-                                error={errors.password?.message}>
-                                <input
-                                    {...register("password")}
-                                    type="password"
-                                    placeholder="Nhập mật khẩu"
-                                    className="h-12 w-full rounded-2xl border border-[#FFD4E1] bg-white px-4 outline-none focus:border-[#F999B7]"
-                                />
-                            </FormField>
-
-                            {status.message ? (
-                                <div
-                                    className={`rounded-2xl border px-4 py-3 text-sm ${
-                                        status.type === "error"
-                                            ? "border-[#f0a3b6] bg-[#fff3f7] text-[#b14063]"
-                                            : "border-[#FFD4E1] bg-[#FFF7FA] text-[#2B1B24]"
-                                    }`}>
-                                    {status.message}
-                                </div>
-                            ) : null}
-
-                            {showResend ? (
-                                <button
-                                    type="button"
-                                    onClick={handleResend}
-                                    disabled={isResending}
-                                    className="w-full rounded-2xl border border-[#FFD4E1] px-4 py-3 text-sm font-semibold text-[#2B1B24] disabled:opacity-60">
-                                    {isResending
-                                        ? "Đang gửi lại email xác thực..."
-                                        : "Gửi lại email xác thực"}
-                                </button>
-                            ) : null}
-
-                            <TactileButton
-                                type="submit"
-                                disabled={isSubmitting}
-                                fullWidth>
-                                {isSubmitting ? "Đang xử lý..." : "Đăng nhập"}
-                            </TactileButton>
-
-                            <div className="flex items-center justify-between text-sm text-[#7A6A70]">
-                                <Link
-                                    href="/forgot-password"
-                                    className="hover:text-[#F999B7]">
-                                    Quên mật khẩu?
-                                </Link>
-                                <Link
-                                    href={redirect && redirect !== "/" ? `/register?redirect=${encodeURIComponent(redirect)}` : "/register"}
-                                    className="font-semibold text-[#F999B7]">
-                                    Đăng ký tài khoản
-                                </Link>
-                            </div>
-                        </form>
-                    </div>
-
-                    <aside className="overflow-hidden rounded-3xl bg-[#FFF7FA]">
-                        <Image
-                            src="/img/img_login.png"
-                            alt="Ưu đãi dành cho thành viên LuxBerry khi đăng nhập"
-                            width={1024}
-                            height={1536}
-                            priority
-                            className="h-full max-h-[780px] min-h-[420px] w-full object-cover object-top"
+                <FormField
+                    id="login-password"
+                    label="Mật khẩu"
+                    error={errors.password?.message}
+                    action={
+                        <Link
+                            href="/forgot-password"
+                            className="rounded-sm text-xs font-semibold text-gray-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lux-pink">
+                            Quên mật khẩu?
+                        </Link>
+                    }>
+                    <div className="relative">
+                        <input
+                            {...register("password")}
+                            id="login-password"
+                            aria-describedby={errors.password ? "login-password-error" : undefined}
+                            type={showPassword ? "text" : "password"}
+                            autoComplete="current-password"
+                            aria-invalid={Boolean(errors.password)}
+                            placeholder="Nhập mật khẩu của bạn"
+                            className="h-12 w-full rounded-lg border border-gray-200 bg-gray-50 px-4 pr-12 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 hover:border-gray-300 focus:border-gray-400 focus:bg-white focus:ring-4 focus:ring-lux-pinkLight"
                         />
-                    </aside>
-                </section>
-            </main>
-            <Footer />
-        </div>
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword((visible) => !visible)}
+                            aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                            aria-pressed={showPassword}
+                            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-gray-500 transition hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F999B7]">
+                            {showPassword ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
+                        </button>
+                    </div>
+                </FormField>
+
+                {status.message ? (
+                    <div
+                        role={status.type === "error" ? "alert" : "status"}
+                        className={`rounded-xl border px-4 py-3 text-sm leading-5 ${
+                            status.type === "error"
+                                ? "border-red-200 bg-red-50 text-red-700"
+                                : "border-gray-200 bg-gray-50 text-gray-700"
+                        }`}>
+                        {status.message}
+                    </div>
+                ) : null}
+
+                {showResend ? (
+                    <button
+                        type="button"
+                        onClick={handleResend}
+                        disabled={isResending}
+                        className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60">
+                        {isResending
+                            ? "Đang gửi lại email xác thực..."
+                            : "Gửi lại email xác thực"}
+                    </button>
+                ) : null}
+
+                <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="h-12 w-full rounded-lg bg-lux-pinkLight text-sm font-bold text-gray-900 shadow-sm transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lux-pink focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+                    {isSubmitting ? "Đang xử lý..." : "Đăng nhập"}
+                </button>
+
+                <p className="pt-1 text-center text-sm text-gray-500">
+                    Chưa có tài khoản?{" "}
+                    <Link
+                        href={redirect && redirect !== "/" ? `/register?redirect=${encodeURIComponent(redirect)}` : "/register"}
+                        className="font-bold text-gray-700 transition hover:text-gray-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F999B7]">
+                        Đăng ký ngay
+                    </Link>
+                </p>
+
+                <div className="flex items-center gap-3 text-xs font-medium text-gray-500">
+                    <span aria-hidden="true" className="h-px flex-1 bg-gray-200" />
+                    hoặc
+                    <span aria-hidden="true" className="h-px flex-1 bg-gray-200" />
+                </div>
+
+                <GoogleSignInButton
+                    text="signin_with"
+                    redirect={redirect}
+                    className="!rounded-lg !border-gray-200 !bg-white !text-gray-700 hover:!bg-gray-50"
+                />
+            </form>
+        </LightLogin>
     );
 }
 
 function FormField({
+    id,
     label,
     error,
+    action,
     children,
 }: {
+    id: string;
     label: string;
     error?: string;
+    action?: ReactNode;
     children: ReactNode;
 }) {
     return (
-        <label className="block">
-            <span className="mb-2 block text-sm font-medium">{label}</span>
+        <div className="space-y-1.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <label htmlFor={id} className="text-sm font-semibold text-gray-700">{label}</label>
+                {action}
+            </div>
             {children}
-            {error ? <span className="mt-1 block text-xs text-[#b14063]">{error}</span> : null}
-        </label>
+            {error ? <p id={id + "-error"} className="text-xs text-red-600">{error}</p> : null}
+        </div>
     );
 }

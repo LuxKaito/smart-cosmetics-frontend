@@ -5,9 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { useShopInfo } from "../../hooks/useShopInfo";
-import { fillThreshold, toTelHref } from "../../services/shopService";
+import { toTelHref } from "../../services/shopService";
 import { SHOP_SOCIAL_KEYS } from "../../types/settings";
-import { HIGHLIGHT_ICONS, SOCIAL_LINKS } from "./shopIcons";
+import { SOCIAL_LINKS } from "./shopIcons";
 
 // Chỉ link tới route có thật trong src/app.
 const LINK_COLUMNS: Array<{ title: string; links: Array<{ href: string; label: string }> }> = [
@@ -41,12 +41,8 @@ const LINK_COLUMNS: Array<{ title: string; links: Array<{ href: string; label: s
 ];
 
 export default function Footer() {
-    // Thông tin cửa hàng, dải cam kết, mạng xã hội lấy từ GET /shop (admin sửa ở Cài đặt);
-    // đang tải hoặc API lỗi thì ẩn phần tương ứng, không hiện số cũ.
     const { data: shopInfo } = useShopInfo();
     const shop = shopInfo?.shop;
-    const threshold = shopInfo?.shipping.freeShippingThreshold ?? 0;
-    const highlights = shop?.highlights ?? [];
     const socials = shop
         ? SHOP_SOCIAL_KEYS.flatMap((key) => {
               const href = shop.socials[key];
@@ -58,38 +54,6 @@ export default function Footer() {
 
     return (
         <footer data-site-footer className="mt-12 border-t border-[#FFD4E1] bg-[#FFF5F8] text-[#2B1B24]">
-            {highlights.length > 0 ? (
-                <div className="border-b border-[#FFE3EC] bg-white">
-                    <ul
-                        className="mx-auto flex w-[min(1280px,calc(100%-30px))] snap-x snap-mandatory gap-3 overflow-x-auto py-4 [scrollbar-width:none] md:grid md:snap-none md:gap-4 md:overflow-visible [&::-webkit-scrollbar]:hidden"
-                        style={{ gridTemplateColumns: `repeat(${highlights.length}, minmax(0, 1fr))` }}
-                        aria-label="Cam kết dịch vụ">
-                        {highlights.map((item, index) => {
-                            const Icon = HIGHLIGHT_ICONS[item.icon];
-                            return (
-                                <li
-                                    key={`${item.icon}-${index}`}
-                                    className="flex min-w-[220px] shrink-0 snap-start items-center gap-3 md:min-w-0">
-                                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#FFF0F5] text-[#F06C98] ring-1 ring-[#FFD4E1]">
-                                        <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
-                                    </span>
-                                    <span className="min-w-0">
-                                        <strong className="block text-sm font-bold leading-snug">
-                                            {fillThreshold(item.title, threshold)}
-                                        </strong>
-                                        {item.subtitle ? (
-                                            <span className="block text-[13px] leading-snug text-[#7A6A70]">
-                                                {fillThreshold(item.subtitle, threshold)}
-                                            </span>
-                                        ) : null}
-                                    </span>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </div>
-            ) : null}
-
             <div className="mx-auto grid w-[min(1280px,calc(100%-30px))] gap-x-8 gap-y-2 py-7 md:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] md:gap-y-6">
                 <section className="mb-4 md:mb-0" aria-label="Thông tin cửa hàng">
                     <Link href="/" aria-label="Về trang chủ" className="inline-block">
