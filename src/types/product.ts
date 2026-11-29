@@ -34,6 +34,11 @@ export interface Product {
     benefits?: string;
     product_type?: string;
     description?: string;
+    /**
+     * Mô tả đầy đủ dạng HTML (chữ xen ảnh minh hoạ), backend đã lọc theo danh sách thẻ cho phép; chỉ có ở API chi tiết
+     * sản phẩm. null / thiếu thì trang chi tiết hiển thị `description` (chữ thường).
+     */
+    descriptionHtml?: string | null;
     shortDescription?: string;
     detailDescription?: string;
     specs?: string;
