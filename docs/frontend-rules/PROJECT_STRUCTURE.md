@@ -11,7 +11,7 @@
 
 ```text
 smart-cosmetics-frontend/
-├─ public/                  # Tài nguyên phục vụ trực tiếp: banner, brand, category-icons, img, mascots, logo, workbook
+├─ public/                  # Chỉ logo và tệp MediaPipe (mediapipe/, models/); ảnh giao diện khác nằm trên kho ảnh (R2)
 ├─ scripts/                 # Tạo JSON review/blog từ workbook trong public/ (ExcelJS được resolve từ backend/node_modules)
 ├─ src/
 │  ├─ app/                  # App Router: trang, layout bảo vệ /admin (quản trị viên + nhân viên), route handler
@@ -39,7 +39,7 @@ smart-cosmetics-frontend/
 └─ package.json
 ```
 
-`img/` cũng có ảnh cục bộ; kiểm tra mục đích và nơi được tham chiếu trước khi dùng. Ảnh hiển thị trên website thường được tham chiếu từ `public/`.
+`img/` cũng có ảnh cục bộ; kiểm tra mục đích và nơi được tham chiếu trước khi dùng. Ảnh trang trí giao diện (linh vật, banner mặc định) nằm trên kho ảnh (R2): dùng `uiImage("/đường/dẫn/cũ.png")` trong `src/lib/media/uiImage.ts`, bảng tra `src/lib/media/uiImages.json` do backend `npx nx run catalog:seed-ui-images` ghi (thêm ảnh mới: đặt tệp vào backend `tools/seed/data/ui-images/` và khai báo trong `UI_IMAGES` của `tools/seed/ui-images-to-r2.js`). Ảnh banner/bài viết/thương hiệu là dữ liệu do admin quản lý, không đặt trong `public/`.
 
 ## Luồng dữ liệu và state
 

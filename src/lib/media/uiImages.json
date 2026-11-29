@@ -1,0 +1,30 @@
+{
+    "/banner/top-selling-luxberry.png": {
+        "path": "banners/ui-banner-top-selling-luxberry-75b2095d90a97e24b22b29aae686ca48.webp",
+        "sha256": "6061235423b55a2544414d25761f8cd9d5d677db38979543b836bdb09ec18493"
+    },
+    "/category-mascots/beauty-tools.png": {
+        "path": "content/ui-category-mascots-beauty-tools-babee578d60abaf2dcd19abac9c00620.webp",
+        "sha256": "4545ab4a7f0b694ff051f8e96ddd8ca3c2fb2d5978c22b50d670cbe1fd836d6f"
+    },
+    "/category-mascots/body-care.png": {
+        "path": "content/ui-category-mascots-body-care-73310347f347c0ef9017796876b54af9.webp",
+        "sha256": "dd95f9ad5dc9cb03773c3221811f82de6cee11f216ba26de6930c850dad0669b"
+    },
+    "/category-mascots/face-care.png": {
+        "path": "content/ui-category-mascots-face-care-ff52004c2fd697d5ee757e0171d7da73.webp",
+        "sha256": "388a6bdbe19eb850cac903a80eae7318859b634a9f0e781f6146f8e144a17300"
+    },
+    "/category-mascots/hair-care.png": {
+        "path": "content/ui-category-mascots-hair-care-2ec077551291a42b2dec9d500d4e3953.webp",
+        "sha256": "e5099085c1f796614c7ded06648ffc26342b41dca8334c47d45e34c560a21720"
+    },
+    "/category-mascots/makeup.png": {
+        "path": "content/ui-category-mascots-makeup-c7291c0b9ca814e9c927a4fdc6f6eafd.webp",
+        "sha256": "86a23f40ff82932f6b7ec853eeea0765d6c3410f8f6bfecdf7059b3d7901ecde"
+    },
+    "/mascots/flash-sale-cat.png": {
+        "path": "content/ui-mascots-flash-sale-cat-e62f3fb4a4626ae76ea0b59d3ea9fbd8.webp",
+        "sha256": "f153dd274cae588697829fbeb8bbeb3300f635e35682a838ffe0949f4ae6f1fb"
+    }
+}

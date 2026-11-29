@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import ProductCard from "./ProductCard";
 import { canOptimizeImage } from "../../lib/images";
+import { uiImage } from "../../lib/media/uiImage";
 import { fetchProducts } from "../../services/productService";
 import type { Product } from "../../types/product";
 
@@ -17,7 +18,7 @@ const TAB_LIMIT = PAGE_SIZE * 3;
 
 /** Ảnh trang trí mặc định của LuxBerry khi admin chưa đặt banner vị trí BESTSELLER. */
 const DEFAULT_BANNER = {
-    image: "/banner/top-selling-luxberry.png",
+    image: uiImage("/banner/top-selling-luxberry.png"),
     href: `${ALL_PRODUCTS_HREF}?sort=-soldCount`,
     label: "Top sản phẩm bán chạy LuxBerry — Không thể bỏ lỡ",
 };
