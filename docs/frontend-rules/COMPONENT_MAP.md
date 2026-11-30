@@ -77,6 +77,7 @@ src/app/layout.tsx
 | `components/editorial/EditorialArticleGrid.tsx` | Lưới bài + nút "Xem thêm" (client, `fetchPostPage`). |
 | `components/editorial/EditorialDetailPage.tsx` | Chi tiết bài: ảnh bìa + slogan; bài HTML lọc lại bằng `postHtml.ts` rồi hiển thị, bài TEXT dùng bộ dựng theo dòng cũ. |
 | `components/editorial/EditorialUnavailable.tsx` | Trang chi tiết khi API nội dung lỗi. |
+| `components/editorial/PolicyPage.tsx` | Thân chung của trang chính sách (server): `PolicyPage({ slug, title, emptyIcon })` đọc bài POLICY theo slug, hiện bằng `EditorialArticleBody`, thông báo trung tính khi chưa có bài / API lỗi, mục "Liên hệ hỗ trợ" từ `fetchShopInfo`; `policyMetadata(slug, title)` cho `generateMetadata`. Dùng ở `/policies/returns`, `/policies/privacy`. |
 | `components/editorial/editorialPages.ts` | Nạp dữ liệu (React `cache`) và metadata cho 4 route bài viết. |
 | `components/editorial/postHtml.ts` | Lọc HTML bài viết lúc hiển thị (sanitize-html, cùng allow-list với catalog). |
 | `components/admin/ContentPostForm.tsx` | Form bài viết: react-hook-form + zod, `RichTextEditor`, slug tự sinh, ảnh bìa cắt 4:3 (`ImageCropField`, ≤ 1200×900), ngày đăng `datetime-local` giờ VN (tương lai = lên lịch; chỉ gửi `publishedAt` khi đã chọn / đổi), SEO; nạp bài qua `GET /admin/content/posts/:id`. |

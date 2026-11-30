@@ -233,7 +233,7 @@ const htmlBodyClass = [
 
 /**
  * Thân bài viết: bài HTML (đã lọc lại bằng `sanitizePostHtml`) hoặc bài TEXT dựng thành tiêu đề, danh sách, ảnh.
- * Dùng chung cho trang bài viết và trang chính sách (`/policies/returns`). Chỉ gọi trong server component.
+ * Dùng chung cho trang bài viết và trang chính sách (`PolicyPage`). Chỉ gọi trong server component.
  */
 export function EditorialArticleBody({
     article,

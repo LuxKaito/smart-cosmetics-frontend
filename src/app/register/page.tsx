@@ -147,6 +147,14 @@ export default function RegisterPage() {
                 </div>
                 <GoogleSignInButton text="signup_with" redirect={redirect}
                     className="!rounded-lg !border-gray-200 !bg-white !text-gray-700 hover:!bg-gray-50" />
+
+                <p className="text-center text-xs leading-5 text-gray-500">
+                    Khi tiếp tục, bạn đồng ý với{" "}
+                    <Link href="/policies/privacy" className="font-semibold text-gray-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lux-pink">
+                        Chính sách bảo mật
+                    </Link>
+                    .
+                </p>
             </form>
         </LightLogin>
     );
