@@ -43,7 +43,7 @@ services:
         max-size: 10m
         max-file: '3'
     networks:
-      # Tên dịch vụ `frontend` là tên DNS mà Public Hostname của Cloudflare Tunnel trỏ tới.
+      # Tên dịch vụ `frontend` là tên DNS mà route của Cloudflare Tunnel trỏ tới.
       - cosmetics
 
 networks:

@@ -163,7 +163,7 @@ export default function ProductCard({
     const flashLive = flashSale
         ? Boolean(flashPricing?.isFlash && !flashSale.upcoming)
         : Boolean(display.flashLive && !flashUnavailable);
-    // Biến thể khác giá: hiện "từ {giá thấp nhất}" và không ghép giá thấp nhất với giá gạch của biến thể mặc định.
+    // Biến thể khác giá: hiện "từ {giá thấp nhất}" và không ghép giá thấp nhất với giá gạch của biến thể làm nguồn giá.
     const priceRange = flashLive || Boolean(flashSale && item.flash_sale?.variant_id)
         ? null
         : getPriceRange(item);
