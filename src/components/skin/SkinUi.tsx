@@ -4,6 +4,10 @@ import { Camera, LoaderCircle, Stethoscope } from "lucide-react";
 // Lớp Tailwind dùng lại trong các thành phần "Phân tích da" (theo bảng màu trang khách của LuxBerry).
 export const SKIN_CARD =
     "rounded-[24px] bg-white p-5 shadow-[0_10px_30px_rgba(249,153,183,0.15)] md:p-6";
+export const SKIN_COMPACT_CARD =
+    "rounded-2xl border border-[#EEE4EA] bg-white p-4 sm:p-6";
+export const SKIN_COMPACT_PRIMARY =
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#A73458] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#952A4B] focus-visible:outline-[#A73458] focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:bg-[#F2E8ED] disabled:text-[#806A77]";
 export const SKIN_BTN_PRIMARY =
     "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#F999B7] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#f587aa] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:cursor-not-allowed disabled:opacity-60";
 export const SKIN_BTN_SECONDARY =
@@ -95,15 +99,19 @@ export function KeepPhotosChoice({
     onChange,
     disabled = false,
     className = "",
+    compact = false,
 }: {
     checked: boolean;
     onChange: (checked: boolean) => void;
     disabled?: boolean;
     className?: string;
+    compact?: boolean;
 }) {
     return (
         <label
-            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-[#FFD4E1] bg-[#FFF7FA] px-3.5 py-2.5 text-sm transition focus-within:ring-2 focus-within:ring-[#B14063] hover:border-[#F999B7] ${
+            className={`flex min-h-11 cursor-pointer items-start gap-3 border px-3.5 py-2.5 text-sm transition focus-within:ring-2 focus-within:ring-[#B14063] ${
+                compact ? "rounded-xl border-[#EADEE5] bg-[#FCF8FA] hover:border-[#D8A9BE]" : "rounded-2xl border-[#FFD4E1] bg-[#FFF7FA] hover:border-[#F999B7]"
+            } ${
                 disabled ? "cursor-not-allowed opacity-70" : ""
             } ${className}`}>
             <input

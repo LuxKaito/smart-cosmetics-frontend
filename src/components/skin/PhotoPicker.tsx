@@ -27,12 +27,15 @@ const SHORT_PROBLEM: Partial<Record<PhotoKind, string>> = {
 
 const TILE =
     "relative aspect-[3/4] w-full overflow-hidden rounded-[18px] sm:rounded-[22px]";
+const COMPACT_ACTION =
+    "inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[#EADEE5] bg-white px-2 text-sm font-semibold text-[#5A3C4B] transition-colors hover:bg-[#F8EEF3] focus-visible:outline-[#A73458] disabled:opacity-50";
 
 /** Ba ô ảnh lớn + nút "Chụp ảnh" / "Chọn ảnh có sẵn". Ô đã có ảnh hiện đúng góc máy nhận ra (`photo.kind`),
  *  vì ảnh có thể tới theo thứ tự bất kỳ; nhãn theo vị trí chỉ là gợi ý trên ô trống. */
 export default function PhotoPicker({
     items,
     disabled = false,
+    compact = false,
     onAddFiles,
     onOpenCamera,
     onRemove,
@@ -40,17 +43,19 @@ export default function PhotoPicker({
 }: {
     items: TrayItem[];
     disabled?: boolean;
+    compact?: boolean;
     onAddFiles: (files: File[]) => void;
     onOpenCamera: () => void;
     onRemove: (id: number) => void;
     /** Cho nơi khác (hộp camera) mở hộp chọn tệp. */
-    fileInputRef?: RefObject<HTMLInputElement>;
+    fileInputRef?: RefObject<HTMLInputElement | null>;
 }) {
     const ownRef = useRef<HTMLInputElement>(null);
     const inputRef = fileInputRef || ownRef;
     const full = items.length >= MAX_SKIN_PHOTOS;
     const hasFront = items.some((item) => item.photo?.kind === "front");
     const emptyCount = Math.max(MAX_SKIN_PHOTOS - items.length, 0);
+    const tile = compact ? "relative aspect-[4/3] min-h-24 w-full overflow-hidden rounded-xl sm:rounded-2xl" : TILE;
 
     const handleFiles = (event: ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(event.target.files || []);
@@ -88,7 +93,7 @@ export default function PhotoPicker({
                     return (
                         <li key={item.id}>
                             <div
-                                className={`${TILE} border-2 bg-[#FFF7FA] ${
+                                className={`${tile} border-2 bg-[#FFF7FA] ${
                                     bad ? "border-[#e2557f]" : "border-[#FFD4E1]"
                                 }`}>
                                 {item.photo?.image ? (
@@ -160,26 +165,30 @@ export default function PhotoPicker({
                                 onClick={openFiles}
                                 disabled={disabled}
                                 aria-label={`Thêm ảnh ${title.toLowerCase()} (${hint.toLowerCase()}): chọn ảnh có sẵn`}
-                                className={`${TILE} flex flex-col items-center justify-center gap-1.5 border-2 border-dashed px-1.5 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
-                                    front
+                                className={`${tile} flex flex-col items-center justify-center border-dashed px-1 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+                                    compact
+                                        ? `gap-1 border ${front ? "border-[#D8A9BE] bg-[#FAEFF5] hover:bg-[#F6E5EF]" : "border-[#E6D6E0] bg-white hover:bg-[#FAEFF5]"}`
+                                        : `gap-1.5 border-2 ${front
                                         ? "border-[#F999B7] bg-[#FFF0F5] hover:bg-[#FFE5ED]"
-                                        : "border-[#FFD4E1] bg-[#FFF7FA] hover:border-[#F999B7] hover:bg-[#FFF0F5]"
+                                        : "border-[#FFD4E1] bg-[#FFF7FA] hover:border-[#F999B7] hover:bg-[#FFF0F5]"}`
                                 }`}>
                                 <span
                                     aria-hidden="true"
-                                    className={`flex h-9 w-9 items-center justify-center rounded-full sm:h-11 sm:w-11 ${
-                                        front
+                                    className={`flex items-center justify-center rounded-full ${
+                                        compact
+                                            ? "h-7 w-7 bg-[#F6E5EF] text-[#A73458] sm:h-8 sm:w-8"
+                                            : `h-9 w-9 sm:h-11 sm:w-11 ${front
                                             ? "bg-[#F999B7] text-white"
-                                            : "bg-white text-[#F999B7]"
+                                            : "bg-white text-[#F999B7]"}`
                                     }`}>
-                                    <Plus className="h-5 w-5" />
+                                    <Plus className={compact ? "h-4 w-4" : "h-5 w-5"} />
                                 </span>
                                 <span className="text-xs font-bold text-[#2B1B24] sm:text-sm">
                                     {title}
                                 </span>
                                 <span
                                     className={`text-[11px] leading-tight sm:text-xs ${
-                                        front
+                                        front && !compact
                                             ? "rounded-full bg-white px-2 py-0.5 font-semibold text-[#B14063]"
                                             : "text-[#7A6A70]"
                                     }`}>
@@ -191,12 +200,12 @@ export default function PhotoPicker({
                 })}
             </ul>
 
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-2 sm:gap-3">
+            <div className={compact ? "mt-3 grid grid-cols-2 gap-2 sm:gap-3" : "mt-4 grid gap-2.5 sm:grid-cols-2 sm:gap-3"}>
                 <button
                     type="button"
                     onClick={onOpenCamera}
                     disabled={disabled || full}
-                    className={`${
+                    className={compact ? COMPACT_ACTION : `${
                         items.length === 0 ? SKIN_BTN_PRIMARY : SKIN_BTN_SECONDARY
                     } min-h-12 w-full text-base`}>
                     <Camera className="h-5 w-5" aria-hidden="true" />
@@ -206,9 +215,9 @@ export default function PhotoPicker({
                     type="button"
                     onClick={openFiles}
                     disabled={disabled || full}
-                    className={`${SKIN_BTN_SECONDARY} min-h-12 w-full text-base`}>
+                    className={compact ? COMPACT_ACTION : `${SKIN_BTN_SECONDARY} min-h-12 w-full text-base`}>
                     <ImagePlus className="h-5 w-5" aria-hidden="true" />
-                    Chọn ảnh có sẵn
+                    {compact ? "Chọn ảnh" : "Chọn ảnh có sẵn"}
                 </button>
             </div>
         </div>

@@ -217,16 +217,7 @@ export default function CheckoutPage() {
     const [selectedAddress, setSelectedAddress] =
         useState<AddressSuggestion | null>(null);
 
-    // Tải lại hẳn trang thì người dùng chưa có trong bộ nhớ: đợi AuthHydrator hỏi xong /auth/me rồi mới kết luận
-    // là chưa đăng nhập; còn dữ liệu thanh toán thì tải khi người dùng có mặt (ngay lúc vào trang, hoặc sau /auth/me).
-    const sessionChecked = useAuthStore((state) => state.sessionChecked);
     const authUserKey = useAuthStore((state) => state.user?._id || state.user?.email || "");
-
-    useEffect(() => {
-        if (!sessionChecked) return;
-        const user = getCurrentUser();
-        if (!user?._id && !user?.email) router.replace("/login?redirect=/checkout");
-    }, [router, sessionChecked]);
 
     useEffect(() => {
         const user = getCurrentUser();

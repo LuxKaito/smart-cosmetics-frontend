@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import AdminLayout from "../../components/admin/AdminLayout";
+import AdminSessionFallback from "../../components/admin/AdminSessionFallback";
+import ProtectedPage from "../../components/auth/ProtectedPage";
 import { SERVER_API_PREFIX, serverApiHeaders } from "../../lib/config";
 import type { User } from "../../types/auth";
 
@@ -35,7 +37,13 @@ export default async function AdminRootLayout({
     children: ReactNode;
 }) {
     const user = await resolveAdminUser();
-    if (!user) redirect("/login?redirect=/admin");
+    if (!user) {
+        return (
+            <ProtectedPage reason="admin">
+                <AdminSessionFallback />
+            </ProtectedPage>
+        );
+    }
     // Một khung cho quản trị viên và nhân viên; module nào hiện là do quyền (`permissions`) quyết định, xem `adminNav.ts`.
     if (user.role !== "admin" && user.role !== "staff") redirect("/login?error=forbidden");
 

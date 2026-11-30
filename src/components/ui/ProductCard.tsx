@@ -7,8 +7,15 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Zap } from "lucide-react";
 import { getDiscountPercent } from "../../lib/pricing";
-import { resolveDisplayPricing } from "../../lib/flashSale";
-import { getPriceRange, getVariantErrorMessage, isVariantRequiredError } from "../../lib/variants";
+import { getErrorMessage } from "../../lib/errors";
+import {
+    flashStockOf,
+    getFlashProgress,
+    readStock,
+    resolveDisplayPricing,
+    resolveFlashCardPricing,
+} from "../../lib/flashSale";
+import { getPriceRange, getVariantErrorMessage, isVariantRequiredError, variantLine } from "../../lib/variants";
 import type { Product } from "../../types/product";
 import { useShopInfo } from "../../hooks/useShopInfo";
 import { useCurrentFlashSale, useFlashWindowOpen } from "../../hooks/useFlashSale";
@@ -18,6 +25,7 @@ import { formatShopMoney } from "../../services/shopService";
 import { useAuthStore } from "../../stores/authStore";
 import { useRequireLogin } from "../auth/LoginPromptProvider";
 import { useCartStore } from "../../stores/cartStore";
+import ProductCardActions from "./ProductCardActions";
 import {
     removeFavoriteProduct,
     saveFavoriteProduct,
@@ -80,12 +88,15 @@ const formatCompactCount = (value: number) => {
     return value.toLocaleString("vi-VN");
 };
 
+export type ProductCardFlashSale = { upcoming: boolean };
+
 export default function ProductCard({
     item,
     realDataOnly = false,
     showOfficialBadge = false,
     priority = false,
     sizes = CARD_IMAGE_SIZES,
+    flashSale,
 }: {
     item: Product;
     realDataOnly?: boolean;
@@ -94,6 +105,7 @@ export default function ProductCard({
     priority?: boolean;
     /** Thuộc tính `sizes` của ảnh; mặc định theo băng chuyền trang chủ. Lưới trang danh sách truyền giá trị riêng. */
     sizes?: string;
+    flashSale?: ProductCardFlashSale;
 }) {
     const productId = item._id || item.id;
     const router = useRouter();
@@ -129,10 +141,32 @@ export default function ProductCard({
     // mọi thẻ dùng chung một request.
     useCurrentFlashSale({ enabled: Boolean(item.flash_sale) });
     const flashWindowOpen = useFlashWindowOpen(item.flash_sale);
-    const { salePrice, originalPrice, discountPercent, flashLive } = resolveDisplayPricing(item, flashWindowOpen);
-    // Biến thể khác giá: hiện "từ {giá thấp nhất}" và bỏ giá gạch / % giảm (đó là số của biến thể mặc định, ghép với
-    // giá thấp nhất sẽ ra mức giảm sai). Đang flash thì giữ nguyên giá flash.
-    const priceRange = flashLive ? null : getPriceRange(item);
+    const display = resolveDisplayPricing(item, flashWindowOpen);
+    const productStock = readStock(item.stock);
+    // Một suất Flash Sale gắn với một biến thể; tồn kho của biến thể đó giới hạn khả năng mua và số suất hiển thị.
+    const stock = flashSale || display.flashLive
+        ? flashStockOf(item.flash_sale, productStock)
+        : productStock;
+    const flashProgress = (flashSale || display.flashLive) && item.flash_sale
+        ? getFlashProgress(item.flash_sale, stock)
+        : null;
+    const outOfStock = stock !== null && stock <= 0;
+    const flashUnavailable = outOfStock || Boolean(flashProgress?.soldOut && !flashSale?.upcoming);
+    const flashPricing = flashSale
+        ? resolveFlashCardPricing(item, flashUnavailable)
+        : display.flashLive && flashUnavailable
+          ? resolveFlashCardPricing(item, true)
+          : null;
+    const salePrice = flashPricing?.flashPrice ?? display.salePrice;
+    const originalPrice = flashPricing ? flashPricing.struckPrice : display.originalPrice;
+    const discountPercent = flashPricing?.discountPercent ?? display.discountPercent;
+    const flashLive = flashSale
+        ? Boolean(flashPricing?.isFlash && !flashSale.upcoming)
+        : Boolean(display.flashLive && !flashUnavailable);
+    // Biến thể khác giá: hiện "từ {giá thấp nhất}" và không ghép giá thấp nhất với giá gạch của biến thể mặc định.
+    const priceRange = flashLive || Boolean(flashSale && item.flash_sale?.variant_id)
+        ? null
+        : getPriceRange(item);
     const hasDiscount = discountPercent > 0 && !priceRange;
     // Số liệu thật từ API (điểm đánh giá, số đánh giá, số đã bán); bằng 0 hoặc thiếu thì không hiện.
     const rating = Number(item.rating);
@@ -140,12 +174,19 @@ export default function ProductCard({
     const soldCount = Number(item.soldCount);
     const hasRating = Number.isFinite(rating) && rating > 0;
     const hasReviewCount = Number.isFinite(reviewCount) && reviewCount > 0;
-    const hasSoldCount = Number.isFinite(soldCount) && soldCount > 0;
-    const hasStockData =
-        item.stock !== undefined &&
-        item.stock !== null &&
-        Number.isFinite(Number(item.stock));
-    const isSoldOut = hasStockData && Number(item.stock) <= 0;
+    const hasSoldCount = Number.isFinite(soldCount)
+        && (soldCount > 0 || (flashSale && item.soldCount != null && soldCount === 0));
+    const flashRemaining = flashProgress?.remaining
+        ?? (display.flashLive && item.flash_sale ? getFlashProgress(item.flash_sale, stock).remaining : undefined);
+    const unavailableLabel =
+        outOfStock ? "Hết hàng"
+            : flashSale?.upcoming ? "Sắp mở bán"
+            : flashProgress?.soldOut ? "Hết suất" : null;
+    const isSoldOut = outOfStock || (!flashSale?.upcoming && Boolean(flashProgress?.soldOut));
+    const perOrderLimit = flashSale ? item.flash_sale?.per_order_limit : undefined;
+    const flashVariantLabel = flashSale
+        ? variantLine(item.flash_sale?.variant_title, item.variant_label)
+        : null;
     // Biểu tượng miễn phí giao chỉ hiện khi riêng sản phẩm này đã đạt ngưỡng trong Cài đặt (GET /shop);
     // chưa tải được ngưỡng thì không hiện.
     const { data: shopInfo } = useShopInfo();
@@ -183,8 +224,8 @@ export default function ProductCard({
         router.push(productHref(item));
     };
 
-    const handleAddToCart = async () => {
-        if (!productId || isSoldOut || isAddingToCart) return;
+    const handlePurchase = async (checkout: boolean) => {
+        if (!productId || unavailableLabel || isAddingToCart) return;
         // Nhiều biến thể khác giá: thẻ không biết khách muốn biến thể nào, mở trang sản phẩm để chọn.
         if (priceRange) {
             chooseVariantOnProductPage();
@@ -205,9 +246,15 @@ export default function ProductCard({
                 image: imageUrl,
                 quantity: 1,
                 brand: item.brand,
-                stock: hasStockData ? Number(item.stock) : undefined,
+                stock: stock ?? undefined,
             });
-            toast.success("Đã thêm sản phẩm vào giỏ hàng.");
+            if (!checkout) {
+                toast.success(perOrderLimit
+                    ? `Đã thêm vào giỏ. Giá flash áp dụng tối đa ${perOrderLimit} sản phẩm mỗi đơn.`
+                    : "Đã thêm sản phẩm vào giỏ hàng.");
+            } else if (requireLogin("checkout", { redirectTo: "/checkout" })) {
+                router.push("/checkout");
+            }
         } catch (error) {
             // Nhiều biến thể cùng giá (không có khoảng giá): máy chủ đòi chọn biến thể.
             if (isVariantRequiredError(error)) {
@@ -216,7 +263,7 @@ export default function ProductCard({
             }
             toast.error(
                 getVariantErrorMessage(error, () => ({ name: item.name })) ??
-                    (error instanceof Error ? error.message : "Không thể thêm sản phẩm vào giỏ hàng."),
+                    getErrorMessage(error, "Không thể thêm sản phẩm vào giỏ hàng."),
             );
         } finally {
             setIsAddingToCart(false);
@@ -242,7 +289,7 @@ export default function ProductCard({
                     : undefined
             }>
             <div className="product-top-row">
-                {flashLive ? (
+                {display.flashLive && !flashSale ? (
                     <span className="product-flash-badge">
                         <Zap size={12} aria-hidden="true" />
                         Flash sale
@@ -330,23 +377,18 @@ export default function ProductCard({
                 </div>
             </Link>
 
-            {isSoldOut ? (
-                <span className="product-stock-badge">Hết hàng</span>
+            {unavailableLabel ? (
+                <span className="product-stock-badge">{unavailableLabel}</span>
             ) : null}
-            <button
-                type="button"
-                className="product-buy-button"
-                onClick={handleAddToCart}
-                disabled={!productId || isSoldOut || isAddingToCart}
-                aria-label={
-                    isSoldOut ? `${item.name} hết hàng` : `Mua ngay ${item.name}`
-                }>
-                {isSoldOut
-                    ? "Hết hàng"
-                    : isAddingToCart
-                      ? "Đang thêm…"
-                      : "Mua ngay"}
-            </button>
+            <ProductCardActions
+                name={item.name}
+                href={productHref(item)}
+                image={imageUrl}
+                price={formatPrice(salePrice)}
+                flashRemaining={flashRemaining}
+                disabled={!productId || Boolean(unavailableLabel) || isAddingToCart}
+                onPurchase={handlePurchase}
+            />
 
             {!realDataOnly || salePrice > 0 ? (
                 <div className="price-row">
@@ -377,6 +419,7 @@ export default function ProductCard({
             <h3>
                 <Link href={productHref(item)}>{item.name}</Link>
             </h3>
+            {flashVariantLabel ? <p className="product-card-flash-variant">{flashVariantLabel}</p> : null}
 
             <div className="product-card-bottom-info">
                 {hasRating || hasReviewCount || hasSoldCount ? (
@@ -397,13 +440,12 @@ export default function ProductCard({
                             <span
                                 className="monthly-pay"
                                 title={`Đã bán ${soldCount.toLocaleString("vi-VN")}`}>
-                                Đã bán {formatCompactCount(soldCount)}
+                                Đã bán {flashSale ? soldCount.toLocaleString("vi-VN") : formatCompactCount(soldCount)}
                             </span>
                         ) : null}
                     </div>
                 ) : null}
 
-                {/* Thanh trang trí, không thể hiện tỉ lệ nào: backend không có số lượng mở bán để tính phần trăm. */}
                 <div className="sold-row">
                     <div className="sold-bar sold-bar--decorative" aria-hidden="true" />
                 </div>

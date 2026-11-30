@@ -53,7 +53,7 @@ const requiredText = (label: string, max: number) =>
 
 const integer = (min: number, max: number, unit = "") =>
     z
-        .number({ invalid_type_error: "Nhập một số." })
+        .number({ error: "Nhập một số." })
         .int("Phải là số nguyên.")
         .min(min, `Tối thiểu ${min.toLocaleString("vi-VN")}${unit}.`)
         .max(max, `Tối đa ${max.toLocaleString("vi-VN")}${unit}.`);
@@ -171,7 +171,7 @@ export const settingsSchema = z
             open: time,
             close: time,
             slotMinutes: z
-                .number({ invalid_type_error: "Chọn độ dài khung giờ." })
+                .number({ error: "Chọn độ dài khung giờ." })
                 .refine(
                     (value) => (SETTINGS_SLOT_MINUTES as readonly number[]).includes(value),
                     "Khung giờ chỉ được 15, 30, 45 hoặc 60 phút.",

@@ -231,8 +231,7 @@ export default function ProductOverview({ product, images, initialVariantId = nu
                 stock,
             });
             if (!goToCheckout) toast.success("Đã thêm sản phẩm vào giỏ hàng.");
-            // "Mua ngay" khi chưa đăng nhập: hàng đã vào giỏ; mời đăng nhập rồi đi thẳng tới thanh toán, thay vì để
-            // trang thanh toán tự đẩy sang /login.
+            // "Mua ngay" khi chưa đăng nhập: hàng đã vào giỏ; hộp đăng nhập giữ đường dẫn tới thanh toán.
             else if (requireLogin("checkout", { redirectTo: "/checkout" })) router.push("/checkout");
         } catch (error) {
             toast.error(

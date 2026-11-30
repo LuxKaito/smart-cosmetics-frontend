@@ -37,7 +37,8 @@ import {
     isSlotGoneError,
 } from "../../services/bookingService";
 import { useAuthStore } from "../../stores/authStore";
-import { useRequireLogin } from "../auth/LoginPromptProvider";
+import LoginPromptButton from "../auth/LoginPromptButton";
+import { useLoginPromptOnGuest, useRequireLogin } from "../auth/LoginPromptProvider";
 import { APPOINTMENT_NOTE_MAX, type Appointment, type BookingService, type BookingSlot } from "../../types/booking";
 import BookingDatePicker from "./BookingDatePicker";
 import BookingProgress from "./BookingProgress";
@@ -134,9 +135,6 @@ function BookingWizardContent() {
         [pathname],
     );
 
-    const loginHref = (selection: Selection) =>
-        `/login?next=${encodeURIComponent(`${pathname}?${buildQuery(selection)}`)}`;
-
     // Bỏ tham số không còn hợp lệ (link cũ, dịch vụ vừa tạm ngừng, ngày quá hạn, giờ vừa hết chỗ).
     useEffect(() => {
         if (bookedParam) return;
@@ -170,13 +168,7 @@ function BookingWizardContent() {
 
     const step = !selectedService ? 1 : !dateValid ? 2 : !timeParam ? 3 : 4;
 
-    // Đến bước xác nhận mà chưa đăng nhập: sang trang đăng nhập (thay mục lịch sử để Back không quay lại vòng này).
-    useEffect(() => {
-        if (bookedParam || step !== 4 || !sessionChecked || user) return;
-        router.replace(loginHref({ service: serviceParam, date: dateParam, time: timeParam }));
-        // loginHref chỉ phụ thuộc pathname và các tham số đã liệt kê.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [bookedParam, step, sessionChecked, user, serviceParam, dateParam, timeParam, router]);
+    useLoginPromptOnGuest(bookedParam ? "appointmentHistory" : "booking", Boolean(bookedParam) || step === 4);
 
     // Đổi bước: đưa tiêu điểm tới tiêu đề bước mới (bàn phím / trình đọc màn hình) và cuộn lên nếu đang khuất.
     const headingRef = useRef<HTMLHeadingElement>(null);
@@ -261,6 +253,14 @@ function BookingWizardContent() {
     };
 
     if (bookedParam) {
+        if (!sessionChecked) return <BookingWizardSkeleton />;
+        if (!user) {
+            return (
+                <LoginPromptButton reason="appointmentHistory" className="font-semibold text-[#B14063] underline">
+                    Đăng nhập để xem lịch hẹn
+                </LoginPromptButton>
+            );
+        }
         return <BookingSuccess code={bookedParam} services={services} />;
     }
 
@@ -368,11 +368,11 @@ function BookingWizardContent() {
                                     <p className="mt-2 text-sm text-[#574650]">
                                         Bạn cần đăng nhập để xác nhận. Lựa chọn của bạn được giữ nguyên.
                                     </p>
-                                    <Link
-                                        href={loginHref({ service: serviceParam, date: dateParam, time: timeParam })}
+                                    <LoginPromptButton
+                                        reason="booking"
                                         className="mt-3 inline-flex h-11 items-center rounded-xl bg-[#F06C98] px-5 text-sm font-bold text-white outline-none hover:bg-[#D84478] focus-visible:ring-2 focus-visible:ring-[#F06C98] focus-visible:ring-offset-2">
                                         Đăng nhập để đặt lịch
-                                    </Link>
+                                    </LoginPromptButton>
                                 </div>
                             ) : (
                                 <div className="space-y-5">

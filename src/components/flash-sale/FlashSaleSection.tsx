@@ -3,7 +3,6 @@
 import { Zap } from "lucide-react";
 import FlashDeals from "../ui/FlashDeals";
 import FlashCountdown from "./FlashCountdown";
-import FlashSaleCard from "./FlashSaleCard";
 import { flashSaleTargetIso } from "../../hooks/useFlashSale";
 import type { CurrentFlashSale } from "../../types/flashSale";
 
@@ -15,7 +14,7 @@ interface FlashSaleSectionProps {
     onExpire: () => void;
 }
 
-/** Khối Flash Sale trang chủ: dùng lại băng chuyền FlashDeals (nút trái / phải, cuộn ngang), thẻ riêng có suất thật. */
+/** Khối Flash Sale trang chủ: dùng chung băng chuyền và thẻ sản phẩm, kèm số suất đã bán. */
 export default function FlashSaleSection({ sale, opening = false, onExpire }: FlashSaleSectionProps) {
     const upcoming = sale.status === "UPCOMING";
     const label = upcoming ? (opening ? "Đang mở bán" : "Bắt đầu sau") : "Kết thúc sau";
@@ -40,7 +39,7 @@ export default function FlashSaleSection({ sale, opening = false, onExpire }: Fl
                     />
                 </div>
             }
-            renderItem={(item) => <FlashSaleCard item={item} upcoming={upcoming} startsAt={sale.starts_at} />}
+            flashSale={{ upcoming }}
         />
     );
 }

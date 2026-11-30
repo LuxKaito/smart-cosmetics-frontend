@@ -9,8 +9,6 @@
     --line: #eadfe7;
     --radius: 14px;
     --shadow: 0 10px 28px rgba(111, 49, 75, 0.1);
-    --font-body: var(--font-site), "Segoe UI", Arial, sans-serif;
-    --font-heading: var(--font-body);
 }
 
 * {
@@ -39,7 +37,7 @@ h3,
 h4,
 h5,
 h6 {
-    font-family: var(--font-heading);
+    font-family: var(--font-body);
     letter-spacing: 0;
 }
 
@@ -81,7 +79,7 @@ select {
 }
 
 .logo-main {
-    font-family: var(--font-heading);
+    font-family: var(--font-body);
     font-size: 40px;
     line-height: 1.05;
     font-weight: 900;
@@ -526,7 +524,7 @@ select {
 }
 
 .mega-menu-group ul li.mega-menu-subitem.is-emphasis {
-    font-family: var(--font-heading);
+    font-family: var(--font-body);
     font-size: 15px;
     font-weight: 800;
     color: #111;
@@ -582,7 +580,7 @@ select {
 }
 
 h2 {
-    font-family: var(--font-heading);
+    font-family: var(--font-body);
     font-size: 38px;
     margin: 0 0 16px;
 }
@@ -1298,11 +1296,6 @@ h2 {
     fill: transparent;
     stroke: currentColor;
     stroke-width: 1.8;
-}
-
-.favorite-button.is-active {
-    background: #df3d68;
-    color: #fff;
 }
 
 .favorite-button.is-active svg {

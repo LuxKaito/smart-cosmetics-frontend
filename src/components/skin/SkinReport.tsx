@@ -9,10 +9,10 @@ import {
     DOCTOR_ACNE_LEVELS,
     formatSkinDate,
     photoLabel,
-    SKIN_LOGIN_HREF,
 } from "../../lib/skin/labels";
 import { deleteSkinAnalysis, SkinApiError } from "../../services/skinService";
 import { useAuthStore } from "../../stores/authStore";
+import LoginPromptButton from "../auth/LoginPromptButton";
 import type { SkinAnalysis, SkinResult } from "../../types/skin";
 import ResultMetrics from "./ResultMetrics";
 import RoutineBoard from "./RoutineBoard";
@@ -23,6 +23,7 @@ import {
     SKIN_BTN_GHOST,
     SKIN_BTN_SECONDARY,
     SKIN_CARD,
+    SKIN_COMPACT_CARD,
 } from "./SkinUi";
 import StoredPhoto from "./StoredPhoto";
 
@@ -32,6 +33,7 @@ export default function SkinReport({
     analysis,
     result,
     localPhotos,
+    compact = false,
     onChange,
     onDeleted,
     onRestart,
@@ -40,6 +42,7 @@ export default function SkinReport({
     result: SkinResult;
     /** Ảnh khách vừa chọn, cùng thứ tự với `analysis.photos`. */
     localPhotos?: string[];
+    compact?: boolean;
     onChange: (next: SkinAnalysis) => void;
     onDeleted: () => void;
     /** Có thì nút "Phân tích lại" gọi hàm này; không thì dẫn về /skin. */
@@ -48,6 +51,7 @@ export default function SkinReport({
     const user = useAuthStore((state) => state.user);
     const [rebuilding, setRebuilding] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const sectionClass = compact ? SKIN_COMPACT_CARD : SKIN_CARD;
 
     const capture = result.capture;
     const concerns = result.concerns || [];
@@ -93,15 +97,14 @@ export default function SkinReport({
                         giữ tạm trong 24 giờ. Đăng nhập để các lần phân tích
                         được lưu vào tài khoản và xem lại trong lịch sử.
                     </p>
-                    <Link
-                        href={SKIN_LOGIN_HREF}
-                        className="rounded-2xl bg-[#F999B7] px-4 py-2.5 text-sm font-semibold text-white">
-                        Đăng nhập
-                    </Link>
+                    <LoginPromptButton
+                        reason="skin"
+                        className="rounded-2xl bg-[#F999B7] px-4 py-2.5 text-sm font-semibold text-white"
+                    />
                 </div>
             ) : null}
 
-            <section className={SKIN_CARD}>
+            <section className={sectionClass}>
                 <p className="text-sm text-[#7A6A70]">
                     Kết quả phân tích da · {formatSkinDate(analysis.created_at)}{" "}
                     · Mã {analysis.analysis_id}
@@ -217,7 +220,7 @@ export default function SkinReport({
                 <CareNotice className="mt-4" />
             </section>
 
-            <section className={SKIN_CARD} aria-labelledby="skin-metrics">
+            <section className={sectionClass} aria-labelledby="skin-metrics">
                 <h2
                     id="skin-metrics"
                     className="m-0 text-xl font-bold text-[#2B1B24]">
@@ -278,7 +281,7 @@ export default function SkinReport({
                 </dl>
             </section>
 
-            <section className={SKIN_CARD} aria-label="Routine chăm sóc da">
+            <section className={sectionClass} aria-label="Routine chăm sóc da">
                 {analysis.routine && !rebuilding ? (
                     <>
                         <RoutineBoard routine={analysis.routine} />
@@ -324,7 +327,7 @@ export default function SkinReport({
                 )}
             </section>
 
-            <section className={SKIN_CARD}>
+            <section className={sectionClass}>
                 <details>
                     <summary className="cursor-pointer text-sm font-bold text-[#2B1B24]">
                         Kết quả này được tính thế nào

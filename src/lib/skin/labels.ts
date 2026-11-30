@@ -4,7 +4,6 @@ import type { PhotoKind } from "./photo";
 
 export const MAX_SKIN_PHOTOS = 3;
 
-export const SKIN_LOGIN_HREF = "/login?redirect=/skin";
 
 export const KIND_LABEL: Record<PhotoKind, string> = {
     front: "Nhìn thẳng",

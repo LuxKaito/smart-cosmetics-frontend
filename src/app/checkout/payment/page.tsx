@@ -155,14 +155,8 @@ export default function CheckoutPaymentPage() {
             } catch (error) {
                 if (!active) return;
                 const status = error instanceof ApiError ? error.status : 0;
-                if (status === 401) {
-                    router.replace(
-                        `/login?redirect=${encodeURIComponent(`/checkout/payment?orderId=${orderCode}`)}`,
-                    );
-                    return;
-                }
-                // Lỗi của chính yêu cầu (không có đơn, không phải chủ đơn) thì dừng; lỗi mạng tạm thời thì hỏi tiếp.
-                if (status === 400 || status === 403 || status === 404) {
+                // Lỗi của chính yêu cầu thì dừng; lỗi mạng tạm thời thì hỏi tiếp.
+                if (status === 400 || status === 401 || status === 403 || status === 404) {
                     setState("error");
                     setMessage(
                         getErrorMessage(

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { fetchMe, updateProfile } from "../../services/authService";
 import { getErrorMessage } from "../../lib/errors";
@@ -87,13 +86,6 @@ export default function ProfilePage() {
                             : "border-emerald-200 bg-emerald-50 text-emerald-700"
                     }`}>
                     {status.message}
-                    {status.type === "error" ? (
-                        <Link
-                            href="/login?redirect=/account"
-                            className="ml-2 font-semibold underline">
-                            Đăng nhập
-                        </Link>
-                    ) : null}
                 </div>
             ) : null}
 

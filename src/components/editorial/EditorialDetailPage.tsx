@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import type { EditorialArticle } from "../../types/content";
@@ -252,7 +253,7 @@ export function EditorialArticleBody({
     const filteredImages = (article.detailImages ?? []).filter(
         (imageUrl) => !isDecorativeImage(imageUrl),
     );
-    const contentNodes: JSX.Element[] = [];
+    const contentNodes: ReactElement[] = [];
     let imageIndex = 0;
 
     blocks.forEach((block, index) => {

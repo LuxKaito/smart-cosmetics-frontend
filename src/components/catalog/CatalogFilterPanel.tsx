@@ -369,7 +369,10 @@ function BrandFilter({
     const [keyword, setKeyword] = useState("");
     const [visibleCount, setVisibleCount] = useState(BRANDS_INITIAL);
     const searchId = useId();
-    const selected = useMemo(() => new Set(filters.brands), [filters.brands]);
+    const selected = useMemo(
+        () => new Set(filters.brands.map((brand) => brand.toLowerCase())),
+        [filters.brands],
+    );
     const indexed = useMemo(
         () =>
             brands.map((option) => {
@@ -390,8 +393,8 @@ function BrandFilter({
               )
             : indexed;
         return [
-            ...filtered.filter((option) => selected.has(option.name)),
-            ...filtered.filter((option) => !selected.has(option.name)),
+            ...filtered.filter((option) => selected.has(option.name.toLowerCase())),
+            ...filtered.filter((option) => !selected.has(option.name.toLowerCase())),
         ];
     }, [indexed, keyword, selected]);
 
@@ -402,12 +405,14 @@ function BrandFilter({
     const visible = matches.slice(0, Math.max(visibleCount, selected.size));
     const hiddenCount = matches.length - visible.length;
 
-    const toggle = (name: string) =>
+    const toggle = (name: string) => {
+        const key = name.toLowerCase();
         onChange({
-            brands: selected.has(name)
-                ? filters.brands.filter((brand) => brand !== name)
+            brands: selected.has(key)
+                ? filters.brands.filter((brand) => brand.toLowerCase() !== key)
                 : [...filters.brands, name],
         });
+    };
 
     return (
         <div>
@@ -443,7 +448,7 @@ function BrandFilter({
             {visible.length ? (
                 <ul className="mt-2 space-y-0.5">
                     {visible.map((option) => {
-                        const checked = selected.has(option.name);
+                        const checked = selected.has(option.name.toLowerCase());
                         return (
                             <li key={option.name}>
                                 <label

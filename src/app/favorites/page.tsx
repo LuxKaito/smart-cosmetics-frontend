@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import Footer from "../../components/layout/Footer";
 import Header from "../../components/layout/Header";
 import ProductCard from "../../components/ui/ProductCard";
@@ -13,17 +12,12 @@ export default function FavoritesPage() {
     const user = useAuthStore((state) => state.user);
     const userId = user?._id || user?.email;
     const savedProductIds = user?.savedProductIds || [];
-    const hydrated = useAuthStore((state) => state.hydrated);
     const [products, setProducts] = useState<Product[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState("");
 
     useEffect(() => {
-        if (!hydrated) return;
-        if (!userId) {
-            setIsLoading(false);
-            return;
-        }
+        if (!userId) return;
 
         let isMounted = true;
         setIsLoading(true);
@@ -47,7 +41,7 @@ export default function FavoritesPage() {
         return () => {
             isMounted = false;
         };
-    }, [hydrated, userId]);
+    }, [userId]);
 
     const visibleProducts = products.filter((product) => {
         const productId = product._id || product.id;
@@ -64,13 +58,8 @@ export default function FavoritesPage() {
                     <p>Lưu lại những sản phẩm bạn quan tâm để xem lại nhanh hơn.</p>
                 </section>
 
-                {!hydrated || isLoading ? (
+                {isLoading ? (
                     <p>Đang tải danh sách sản phẩm yêu thích...</p>
-                ) : !user ? (
-                    <p>
-                        Vui lòng <Link href="/login?redirect=/favorites">đăng nhập</Link> để xem sản
-                        phẩm yêu thích.
-                    </p>
                 ) : errorMessage ? (
                     <div className="auth-message is-error">{errorMessage}</div>
                 ) : visibleProducts.length ? (

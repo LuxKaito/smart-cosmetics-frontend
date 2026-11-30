@@ -4,7 +4,7 @@ import { useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { ALL_PRODUCTS_HREF } from "../../lib/catalogLinks";
 import type { Product } from "../../types/product";
-import ProductCard, { enrichProducts } from "./ProductCard";
+import ProductCard, { enrichProducts, type ProductCardFlashSale } from "./ProductCard";
 
 interface FlashDealsProps {
     deals: Product[];
@@ -19,8 +19,8 @@ interface FlashDealsProps {
     titleIcon?: ReactNode;
     /** Phần thêm ở đầu khối, cạnh tiêu đề (đồng hồ đếm ngược của Flash Sale). */
     headerAside?: ReactNode;
-    /** Tự dựng thẻ thay cho ProductCard (thẻ Flash Sale có thanh "Đã bán x/y"). */
-    renderItem?: (item: Product, index: number) => ReactNode;
+    /** Giá và số suất còn lại áp dụng cho thẻ trong chương trình Flash Sale. */
+    flashSale?: ProductCardFlashSale;
 }
 
 // Băng chuyền thẻ sản phẩm của trang chủ ("Flash Sale", "Deal hot", "Sản phẩm mới về"). Đồng hồ đếm ngược chỉ có ở
@@ -34,7 +34,7 @@ export default function FlashDeals({
     className = "",
     titleIcon,
     headerAside,
-    renderItem,
+    flashSale,
 }: FlashDealsProps) {
     const trackRef = useRef<HTMLDivElement | null>(null);
     const enrichedDeals = useMemo(
@@ -115,7 +115,7 @@ export default function FlashDeals({
                             key={`${deal._id || deal.id || deal.name}-${index}`}
                             className="flash-deal-item"
                             role="listitem">
-                            {renderItem ? renderItem(deal, index) : <ProductCard item={deal} />}
+                            <ProductCard item={deal} flashSale={flashSale} />
                         </div>
                     ))}
                 </div>

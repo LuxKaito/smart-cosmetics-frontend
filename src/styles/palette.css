@@ -92,7 +92,7 @@ main,
     border: 0;
 }
 
-.flash-deals:not(.is-plain) .product-card {
+.flash-deals:not(.is-plain, .is-flash-sale) .product-card {
     border-color: #FF8A3D;
 }
 
@@ -111,7 +111,7 @@ main,
 .flash-deals.is-plain .flash-deals-title h2,
 .home-editorial-title,
 .brand-showcase--orbit .brand-showcase-header h2 {
-    font-family: var(--font-heading);
+    font-family: var(--font-body);
     font-size: clamp(28px, 2.5vw, 34px);
     font-weight: 600;
     line-height: 1.2;
@@ -1028,7 +1028,7 @@ main,
     position: absolute;
     z-index: 2;
     color: #FF75A8;
-    font-family: Georgia, serif;
+    font-family: var(--font-body);
     line-height: 1;
     text-shadow: 0 0 10px rgba(255, 117, 168, 0.45);
     animation: flash-sale-sparkle-twinkle 1.8s ease-in-out infinite;
@@ -1162,7 +1162,7 @@ main,
     gap: 5px;
     padding: 8px 16px;
     font-size: 20px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-body);
     font-variant-numeric: tabular-nums;
 }
 
@@ -1990,7 +1990,7 @@ main,
 .top-selling-title {
     margin: 0 0 18px;
     color: #1E293B;
-    font-family: var(--font-heading);
+    font-family: var(--font-body);
     font-size: clamp(28px, 2.5vw, 34px);
     font-weight: 600;
     line-height: 1.2;
@@ -2342,44 +2342,104 @@ main,
     text-decoration: none;
 }
 
-.product-card--catalog:not(.empty) .product-buy-button {
+.product-card-actions {
     position: absolute;
     z-index: 4;
-    top: calc(100cqi - 20px);
-    right: 14px;
-    left: 14px;
+    inset-inline: 4px;
+    display: flex;
+    justify-content: center;
+    gap: clamp(3px, 3cqi, 7px);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(5px);
+    transition: opacity 160ms ease, transform 160ms ease;
+    pointer-events: none;
+}
+
+.product-card--catalog:not(.empty) > .product-card-actions {
+    top: calc(100cqi - 32px);
+}
+
+.product-card--catalog:is(:hover, :focus-within) .product-card-actions {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+}
+
+.product-card-flash-remaining {
+    position: absolute;
+    inset-block-end: calc(100% + 6px);
+    max-width: 100%;
+    padding: 4px 9px;
+    border: 1px solid #FFD4E1;
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: #9F2450;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+}
+
+.product-card-flash-variant {
+    margin: 4px 0 0;
+    color: #6B5360;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.product-card-actions > button {
+    display: inline-grid;
+    min-width: 32px;
     min-height: 34px;
+    place-items: center;
+    padding-inline: 6px;
     border: 0;
-    border-radius: 5px;
-    background: #FF4E88;
+    border-radius: 6px;
+    background: #DF2560;
     color: #FFFFFF;
     cursor: pointer;
-    font: inherit;
     font-size: 13px;
     font-weight: 700;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(5px);
-    transition: opacity 160ms ease, transform 160ms ease, background-color 160ms ease;
-}
-
-.product-card--catalog:not(.empty):hover .product-buy-button,
-.product-card--catalog:not(.empty):focus-within .product-buy-button {
-    opacity: 1;
+    white-space: nowrap;
     pointer-events: auto;
-    transform: translateY(0);
 }
 
-.product-card--catalog:not(.empty) .product-buy-button:hover:not(:disabled) {
-    background: #E93470;
+.product-card-actions > .product-card-buy-now {
+    padding-inline: clamp(6px, 5cqi, 14px);
 }
 
-.product-card--catalog:not(.empty) .product-buy-button:disabled {
-    background: #A6A1A5;
+.product-card-actions > button:hover:not(:disabled) {
+    background: #C91E53;
+}
+
+.product-card-actions > button:focus-visible {
+    outline: 2px solid #92234B;
+    outline-offset: 2px;
+}
+
+.product-card-actions > button:disabled {
+    background: #EFE7EA;
+    color: #6A5A60;
     cursor: not-allowed;
-    opacity: 1;
+}
+
+.product-card-preview {
+    position: fixed;
+    inset: 0;
+    width: min(540px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    overflow: auto;
+    border: 1px solid #FFD4E1;
+    border-radius: 14px;
+    background: #FFFFFF;
+    color: #2B1B24;
     pointer-events: auto;
-    transform: none;
+}
+
+.product-card-preview::backdrop {
+    background: rgb(43 27 36 / 46%);
 }
 
 .product-card--catalog:not(.empty) .product-stock-badge {
@@ -2653,14 +2713,6 @@ main,
         margin-inline: -8px;
     }
 
-    .product-card--catalog:not(.empty) .product-buy-button {
-        top: calc(100cqi - 18px);
-        right: 10px;
-        left: 10px;
-        min-height: 30px;
-        font-size: 12px;
-    }
-
     .product-card--catalog:not(.empty) > .brand {
         min-height: 12px;
         margin: 8px 0 4px;
@@ -2716,9 +2768,9 @@ main,
 }
 
 @media (hover: none) {
-    .product-card--catalog:not(.empty) .product-buy-button {
+    .product-card-actions {
+        visibility: visible;
         opacity: 1;
-        pointer-events: auto;
         transform: none;
     }
 }
@@ -2726,7 +2778,7 @@ main,
 @media (prefers-reduced-motion: reduce) {
     .product-card--catalog:not(.empty),
     .product-card--catalog:not(.empty) .product-hero .thumb,
-    .product-card--catalog:not(.empty) .product-buy-button {
+    .product-card-actions {
         transition: none;
     }
 }
@@ -2752,7 +2804,7 @@ main,
 .comprehensive-care-heading h2 {
     margin: 0;
     color: #102d56;
-    font-family: var(--font-editorial, Georgia, serif);
+    font-family: var(--font-body);
     font-size: clamp(24px, 2vw, 32px);
     font-weight: 700;
     line-height: 1.15;
@@ -3051,14 +3103,6 @@ main,
 
 .comprehensive-care-products > .product-card--catalog:not(.empty) .free-shipping-badge {
     display: inline-flex;
-}
-
-.comprehensive-care-products > .product-card--catalog .product-buy-button {
-    top: calc(100cqi - 24px);
-    right: 10px;
-    left: 10px;
-    min-height: 30px;
-    font-size: 12px;
 }
 
 .comprehensive-care-arrow {
@@ -3410,7 +3454,7 @@ main,
     background: #f98bb0;
     color: #fff;
     box-shadow: 0 1px 4px rgba(130, 38, 78, 0.2);
-    font-family: Arial, sans-serif;
+    font-family: var(--font-body);
     font-size: 0;
     font-weight: 400;
     line-height: 0;
@@ -3697,7 +3741,7 @@ main,
     background: #2B1B24;
     box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.28);
     color: #FFFFFF;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-body);
     font-size: 19px;
     font-variant-numeric: tabular-nums;
     font-weight: 800;
@@ -3750,212 +3794,6 @@ main,
 
 .flash-countdown--compact .flash-countdown-sep {
     font-size: 15px;
-}
-
-/* Thẻ của khối Flash Sale (FlashSaleCard); rộng theo .flash-deal-item của băng chuyền. */
-.flash-sale-card {
-    position: relative;
-    display: flex;
-    height: 100%;
-    flex-direction: column;
-    overflow: hidden;
-    border: 1px solid #F6C9D6;
-    border-radius: 12px;
-    background: #FFFFFF;
-}
-
-.flash-sale-card:hover {
-    box-shadow: 0 10px 24px rgba(177, 64, 99, 0.14);
-}
-
-.flash-sale-card-media {
-    position: relative;
-    display: block;
-    aspect-ratio: 1 / 1;
-    background: #FFFFFF;
-}
-
-.flash-sale-card-image {
-    object-fit: contain;
-}
-
-.flash-sale-card.is-sold-out .flash-sale-card-image {
-    filter: grayscale(0.6);
-}
-
-.flash-sale-card-discount {
-    position: absolute;
-    z-index: 1;
-    top: 8px;
-    left: 8px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: #D32F2F;
-    color: #FFFFFF;
-    font-size: 12px;
-    font-weight: 800;
-    line-height: 1.3;
-}
-
-.flash-sale-card-overlay {
-    position: absolute;
-    z-index: 2;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: rgba(255, 255, 255, 0.55);
-}
-
-.flash-sale-card-overlay > span {
-    padding: 8px 16px;
-    border-radius: 999px;
-    background: rgba(43, 27, 36, 0.88);
-    color: #FFFFFF;
-    font-size: 14px;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    transform: rotate(-8deg);
-}
-
-.flash-sale-card-body {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 12px 12px;
-}
-
-.flash-sale-card-brand {
-    min-height: 12px;
-    margin: 0;
-    color: #6F6B78;
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 12px;
-    text-transform: uppercase;
-}
-
-.flash-sale-card-name {
-    display: -webkit-box;
-    min-height: 2.5em;
-    margin: 0;
-    overflow: hidden;
-    color: #30343B;
-    font-size: 13px;
-    font-weight: 400;
-    line-height: 1.25;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-}
-
-.flash-sale-card-name a {
-    color: inherit;
-    text-decoration: none;
-}
-
-.flash-sale-card-name a:hover,
-.flash-sale-card-name a:focus-visible {
-    color: #B14063;
-    text-decoration: underline;
-}
-
-.flash-sale-card-price {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 8px;
-}
-
-.flash-sale-card-price strong {
-    color: var(--lux-product-price);
-    font-size: 17px;
-    font-weight: 800;
-}
-
-.flash-sale-card-price del {
-    color: #7A6A70;
-    font-size: 12px;
-}
-
-/* Thanh "Đã bán x/y": chữ tối trên nền cam nhạt để đọc được ở mọi mức lấp đầy. */
-.flash-sale-progress {
-    position: relative;
-    height: 20px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: #FFE2D3;
-}
-
-.flash-sale-progress-fill {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    border-radius: inherit;
-    background: linear-gradient(90deg, #FFB37A, #FF8A5B);
-    transition: width 400ms ease;
-}
-
-.flash-sale-progress[data-almost-gone] .flash-sale-progress-fill {
-    background: linear-gradient(90deg, #FF8A5B, #FF6B6B);
-}
-
-.flash-sale-progress-text {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    height: 100%;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    color: #6B1A10;
-    font-size: 11px;
-    font-weight: 800;
-    white-space: nowrap;
-}
-
-.flash-sale-card-note {
-    display: flex;
-    min-height: 20px;
-    align-items: center;
-    margin: 0;
-    color: #B14063;
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.flash-sale-card-button {
-    min-height: 36px;
-    margin-top: auto;
-    border: 0;
-    border-radius: 8px;
-    background: linear-gradient(90deg, #C2185B, #D9361F);
-    color: #FFFFFF;
-    cursor: pointer;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 800;
-}
-
-.flash-sale-card-button:hover:not(:disabled) {
-    filter: brightness(1.07);
-}
-
-.flash-sale-card-button:focus-visible {
-    outline: 2px solid #B14063;
-    outline-offset: 2px;
-}
-
-.flash-sale-card-button:disabled {
-    background: #EFE7EA;
-    color: #6A5A60;
-    cursor: not-allowed;
-}
-
-.flash-sale-card.is-upcoming .flash-sale-card-button:disabled {
-    border: 1px dashed #F999B7;
-    background: #FFF0F5;
-    color: #B14063;
 }
 
 /* Nhãn "Flash sale" trên ProductCard (đợt còn trong khung giờ và còn suất). */
@@ -4077,11 +3915,5 @@ main,
     .flash-countdown {
         flex-wrap: wrap;
         justify-content: center;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .flash-sale-progress-fill {
-        transition: none;
     }
 }

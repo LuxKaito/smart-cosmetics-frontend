@@ -22,7 +22,7 @@ interface BrandShowcaseItem {
 // Ảnh từ máy chủ khác (CDN, tệp do BFF phát) không đi qua bộ tối ưu ảnh của Next.
 const isRemoteImage = (src: string) => /^https?:\/\//i.test(src);
 
-// "Top thương hiệu nổi bật": banner vị trí BRAND do quản trị viên cấu hình (ảnh, tên ở tiêu đề, liên kết).
+// "Top thương hiệu nổi bật": banner vị trí BRAND dùng tiêu đề làm tên thương hiệu trong bộ lọc.
 // API là nguồn duy nhất; chưa có banner BRAND đang bật (hoặc API lỗi) thì không hiện khu này.
 // Dùng chung khoá ["content-banners"] (mọi vị trí) với HeroBanners: trang chủ đã tải sẵn trên server.
 export default function BrandStrip() {
@@ -32,14 +32,15 @@ export default function BrandStrip() {
         staleTime: 5 * 60 * 1000,
     });
     const banners = allBanners.filter((banner) => banner.position === "BRAND");
-    const items: BrandShowcaseItem[] = banners.map((banner) => ({
-        id: banner.id,
-        name: banner.title,
-        image: banner.imageUrl,
-        href:
-            banner.linkUrl ||
-            (banner.title ? collectionHref(null, { brands: banner.title }) : ALL_PRODUCTS_HREF),
-    }));
+    const items: BrandShowcaseItem[] = banners.map((banner) => {
+        const name = banner.title.trim();
+        return {
+            id: banner.id,
+            name,
+            image: banner.imageUrl,
+            href: name ? collectionHref(null, { brands: name }) : banner.linkUrl || ALL_PRODUCTS_HREF,
+        };
+    });
     const [activeIndex, setActiveIndex] = useState(0);
     const [visibleCount, setVisibleCount] = useState(5);
     const [viewportWidth, setViewportWidth] = useState(1280);
