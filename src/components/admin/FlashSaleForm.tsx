@@ -468,8 +468,10 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                                                                                     );
                                                                                 })}
                                                                             </select>
-                                                                        ) : variantLine(row.variant_title) ? (
-                                                                            <p className="text-xs font-semibold text-[#2B1B24]">{variantLine(row.variant_title)}</p>
+                                                                        ) : variantLine(row.variant_title, row.variant_label) ? (
+                                                                            <p className="text-xs font-semibold text-[#2B1B24]">
+                                                                                {variantLine(row.variant_title, row.variant_label)}
+                                                                            </p>
                                                                         ) : null}
                                                                         {rowErrors.product ? <p className="mt-1 text-xs text-[#c25879]">{rowErrors.product}</p> : null}
                                                                     </div>

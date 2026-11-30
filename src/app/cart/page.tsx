@@ -226,7 +226,7 @@ export default function CartPage() {
                                     }`;
                                     const hasDiscount = Number(item.originalPrice) > item.price;
                                     const isFavorite = user?.savedProductIds?.includes(item.productId) ?? false;
-                                    const variantText = variantLine(item.variantTitle);
+                                    const variantText = variantLine(item.variantTitle, item.variantLabel);
 
                                     return (
                                         <li key={cartLineKey(item.productId, item.variantId)} className={`grid grid-cols-[minmax(0,1fr)_auto] ${cartColumns} gap-3 px-4 py-4 md:items-center md:gap-4`}>

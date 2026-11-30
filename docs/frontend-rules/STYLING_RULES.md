@@ -23,7 +23,7 @@ Khi một style không có hiệu lực, kiểm tra selector specificity và th�
 ## Token, font và responsive
 
 - Màu token có ở `globals.css` (`--lux-pink-light`, `--lux-pink-main`, `--lux-white`, `--lux-cream`, `--lux-text`, `--lux-muted`) và `tailwind.config.ts` (`lux.*`). `legacy.css` cũng duy trì các biến cũ như `--bg`, `--primary`, `--surface`.
-- Font Next được khai báo tại `src/app/layout.tsx`: Nunito cho nội dung, Vollkorn cho tiêu đề editorial, Barlow Condensed cho campaign. Biến CSS được nối trong `styles/typography.css`.
+- Inter được nạp tại `src/app/layout.tsx` với bộ ký tự Latin và tiếng Việt. `src/styles/typography.css` khai báo biến `--font-body` dùng chung cho toàn site và Tailwind.
 - Giữ breakpoint và cách responsive của vùng/component lân cận. CSS hiện có breakpoint responsive trong `legacy.css`/`palette.css`; Tailwind utility dùng khi markup cùng convention.
 - Animation chung nằm trong `motion.css` và `SiteMotion.tsx`; kiểm tra reduced-motion và tương tác form trước khi thêm animation.
 

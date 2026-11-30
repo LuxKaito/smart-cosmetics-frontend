@@ -8,6 +8,7 @@ import {
     KeepPhotosChoice,
     SKIN_BTN_GHOST,
     SKIN_BTN_PRIMARY,
+    SKIN_COMPACT_PRIMARY,
     SkinMessage,
     SkinSpinner,
 } from "./SkinUi";
@@ -17,11 +18,13 @@ import {
 export default function QuestionStep({
     analysis,
     keepPhotos,
+    compact = false,
     onKeepPhotosChange,
     onDone,
 }: {
     analysis: SkinAnalysis;
     keepPhotos: boolean;
+    compact?: boolean;
     onKeepPhotosChange: (value: boolean) => void;
     onDone: (final: SkinAnalysis) => void;
 }) {
@@ -115,7 +118,9 @@ export default function QuestionStep({
                                                 [question.id]: option.value,
                                             }))
                                         }
-                                        className={`flex min-h-[52px] items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left text-base transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:cursor-not-allowed ${
+                                        className={`flex items-center gap-3 px-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B14063] disabled:cursor-not-allowed ${
+                                            compact ? "min-h-11 rounded-xl border py-2 text-sm" : "min-h-[52px] rounded-2xl border-2 py-3 text-base"
+                                        } ${
                                             selected
                                                 ? "border-[#F999B7] bg-[#FFF7FA] font-semibold text-[#2B1B24]"
                                                 : "border-[#FFD4E1] bg-white text-[#2B1B24] hover:border-[#F999B7]"
@@ -145,6 +150,7 @@ export default function QuestionStep({
                 checked={keepPhotos}
                 onChange={onKeepPhotosChange}
                 disabled={busy}
+                compact={compact}
             />
 
             {error ? <SkinMessage>{error}</SkinMessage> : null}
@@ -170,7 +176,7 @@ export default function QuestionStep({
                             ? void submit()
                             : setStep((current) => current + 1)
                     }
-                    className={`${SKIN_BTN_PRIMARY} min-h-12 min-w-[9rem] text-base`}>
+                    className={compact ? `${SKIN_COMPACT_PRIMARY} min-w-36` : `${SKIN_BTN_PRIMARY} min-h-12 min-w-[9rem] text-base`}>
                     {busy ? <SkinSpinner /> : null}
                     {isLast ? "Xem kết quả" : "Tiếp"}
                     {!busy && !isLast ? (

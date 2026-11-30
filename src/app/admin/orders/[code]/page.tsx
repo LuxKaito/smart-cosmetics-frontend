@@ -203,21 +203,25 @@ export default function StaffOrderDetailPage() {
                     <section className="rounded-[20px] border border-[#FFE3EC] bg-white p-5">
                         <h2 className="text-lg font-bold">Sản phẩm</h2>
                         <div className="mt-4 divide-y divide-[#F5E5EC]">
-                            {order.items.map((item, index) => (
-                                <div key={`${item.productNameSnapshot}-${index}`} className="flex justify-between gap-4 py-4 text-sm">
-                                    <span>
-                                        <strong className="block">{item.productNameSnapshot}</strong>
-                                        {/* Nhân viên giao đúng biến thể này; đơn cũ không có biến thể thì không hiện. */}
-                                        {variantLine(readLineVariant(item).variantTitle) ? (
-                                            <span className="block font-semibold text-[#B14063]">
-                                                {variantLine(readLineVariant(item).variantTitle)}
-                                            </span>
-                                        ) : null}
-                                        <span className="text-[#7A6A70]">Số lượng: {item.quantity}</span>
-                                    </span>
-                                    <strong>{money(item.lineTotal)}</strong>
-                                </div>
-                            ))}
+                            {order.items.map((item, index) => {
+                                const lineVariant = readLineVariant(item);
+                                const variantText = variantLine(lineVariant.variantTitle, lineVariant.variantLabel);
+                                return (
+                                    <div
+                                        key={`${item.productNameSnapshot}-${index}`}
+                                        className="flex justify-between gap-4 py-4 text-sm">
+                                        <span>
+                                            <strong className="block">{item.productNameSnapshot}</strong>
+                                            {/* Nhân viên giao đúng biến thể này ("Dung tích: 50ml"); đơn cũ không có biến thể thì không hiện. */}
+                                            {variantText ? (
+                                                <span className="block font-semibold text-[#B14063]">{variantText}</span>
+                                            ) : null}
+                                            <span className="text-[#7A6A70]">Số lượng: {item.quantity}</span>
+                                        </span>
+                                        <strong>{money(item.lineTotal)}</strong>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </section>
                     {order.payment ? <StaffOrderPaymentSection payment={order.payment} /> : null}

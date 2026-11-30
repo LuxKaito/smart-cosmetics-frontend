@@ -26,8 +26,12 @@ type CartApiItem = {
     imageSnapshot?: string;
     flash_sale?: boolean;
     flash_sale_limit?: number | null;
-    /** Biến thể của dòng (`{ variant_id, variant_title }`); null ở giỏ cũ. */
-    selectedVariant?: { variant_id?: string | number | null; variant_title?: string | null } | null;
+    /** Biến thể của dòng (`{ variant_id, variant_title, variant_label }`); null ở giỏ cũ. */
+    selectedVariant?: {
+        variant_id?: string | number | null;
+        variant_title?: string | null;
+        variant_label?: string | null;
+    } | null;
 };
 
 interface CartResponse {
@@ -65,11 +69,12 @@ const normalizeCart = (response: CartResponse | null): CartItem[] => {
         const lineTotal = salePrice * quantity;
         const lineOriginalTotal = (originalPrice ?? salePrice) * quantity;
         const lineDiscount = Math.max(0, lineOriginalTotal - lineTotal);
-        const { variantId, variantTitle } = readLineVariant(item);
+        const { variantId, variantTitle, variantLabel } = readLineVariant(item);
         return {
             productId,
             variantId,
             variantTitle,
+            variantLabel,
             slug: product?.slug || undefined,
             name: item.productNameSnapshot || product?.name || "",
             image:

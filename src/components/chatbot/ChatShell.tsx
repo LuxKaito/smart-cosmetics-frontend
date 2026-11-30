@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -12,7 +13,6 @@ import {
     HeartHandshake,
     History,
     ImagePlus,
-    LogIn,
     Maximize2,
     MessageSquarePlus,
     PackageCheck,
@@ -52,6 +52,7 @@ import IdentityBar, { useChatIdentity } from "./IdentityBar";
 import { OPEN_CHAT_EVENT, type OpenChatDetail } from "../../lib/chatEvents";
 import { getVariantErrorMessage } from "../../lib/variants";
 import MemoryDialog from "./MemoryDialog";
+import { useRequireLogin } from "../auth/LoginPromptProvider";
 import ToolSteps from "./ToolSteps";
 import TracePanel from "./TracePanel";
 
@@ -63,14 +64,12 @@ type CenterView = "chat" | "skin";
 
 const CHAT_PAGE = "/chatbot";
 const SKIN_IN_CHAT = `${CHAT_PAGE}?view=skin`;
-/** Màn hình đủ rộng để cột "Luồng xử lý" nằm cạnh khung chat (Tailwind `xl`). */
-const WIDE_SCREEN = "(min-width: 1280px)";
 
 const quickSuggestions = [
-    { label: "Tư vấn sản phẩm phù hợp", icon: Sparkles },
+    { label: "Tư vấn sản phẩm phù hợp", icon: Sparkles, compactOnly: true },
     { label: "Da dầu mụn nên dùng gì?", icon: Droplet },
-    { label: "Đơn hàng gần nhất của tôi", icon: PackageCheck },
-    { label: "Tư vấn serum dưỡng ẩm có đánh giá cao nhất", icon: HeartHandshake },
+    { label: "Đơn hàng gần nhất của tôi", icon: PackageCheck, requiresLogin: true },
+    { label: "Tư vấn serum dưỡng ẩm có đánh giá cao nhất", pageLabel: "Gợi ý serum dưỡng ẩm", icon: HeartHandshake },
 ];
 
 const iconButton =
@@ -78,6 +77,9 @@ const iconButton =
 
 const chipClass =
     "inline-flex min-h-12 items-center gap-2 rounded-full border border-[#FFD4E1] bg-white px-3 py-2 text-left text-xs font-medium leading-snug text-[#2B1B24] transition hover:bg-[#fff0f5] hover:text-[#B14063] focus:outline-none focus:ring-2 focus:ring-[#FFD4E1] disabled:cursor-not-allowed disabled:opacity-60";
+
+const starterClass =
+    "inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#F8EEF3] px-3 py-2 text-left text-sm font-medium leading-snug text-[#5A3C4B] transition-colors hover:bg-[#F2DFE9] hover:text-[#912947] focus-visible:outline-[#A73458] disabled:opacity-60";
 
 /** Câu gửi trợ lý sau khi phân tích da: mang theo kết quả nên khách vãng lai (trợ lý không đọc được hồ sơ) vẫn được tư vấn đúng. */
 function skinQuestion(analysis: SkinAnalysis): string {
@@ -122,6 +124,7 @@ function ThreadList({
     error,
     onOpen,
     onRemove,
+    page = false,
 }: {
     threads: ChatThreadSummary[];
     activeId: string | null;
@@ -129,6 +132,7 @@ function ThreadList({
     error: string;
     onOpen: (id: string) => void;
     onRemove: (id: string) => void;
+    page?: boolean;
 }) {
     return (
         <>
@@ -138,24 +142,27 @@ function ThreadList({
                 </div>
             ) : null}
             {loading ? (
-                <p className="mt-3 text-xs text-[#7A6A70]">Đang tải danh sách...</p>
+                <p className="mt-3 text-sm text-[#7A6A70]">Đang tải lịch sử…</p>
             ) : null}
             {!loading && !error && !threads.length ? (
-                <p className="mt-3 text-xs text-[#7A6A70]">
-                    Bạn chưa có cuộc trò chuyện nào được lưu.
+                <p className="mt-3 text-sm text-[#7A6A70]">
+                    Chưa có cuộc trò chuyện.
                 </p>
             ) : null}
             <ul className="mt-3 space-y-2">
                 {threads.map((thread) => (
                     <li
                         key={thread.thread_id}
-                        className={`flex items-center gap-2 rounded-2xl border bg-white px-3 py-2 ${
-                            thread.thread_id === activeId ? "border-[#F999B7]" : "border-[#FFD4E1]"
+                        className={`flex items-center gap-2 px-3 py-2 ${
+                            page
+                                ? `rounded-xl ${thread.thread_id === activeId ? "bg-[#F8EAF0]" : "hover:bg-[#F5EFF3]"}`
+                                : `rounded-2xl border bg-white ${thread.thread_id === activeId ? "border-[#F999B7]" : "border-[#FFD4E1]"}`
                         }`}>
                         <button
                             type="button"
                             onClick={() => onOpen(thread.thread_id)}
-                            className="min-w-0 flex-1 text-left">
+                            aria-current={thread.thread_id === activeId ? "true" : undefined}
+                            className="min-w-0 flex-1 rounded-md text-left focus-visible:outline-[#A73458]">
                             <span className="block truncate text-sm font-semibold text-[#2B1B24]">
                                 {thread.title}
                             </span>
@@ -206,7 +213,9 @@ function MessageBubble({
                             className="mb-1 max-h-48 rounded-2xl border border-[#FFD4E1] object-contain"
                         />
                     ) : null}
-                    <div className="rounded-[22px] rounded-br-md bg-[#FFD4E1] px-4 py-3 text-sm leading-relaxed text-[#2B1B24] shadow-sm">
+                    <div className={wide
+                        ? "max-w-full break-words rounded-2xl rounded-br-md bg-[#F9E7EF] px-4 py-2.5 text-base leading-relaxed text-[#35252E]"
+                        : "rounded-[22px] rounded-br-md bg-[#FFD4E1] px-4 py-3 text-sm leading-relaxed text-[#2B1B24] shadow-sm"}>
                         <p className="whitespace-pre-line">{message.text}</p>
                     </div>
                     <span suppressHydrationWarning className="mt-1 px-1 text-[11px] text-[#7A6A70]">
@@ -233,7 +242,9 @@ function MessageBubble({
                     />
                     {message.text ? (
                         <div
-                            className={`${wide ? "max-w-[85%]" : "max-w-[82%]"} rounded-[22px] rounded-bl-md bg-white px-4 py-3 text-sm leading-relaxed text-[#2B1B24] shadow-sm ring-1 ring-[#FFD4E1]/55`}>
+                            className={wide
+                                ? "w-fit max-w-full break-words rounded-2xl rounded-bl-md border border-[#EEE8EC] bg-[#FCFAFB] px-4 py-2.5 text-base leading-relaxed text-[#35252E] sm:max-w-[90%]"
+                                : "max-w-[82%] rounded-[22px] rounded-bl-md bg-white px-4 py-3 text-sm leading-relaxed text-[#2B1B24] shadow-sm ring-1 ring-[#FFD4E1]/55"}>
                             <ChatMarkdown>{message.text}</ChatMarkdown>
                         </div>
                     ) : null}
@@ -280,6 +291,7 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
     const fileRef = useRef<HTMLInputElement | null>(null);
     const addCartItem = useCartStore((state) => state.addItem);
     const role = useAuthStore((state) => state.user?.role);
+    const requireLogin = useRequireLogin();
     const technical = role === "admin" || role === "staff";
     const identityState = useChatIdentity();
     const isCustomer = identityState.status === "ready" && !identityState.identity.isGuest;
@@ -315,11 +327,12 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
         isLoading && !(lastMessage?.role === "bot" && Boolean(lastMessage.text)) && !lastHasSteps;
     const hasUserMessage = messages.some((message) => message.role === "user");
     const busy = isLoading || isRestoring || photoBusy;
+    const visibleMessages = isPage ? messages.filter((message) => message.id !== "intro") : messages;
+    const showWelcome = isPage && !busy && !threadId && visibleMessages.length === 0;
 
-    // Trang trợ lý: màn hình rộng mở sẵn cột "Luồng xử lý"; ?view=skin (từ khung nhỏ) mở ngay phần phân tích da.
+    // ?view=skin từ khung nhỏ mở ngay phần phân tích da.
     useEffect(() => {
         if (!isPage) return;
-        if (window.matchMedia(WIDE_SCREEN).matches) setTraceOpen(true);
         if (new URLSearchParams(window.location.search).get("view") === "skin") setView("skin");
     }, [isPage]);
 
@@ -329,7 +342,7 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
         const onKey = (event: KeyboardEvent) => {
             if (event.key !== "Escape") return;
             setSidebarOpen(false);
-            if (!window.matchMedia(WIDE_SCREEN).matches) setTraceOpen(false);
+            setTraceOpen(false);
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
@@ -510,82 +523,69 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
     if (!isPage && pathname?.startsWith(CHAT_PAGE)) return null;
 
     const navItem =
-        "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[#2B1B24] hover:bg-[#FFF0F5]";
+        "flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[#4D3E46] hover:bg-[#F7EDF2] focus-visible:outline-[#A73458]";
 
     const sidebar = (
         <aside
-            className={`flex w-[280px] shrink-0 flex-col border-r border-[#FFD4E1]/70 bg-white ${
+            id="chat-sidebar"
+            className={`flex w-[min(16rem,88vw)] shrink-0 flex-col border-r border-[#EEE8EC] bg-[#FCFAFB] lg:w-56 ${
                 sidebarOpen
-                    ? "absolute inset-y-0 left-0 z-30 shadow-[12px_0_40px_rgba(43,27,36,0.15)]"
+                    ? "absolute inset-y-0 left-0 z-30 shadow-[12px_0_40px_rgba(43,27,36,0.15)] lg:static lg:shadow-none"
                     : "hidden lg:flex"
             }`}
             aria-label="Cuộc trò chuyện và tiện ích">
-            <div className="flex items-center gap-2 border-b border-[#FFD4E1]/70 px-4 py-4">
-                <AssistantAvatar small />
-                <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[#2B1B24]">LuxBerry Assistant</p>
-                    <p className="text-[11px] text-[#7A6A70]">Tư vấn mỹ phẩm 24/7</p>
-                </div>
+            <div className="flex h-[3.75rem] shrink-0 items-center justify-between border-b border-[#EEE8EC] px-4">
+                <Link href="/" aria-label="Trang chủ LuxBerry" className="inline-flex rounded-md focus-visible:outline-[#A73458]">
+                    <Image src="/Logo_LuxBerry.png" alt="" width={128} height={38} className="h-auto w-28" />
+                </Link>
                 {sidebarOpen ? (
                     <button
                         type="button"
                         onClick={() => setSidebarOpen(false)}
-                        className="ml-auto grid h-8 w-8 place-items-center rounded-full text-[#7A6A70] hover:bg-[#FFF0F5]"
+                        className="grid h-10 w-10 place-items-center rounded-lg text-[#70606A] hover:bg-[#F7EDF2] focus-visible:outline-[#A73458] lg:hidden"
                         aria-label="Đóng thanh bên">
                         <X className="h-4 w-4" />
                     </button>
                 ) : null}
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
                 <button
                     type="button"
                     onClick={handleNewConversation}
-                    className="flex w-full items-center justify-center gap-2 rounded-full bg-[#F999B7] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_18px_rgba(249,153,183,0.35)] transition hover:bg-[#f27fa4]">
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-xl bg-[#F8E7EF] px-3 py-2.5 text-sm font-semibold text-[#942B4E] transition-colors hover:bg-[#F3D9E5] focus-visible:outline-[#A73458]">
                     <MessageSquarePlus className="h-4 w-4" />
                     Cuộc trò chuyện mới
                 </button>
 
-                <nav className="mt-4 space-y-1 text-sm" aria-label="Tiện ích">
+                <nav className="mt-3 space-y-0.5" aria-label="Tiện ích">
                     <button
                         type="button"
                         onClick={openSkin}
                         aria-current={view === "skin" ? "page" : undefined}
                         className={`${navItem} ${view === "skin" ? "bg-[#FFF0F5] font-semibold text-[#B14063]" : ""}`}>
-                        <ScanFace className="h-4 w-4 text-[#F999B7]" />
-                        Phân tích da bằng ảnh
+                        <ScanFace className="h-4 w-4 text-[#A73458]" />
+                        Phân tích da
                     </button>
                     {isCustomer ? (
                         <>
                             <Link href="/account/orders" className={navItem}>
-                                <PackageCheck className="h-4 w-4 text-[#F999B7]" />
+                                <PackageCheck className="h-4 w-4 text-[#A73458]" />
                                 Đơn hàng của tôi
                             </Link>
                             <Link href="/account/appointments" className={navItem}>
-                                <CalendarCheck2 className="h-4 w-4 text-[#F999B7]" />
+                                <CalendarCheck2 className="h-4 w-4 text-[#A73458]" />
                                 Lịch hẹn tư vấn
                             </Link>
                             <button type="button" onClick={() => setShowMemory(true)} className={navItem}>
-                                <Brain className="h-4 w-4 text-[#F999B7]" />
+                                <Brain className="h-4 w-4 text-[#A73458]" />
                                 Trợ lý nhớ gì về bạn
                             </button>
                         </>
                     ) : null}
                 </nav>
 
-                {identityState.status === "ready" && identityState.identity.isGuest ? (
-                    <div className="mt-4 rounded-2xl border border-[#FFD4E1] bg-[#FFF7FA] p-3 text-xs leading-5 text-[#7A6A70]">
-                        Đăng nhập để trợ lý xem đơn hàng, đặt lịch tư vấn và nhớ loại da của bạn.
-                        <Link
-                            href={`/login?redirect=${encodeURIComponent(pathname || "/")}`}
-                            className="mt-2 flex items-center gap-1 font-semibold text-[#B14063] hover:underline">
-                            <LogIn className="h-3.5 w-3.5" />
-                            Đăng nhập
-                        </Link>
-                    </div>
-                ) : null}
-
-                <h2 className="mt-5 text-xs font-bold uppercase tracking-[0.08em] text-[#7A6A70]">
-                    Các cuộc trò chuyện
+                <h2 className="mt-4 border-t border-[#EEE8EC] pt-4 text-sm font-semibold text-[#4D3E46]">
+                    Lịch sử trò chuyện
                 </h2>
                 <ThreadList
                     threads={threads}
@@ -594,20 +594,56 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     error={threadsError}
                     onOpen={handleOpenThread}
                     onRemove={(id) => void removeThread(id)}
+                    page
                 />
             </div>
         </aside>
     );
 
+    const starters = (
+        <div className={isPage ? "mx-auto grid w-fit grid-cols-2 gap-2 text-left sm:flex sm:flex-wrap sm:justify-center" : "grid grid-cols-1 gap-2 sm:grid-cols-2"}>
+            <button
+                type="button"
+                onClick={openSkin}
+                className={isPage ? starterClass : `${chipClass} sm:col-span-2`}>
+                <ScanFace className={`h-4 w-4 shrink-0 ${isPage ? "text-[#A73458]" : "text-[#F999B7]"}`} aria-hidden="true" />
+                <span>Phân tích da bằng ảnh</span>
+            </button>
+            {quickSuggestions.filter((suggestion) => !isPage || !suggestion.compactOnly).map((suggestion) => {
+                const Icon = suggestion.icon;
+                return (
+                    <button
+                        key={suggestion.label}
+                        type="button"
+                        onClick={() => {
+                            if (!suggestion.requiresLogin || requireLogin("orders", { redirectTo: CHAT_PAGE })) {
+                                void send(suggestion.label);
+                            }
+                        }}
+                        disabled={busy}
+                        className={isPage ? starterClass : chipClass}>
+                        <Icon className={`h-4 w-4 shrink-0 ${isPage ? "text-[#A73458]" : "text-[#F999B7]"}`} aria-hidden="true" />
+                        <span>{isPage ? suggestion.pageLabel ?? suggestion.label : suggestion.label}</span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+
     const messageArea = (
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#FFF7FA] px-4 py-4" data-chat-scroll>
-            <div className={`space-y-4 ${wide ? "mx-auto w-full max-w-3xl" : ""}`}>
+        <div
+            className={`min-h-0 overflow-y-auto px-4 py-4 ${isPage ? "focus-visible:outline-[#A73458] focus-visible:-outline-offset-2 sm:px-7 sm:py-6" : "bg-[#FFF7FA]"} ${showWelcome ? "flex-1 lg:flex-initial lg:pb-4" : "flex-1"}`}
+            tabIndex={isPage ? 0 : undefined}
+            role={isPage ? "region" : undefined}
+            aria-label={isPage ? "Nội dung cuộc trò chuyện" : undefined}
+            data-chat-scroll>
+            <div className={`space-y-4 ${isPage ? "mx-auto w-full max-w-5xl" : ""} ${showWelcome ? "flex min-h-full flex-col justify-center" : ""}`}>
                 {isRestoring ? (
                     <p className="text-center text-xs text-[#7A6A70]">
                         Đang tải lại cuộc trò chuyện trước...
                     </p>
                 ) : null}
-                {messages.map((message) => (
+                {visibleMessages.map((message) => (
                     <MessageBubble
                         key={message.id}
                         message={message}
@@ -625,31 +661,28 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     />
                 ) : null}
 
-                {!hasUserMessage && !isRestoring ? (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <button
-                            type="button"
-                            onClick={openSkin}
-                            className={`${chipClass} sm:col-span-2`}>
-                            <ScanFace className="h-4 w-4 shrink-0 text-[#F999B7]" />
-                            <span>Phân tích da bằng ảnh</span>
-                        </button>
-                        {quickSuggestions.map((suggestion) => {
-                            const Icon = suggestion.icon;
-                            return (
-                                <button
-                                    key={suggestion.label}
-                                    type="button"
-                                    onClick={() => void send(suggestion.label)}
-                                    disabled={busy}
-                                    className={chipClass}>
-                                    <Icon className="h-4 w-4 shrink-0 text-[#F999B7]" />
-                                    <span>{suggestion.label}</span>
-                                </button>
-                            );
-                        })}
+                {showWelcome ? (
+                    <div className="py-2 text-center">
+                        <div className="mx-auto grid h-[4.5rem] w-[4.5rem] place-items-center rounded-[1.75rem] bg-white shadow-[0_4px_18px_rgba(128,47,79,0.08)] ring-1 ring-[#F3E1EB] sm:h-[5.25rem] sm:w-[5.25rem]">
+                            <Image
+                                src="/mascots/flash-sale-cat.png"
+                                alt=""
+                                width={1312}
+                                height={1199}
+                                sizes="(min-width: 640px) 68px, 60px"
+                                className="h-auto w-[60px] sm:w-[68px]"
+                            />
+                        </div>
+                        <h2 className="mt-5 text-2xl font-semibold leading-tight tracking-[-0.035em] text-[#30232B] sm:text-[2rem]">
+                            Bạn muốn chăm da thế nào?
+                        </h2>
+                        <p className="mx-auto mb-5 mt-2 max-w-[25rem] text-base leading-relaxed text-[#6F6069]">
+                            Hỏi về mỹ phẩm, cách chăm da hoặc phân tích da bằng ảnh.
+                        </p>
+                        {starters}
                     </div>
                 ) : null}
+                {!isPage && !hasUserMessage && !isRestoring ? starters : null}
 
                 {isWaitingForText || photoBusy ? (
                     <div className="flex items-center gap-2" role="status">
@@ -682,32 +715,37 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
     );
 
     const skinArea = (
-        <div className="flex min-h-0 flex-1 flex-col bg-[#FFF7FA]">
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#FFD4E1]/70 bg-white px-4 py-2.5">
-                <button
-                    type="button"
-                    onClick={() => setView("chat")}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-sm font-semibold text-[#7A6A70] transition hover:bg-[#FFF0F5] hover:text-[#B14063] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F999B7]">
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                    Quay lại trò chuyện
-                </button>
-                {skinResult ? (
+        <section
+            className="min-h-0 flex-1 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#FDF2F7_0%,white_64%)] px-4 pb-4 pt-3 focus-visible:outline-[#A73458] focus-visible:-outline-offset-2 sm:px-7 sm:pb-8 sm:pt-5"
+            tabIndex={0}
+            aria-labelledby="chat-skin-title"
+            data-skin-scroll>
+            <div className="mx-auto w-full max-w-4xl">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                     <button
                         type="button"
-                        onClick={askAboutSkin}
-                        disabled={busy}
-                        className="inline-flex items-center gap-2 rounded-full bg-[#F999B7] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_18px_rgba(249,153,183,0.35)] transition hover:bg-[#f27fa4] disabled:opacity-60">
-                        <Sparkles className="h-4 w-4" aria-hidden="true" />
-                        Tư vấn theo kết quả này
+                        onClick={() => setView("chat")}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-[#62515C] transition-colors hover:bg-[#F8EAF0] hover:text-[#A73458] focus-visible:outline-[#A73458]">
+                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                        Quay lại trò chuyện
                     </button>
-                ) : null}
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-5" data-skin-scroll>
-                <div className="mx-auto w-full max-w-3xl">
-                    <SkinStudio key={skinKey} variant="embedded" onResult={handleSkinResult} />
+                    {skinResult ? (
+                        <button
+                            type="button"
+                            onClick={askAboutSkin}
+                            disabled={busy}
+                            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#A73458] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#952A4B] focus-visible:outline-[#A73458] focus-visible:outline-offset-2 disabled:opacity-60">
+                            <Sparkles className="h-4 w-4" aria-hidden="true" />
+                            Tư vấn theo kết quả này
+                        </button>
+                    ) : null}
                 </div>
+                <h2 id="chat-skin-title" className="mb-4 mt-3 text-center text-2xl font-semibold leading-tight tracking-[-0.035em] text-[#30232B] sm:mb-5 sm:mt-5 sm:text-[2rem]">
+                    Phân tích da bằng ảnh
+                </h2>
+                <SkinStudio key={skinKey} variant="embedded" onResult={handleSkinResult} />
             </div>
-        </div>
+        </section>
     );
 
     const historyArea = (
@@ -733,10 +771,13 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
     );
 
     const composer = (
-        <footer className="shrink-0 border-t border-[#FFD4E1]/70 bg-white px-4 py-3">
+        <footer className={isPage
+            ? "shrink-0 px-3 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-7 sm:pb-4"
+            : "shrink-0 border-t border-[#FFD4E1]/70 bg-white px-4 py-3"}>
             <div
-                className={`flex items-center gap-2 rounded-full border border-[#FFD4E1] bg-[#FFF7FA] px-2 py-2 shadow-inner ${
-                    wide ? "mx-auto w-full max-w-3xl" : ""
+                className={`flex items-center gap-2 border p-1.5 ${isPage
+                    ? `mx-auto w-full rounded-2xl border-[#E5DCE2] bg-white focus-within:border-[#B95274] ${showWelcome ? "max-w-[52rem] shadow-[0_5px_22px_rgba(116,50,75,0.06)]" : "max-w-5xl"}`
+                    : "rounded-full border-[#FFD4E1] bg-[#FFF7FA] px-2 py-2 shadow-inner"
                 }`}>
                 <input
                     ref={fileRef}
@@ -752,7 +793,10 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     type="button"
                     onClick={() => fileRef.current?.click()}
                     disabled={busy}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#7A6A70] transition hover:bg-white hover:text-[#F999B7] disabled:opacity-50"
+                    className={`grid shrink-0 place-items-center transition-colors disabled:opacity-50 ${isPage
+                        ? "h-10 w-10 rounded-xl text-[#67545F] hover:bg-[#F8EDF3] focus-visible:outline-[#A73458]"
+                        : "h-9 w-9 rounded-full text-[#7A6A70] hover:bg-white hover:text-[#F999B7]"
+                    }`}
                     aria-label="Gửi ảnh sản phẩm để tìm sản phẩm giống"
                     title="Tìm sản phẩm bằng ảnh">
                     <ImagePlus className="h-5 w-5" />
@@ -763,7 +807,7 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     maxLength={2000}
                     placeholder="Nhập tin nhắn của bạn..."
                     aria-label="Tin nhắn cho trợ lý"
-                    className="min-w-0 flex-1 bg-transparent text-sm text-[#2B1B24] outline-none placeholder:text-[#7A6A70]"
+                    className={`min-w-0 flex-1 bg-transparent text-[#2B1B24] outline-none placeholder:text-[#7A6A70] ${isPage ? "text-base" : "text-sm"}`}
                     onKeyDown={(event) => {
                         if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                             event.preventDefault();
@@ -775,14 +819,17 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     type="button"
                     onClick={() => void send(input)}
                     disabled={busy || !input.trim()}
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#F999B7] text-white shadow-[0_12px_22px_rgba(249,153,183,0.35)] transition hover:scale-105 hover:bg-[#f27fa4] focus:outline-none focus:ring-2 focus:ring-[#FFD4E1] disabled:cursor-not-allowed disabled:opacity-55"
+                    className={`grid h-10 w-10 shrink-0 place-items-center text-white transition-colors disabled:cursor-not-allowed ${isPage
+                        ? "rounded-xl bg-[#A73458] hover:bg-[#952A4B] focus-visible:outline-[#A73458] focus-visible:outline-offset-2 disabled:bg-[#F2E8ED] disabled:text-[#806A77]"
+                        : "rounded-full bg-[#F999B7] shadow-[0_12px_22px_rgba(249,153,183,0.35)] hover:bg-[#f27fa4] focus:outline-none focus:ring-2 focus:ring-[#FFD4E1] disabled:opacity-55"
+                    }`}
                     aria-label="Gửi tin nhắn">
                     <Send className="h-4 w-4" />
                 </button>
             </div>
-            <div className="mt-2 flex items-center justify-center gap-1.5 text-[11px] text-[#7A6A70]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#F999B7]" />
-                <span>Trợ lý AI có thể nhầm, hãy kiểm tra lại thông tin quan trọng</span>
+            <div className={`mt-2 flex items-center justify-center gap-1.5 text-center text-[#7A6A70] ${isPage ? "text-xs" : "text-[11px]"}`}>
+                {isPage ? null : <ShieldCheck className="h-3.5 w-3.5 text-[#F999B7]" />}
+                <span>Thông tin từ AI có thể sai. Hãy kiểm tra lại khi cần.</span>
             </div>
         </footer>
     );
@@ -790,24 +837,31 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
     // Trang trợ lý: đây là tiêu đề chính của trang. Khung nổi nằm trên mọi trang nên không dùng h1.
     const Title = isPage ? "h1" : "h2";
     const header = (
-        <header className="flex shrink-0 items-center justify-between gap-3 bg-gradient-to-r from-[#F999B7] to-[#FFD4E1] px-4 py-3 text-white">
-            <div className="flex min-w-0 items-center gap-3">
-                {wide ? (
+        <header className={`flex shrink-0 items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-5 ${isPage
+            ? "min-h-[3.75rem] border-b border-[#EEE8EC] bg-white text-[#30232B]"
+            : "min-h-[4rem] bg-gradient-to-r from-[#F999B7] to-[#FFD4E1] text-white"
+        }`}>
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                {isPage ? (
                     <button
                         type="button"
                         onClick={() => setSidebarOpen(true)}
-                        className={`${iconButton} lg:hidden`}
-                        aria-label="Mở thanh bên">
-                        <PanelLeft className="h-5 w-5" />
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#5D4B56] hover:bg-[#F8EDF3] focus-visible:outline-[#A73458] lg:hidden"
+                        aria-label="Mở thanh bên"
+                        aria-expanded={sidebarOpen}
+                        aria-controls="chat-sidebar">
+                        <PanelLeft className="h-5 w-5" aria-hidden="true" />
                     </button>
                 ) : null}
-                <AssistantAvatar small={wide} />
+                {!isPage ? <AssistantAvatar /> : null}
                 <div className="min-w-0">
-                    <Title className="truncate text-base font-bold leading-tight">LuxBerry Assistant</Title>
-                    <div className="mt-1 flex items-center gap-1.5 text-xs font-medium text-white/95">
-                        <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.2)]" />
-                        Đang hoạt động
-                    </div>
+                    <Title className="truncate text-base font-bold leading-tight">{isPage ? "Trợ lý LuxBerry" : "LuxBerry Assistant"}</Title>
+                    {isPage ? <IdentityBar state={identityState} inline /> : (
+                        <div className="mt-1 flex items-center gap-1.5 text-xs font-medium text-white/95">
+                            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_3px_rgba(52,211,153,0.2)]" />
+                            Đang hoạt động
+                        </div>
+                    )}
                 </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -815,10 +869,11 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     <button
                         type="button"
                         onClick={() => setTraceOpen((open) => !open)}
+                        aria-label="Luồng xử lý"
                         aria-expanded={traceOpen}
                         aria-controls="chat-trace-panel"
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-white/60 ${
-                            traceOpen ? "bg-white text-[#B14063]" : "bg-white/20 text-white hover:bg-white/30"
+                        className={`inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg border border-[#EEE4EA] px-2.5 text-sm font-medium transition-colors focus-visible:outline-[#A73458] ${
+                            traceOpen ? "bg-[#F8EAF0] text-[#A73458]" : "text-[#62515C] hover:bg-[#FAF1F6]"
                         }`}>
                         <Workflow className="h-4 w-4" aria-hidden="true" />
                         <span className="hidden sm:inline">Luồng xử lý</span>
@@ -870,15 +925,16 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
         <>
             <button
                 type="button"
-                aria-label="Đóng luồng xử lý"
-                className="fixed inset-0 z-[55] bg-[#2B1B24]/30 xl:hidden"
+                aria-hidden="true"
+                tabIndex={-1}
+                className="absolute inset-0 z-40 bg-[#2B1B24]/20 xl:hidden"
                 onClick={() => setTraceOpen(false)}
             />
             <aside
                 id="chat-trace-panel"
                 aria-label="Luồng xử lý"
-                className="fixed inset-y-0 right-0 z-[60] flex w-[min(24rem,92vw)] flex-col bg-white shadow-[-12px_0_40px_rgba(43,27,36,0.18)] animate-in slide-in-from-right-8 duration-300 motion-reduce:animate-none xl:static xl:z-auto xl:w-[22rem] xl:shrink-0 xl:border-l xl:border-[#FFD4E1]/70 xl:shadow-none">
-                <div className="flex h-14 shrink-0 items-center justify-between border-b border-[#FFD4E1]/70 px-4">
+                className="absolute inset-y-0 right-0 z-50 flex w-[min(22rem,92vw)] flex-col bg-white shadow-[-12px_0_40px_rgba(43,27,36,0.15)] xl:static xl:z-auto xl:w-[19rem] xl:shrink-0 xl:border-l xl:border-[#EEE8EC] xl:shadow-none">
+                <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#EEE8EC] px-4">
                     <h2 className="flex items-center gap-2 text-sm font-bold text-[#2B1B24]">
                         <Workflow className="h-4 w-4 text-[#F999B7]" aria-hidden="true" />
                         Luồng xử lý
@@ -903,23 +959,26 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
     const mainColumn = (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {header}
-            <IdentityBar state={identityState} />
-            {center}
-            {isPage && view === "skin" ? null : composer}
+            {isPage ? null : <IdentityBar state={identityState} />}
+            <div className={`flex min-h-0 flex-1 flex-col ${isPage && view === "chat" && showWelcome ? "bg-[radial-gradient(ellipse_at_center,#FDF2F7_0%,white_68%)] lg:justify-center" : ""}`}>
+                {center}
+                {isPage && view === "skin" ? null : composer}
+            </div>
         </div>
     );
 
     if (isPage) {
         return (
             <section
-                className="relative flex min-h-0 w-full flex-1 overflow-hidden bg-white sm:rounded-[24px] sm:border sm:border-[#FFD4E1] sm:shadow-[0_20px_60px_rgba(43,27,36,0.1)]"
+                className="relative isolate flex min-h-0 w-full flex-1 overflow-hidden bg-white"
                 role="region"
-                aria-label="LuxBerry Assistant"
+                aria-label="Trợ lý LuxBerry"
                 data-chat-mode="page">
                 {sidebarOpen ? (
                     <button
                         type="button"
-                        aria-label="Đóng thanh bên"
+                        aria-hidden="true"
+                        tabIndex={-1}
                         className="absolute inset-0 z-20 bg-[#2B1B24]/20 lg:hidden"
                         onClick={() => setSidebarOpen(false)}
                     />

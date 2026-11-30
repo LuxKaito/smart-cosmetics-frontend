@@ -1,24 +1,36 @@
 "use client";
 
 import { ChevronDown, Clock, Mail, MapPin, Phone } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import { ALL_PRODUCTS_HREF } from "../../lib/catalogLinks";
 import { useId, useState, type ReactNode } from "react";
 import { useShopInfo } from "../../hooks/useShopInfo";
+import { fetchProductCategories } from "../../services/productService";
 import { toTelHref } from "../../services/shopService";
 import { SHOP_SOCIAL_KEYS } from "../../types/settings";
 import { SOCIAL_LINKS } from "./shopIcons";
+import { type LoginReason, useRequireLogin } from "../auth/LoginPromptProvider";
+import {
+    fetchHomeBestSellers,
+    HOME_STALE_TIME_MS,
+    homeQueryKeys,
+    rankSubcategories,
+    selectFeaturedCategories,
+} from "../home/homeQueries";
+
+type FooterLink = { href: string; label: string; loginReason?: LoginReason };
 
 // Chỉ link tới route có thật trong src/app.
-const LINK_COLUMNS: Array<{ title: string; links: Array<{ href: string; label: string }> }> = [
+const LINK_COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
     {
         title: "Chăm sóc khách hàng",
         links: [
             { href: "/policies/returns", label: "Chính sách đổi trả" },
-            { href: "/account/orders", label: "Đơn hàng của tôi" },
-            { href: "/account/vouchers", label: "Voucher của tôi" },
-            { href: "/account/appointments", label: "Lịch hẹn tư vấn" },
+            { href: "/account/orders", label: "Đơn hàng của tôi", loginReason: "orders" },
+            { href: "/account/vouchers", label: "Voucher của tôi", loginReason: "voucher" },
+            { href: "/account/appointments", label: "Lịch hẹn tư vấn", loginReason: "appointmentHistory" },
         ],
     },
     {
@@ -35,15 +47,34 @@ const LINK_COLUMNS: Array<{ title: string; links: Array<{ href: string; label: s
         links: [
             { href: "/skin", label: "Phân tích da" },
             { href: "/chatbot", label: "Trợ lý LuxBerry" },
-            { href: "/favorites", label: "Sản phẩm yêu thích" },
-            { href: "/account", label: "Tài khoản" },
+            { href: "/favorites", label: "Sản phẩm yêu thích", loginReason: "favorites" },
+            { href: "/account", label: "Tài khoản", loginReason: "account" },
         ],
     },
 ];
 
-export default function Footer() {
-    const { data: shopInfo } = useShopInfo();
+export default function Footer({ featuredLinks }: { featuredLinks?: FooterLink[] }) {
+    const { data: shopInfo, isPending } = useShopInfo();
     const shop = shopInfo?.shop;
+    const curated = shop?.featuredCategories;
+    const needsFallback = featuredLinks === undefined && !isPending && !curated?.length;
+    const { data: categoryTree } = useQuery({
+        queryKey: homeQueryKeys.categories,
+        queryFn: fetchProductCategories,
+        staleTime: HOME_STALE_TIME_MS,
+        enabled: needsFallback,
+    });
+    const { data: bestSellers } = useQuery({
+        queryKey: homeQueryKeys.bestSellers,
+        queryFn: fetchHomeBestSellers,
+        staleTime: HOME_STALE_TIME_MS,
+        enabled: needsFallback,
+    });
+    const featured = featuredLinks ?? selectFeaturedCategories(
+        curated,
+        needsFallback && bestSellers ? rankSubcategories(bestSellers, categoryTree) : [],
+        needsFallback ? categoryTree : undefined,
+    );
     const socials = shop
         ? SHOP_SOCIAL_KEYS.flatMap((key) => {
               const href = shop.socials[key];
@@ -55,20 +86,20 @@ export default function Footer() {
 
     return (
         <footer data-site-footer className="mt-12 border-t border-[#FFD4E1] bg-[#FFF5F8] text-[#2B1B24]">
-            <div className="mx-auto grid w-[min(1280px,calc(100%-30px))] gap-x-8 gap-y-2 py-7 md:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] md:gap-y-6">
-                <section className="mb-4 md:mb-0" aria-label="Thông tin cửa hàng">
-                    <Link href="/" aria-label="Về trang chủ" className="inline-block">
+            <div className="mx-auto grid w-[min(1320px,calc(100%-30px))] gap-x-6 gap-y-2 py-8 md:grid-cols-4 md:gap-y-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_repeat(2,minmax(0,1fr))] xl:gap-x-8">
+                <section className="mb-4 min-w-0 md:col-span-full md:mb-0 xl:col-span-1" aria-label="Thông tin cửa hàng">
+                    <Link href="/" aria-label="Về trang chủ" className="inline-block max-w-full">
                         <Image
                             src="/Logo_LuxBerry.png"
                             alt="LuxBerry"
-                            width={240}
-                            height={66}
-                            sizes="146px"
-                            className="h-10 w-auto"
+                            width={260}
+                            height={72}
+                            sizes="(min-width: 768px) 260px, 220px"
+                            className="h-auto w-[220px] max-w-full md:w-[260px]"
                         />
                     </Link>
-                    {shop?.name ? <p className="mt-3 text-base font-bold">{shop.name}</p> : null}
-                    <ul className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-[#5B5260]">
+                    {shop?.name ? <p className="mt-3 text-lg font-bold">{shop.name}</p> : null}
+                    <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-[#5B5260]">
                         {shop?.address ? (
                             <FooterContact icon={MapPin}>{shop.address}</FooterContact>
                         ) : null}
@@ -113,6 +144,7 @@ export default function Footer() {
                     ) : null}
                 </section>
 
+                {featured.length > 0 && <FooterLinkColumn title="Danh mục nổi bật" links={featured} />}
                 {LINK_COLUMNS.map((column) => (
                     <FooterLinkColumn key={column.title} {...column} />
                 ))}
@@ -148,10 +180,11 @@ function FooterLinkColumn({
     links,
 }: {
     title: string;
-    links: Array<{ href: string; label: string }>;
+    links: FooterLink[];
 }) {
     const [open, setOpen] = useState(false);
     const listId = useId();
+    const requireLogin = useRequireLogin();
 
     return (
         <nav aria-label={title} className="border-t border-[#FFE3EC] md:border-0">
@@ -174,10 +207,17 @@ function FooterLinkColumn({
             </h3>
             <ul
                 id={listId}
-                className={`${open ? "block" : "hidden"} space-y-2 pb-3 text-[13px] text-[#5B5260] md:mt-3 md:block md:pb-0`}>
+                className={`${open ? "block" : "hidden"} space-y-2 pb-3 text-sm leading-snug text-[#5B5260] md:mt-3 md:block md:pb-0`}>
                 {links.map((link) => (
                     <li key={link.href}>
-                        <Link href={link.href} className="hover:text-[#D84478]">
+                        <Link
+                            href={link.href}
+                            className="hover:text-[#D84478]"
+                            onNavigate={(event) => {
+                                if (link.loginReason && !requireLogin(link.loginReason, { redirectTo: link.href })) {
+                                    event.preventDefault();
+                                }
+                            }}>
                             {link.label}
                         </Link>
                     </li>

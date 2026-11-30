@@ -57,6 +57,11 @@ export interface Product {
     usageInstructions?: string;
     skin_type?: string;
     volume?: string;
+    /**
+     * Nhãn phân loại ("Dung tích", "Màu sắc", "Màu sắc / Dung tích"…) hiện trước tên biến thể: "Dung tích: 15ml". null /
+     * thiếu = "Phân loại" (đọc qua `variantLabelOf`).
+     */
+    variant_label?: string | null;
     origin?: string;
     rating?: number;
     review_count?: number;

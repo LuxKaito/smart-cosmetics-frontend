@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import LoginPromptButton from "../auth/LoginPromptButton";
 import { LogIn, UserRoundCheck } from "lucide-react";
 import { useAuthStore } from "../../stores/authStore";
 import {
@@ -54,10 +53,8 @@ export function useChatIdentity(): IdentityState {
     return state;
 }
 
-export default function IdentityBar({ state }: { state: IdentityState }) {
-    const pathname = usePathname();
+export default function IdentityBar({ state, inline = false }: { state: IdentityState; inline?: boolean }) {
     const isLoggedIn = useAuthStore((state) => Boolean(state.user));
-    const loginHref = `/login?redirect=${encodeURIComponent(pathname || "/")}`;
 
     let content;
     if (state.status === "checking") {
@@ -69,7 +66,7 @@ export default function IdentityBar({ state }: { state: IdentityState }) {
             <span className="flex min-w-0 items-center gap-1.5">
                 <UserRoundCheck className="h-3.5 w-3.5 shrink-0 text-[#F999B7]" aria-hidden="true" />
                 <span className="truncate">
-                    Đang trò chuyện bằng tài khoản{" "}
+                    {inline ? "" : "Đang trò chuyện bằng tài khoản "}
                     <strong className="font-semibold text-[#2B1B24]">
                         {state.identity.fullName || state.identity.customerId}
                     </strong>
@@ -79,26 +76,28 @@ export default function IdentityBar({ state }: { state: IdentityState }) {
     } else if (isLoggedIn) {
         // Tài khoản nhân viên / quản trị không có mã khách: trợ lý trả lời như với khách vãng lai.
         content = (
-            <span>Tài khoản này không phải tài khoản khách hàng, trợ lý trả lời như với khách vãng lai.</span>
+            <span>{inline ? "Chế độ khách" : "Tài khoản này không phải tài khoản khách hàng, trợ lý trả lời như với khách vãng lai."}</span>
         );
     } else {
         content = (
             <span className="flex flex-wrap items-center gap-x-1.5">
-                <span>Bạn đang chat với tư cách khách.</span>
-                <Link
-                    href={loginHref}
+                <span>{inline ? "Chế độ khách" : "Bạn đang chat với tư cách khách."}</span>
+                <LoginPromptButton
+                    reason="chat"
                     className="inline-flex items-center gap-1 font-semibold text-[#B14063] hover:underline">
-                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    {inline ? null : <LogIn className="h-3.5 w-3.5" aria-hidden="true" />}
                     Đăng nhập
-                </Link>
-                <span>để trợ lý xem đơn hàng và lịch hẹn của bạn.</span>
+                </LoginPromptButton>
+                {inline ? null : <span>để trợ lý xem đơn hàng và lịch hẹn của bạn.</span>}
             </span>
         );
     }
 
     return (
         <div
-            className="shrink-0 border-b border-[#FFD4E1]/70 bg-white px-4 py-2 text-[11px] leading-4 text-[#7A6A70]"
+            className={inline
+                ? "mt-1 text-xs leading-snug text-[#70606A]"
+                : "shrink-0 border-b border-[#FFD4E1]/70 bg-white px-4 py-2 text-[11px] leading-4 text-[#7A6A70]"}
             aria-live="polite"
             data-testid="chat-identity">
             {content}

@@ -85,7 +85,7 @@ function ZaloIcon({ size = 24, ...props }: LucideProps) {
                 textAnchor="middle"
                 fontSize="7.4"
                 fontWeight="800"
-                fontFamily="Arial, sans-serif"
+                fontFamily="inherit"
                 fill="currentColor">
                 Zalo
             </text>

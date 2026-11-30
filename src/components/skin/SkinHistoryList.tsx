@@ -8,7 +8,6 @@ import {
     capitalize,
     formatSkinDate,
     photoLabel,
-    SKIN_LOGIN_HREF,
 } from "../../lib/skin/labels";
 import {
     deleteSkinAnalysis,
@@ -16,6 +15,7 @@ import {
     SkinApiError,
 } from "../../services/skinService";
 import { useAuthStore } from "../../stores/authStore";
+import LoginPromptButton from "../auth/LoginPromptButton";
 import type { SkinHistoryItem } from "../../types/skin";
 import {
     SKIN_BTN_GHOST,
@@ -154,12 +154,12 @@ export default function SkinHistoryList({
                     giờ. Đăng nhập để các lần phân tích được lưu vào tài khoản
                     và xem lại ở đây.
                 </p>
-                <Link
-                    href={SKIN_LOGIN_HREF}
+                <LoginPromptButton
+                    reason="skin"
                     className={`mt-4 ${SKIN_BTN_PRIMARY}`}>
                     <LogIn className="h-4 w-4" aria-hidden="true" />
                     Đăng nhập
-                </Link>
+                </LoginPromptButton>
             </section>
         );
     }

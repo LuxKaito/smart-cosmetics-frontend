@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
     CalendarCheck2,
@@ -16,7 +15,7 @@ import {
 import { toast } from "sonner";
 import Footer from "../layout/Footer";
 import Header from "../layout/Header";
-import { fetchMe, logoutUser } from "../../services/authService";
+import { logoutUser } from "../../services/authService";
 import { useCartStore } from "../../stores/cartStore";
 
 const accountLinks = [
@@ -40,27 +39,6 @@ export default function AccountLayout({
     const pathname = usePathname();
     const router = useRouter();
     const refreshCart = useCartStore((state) => state.refresh);
-    const [authState, setAuthState] = useState<
-        "checking" | "allowed" | "redirecting"
-    >("checking");
-
-    useEffect(() => {
-        let mounted = true;
-        void fetchMe()
-            .then(() => {
-                if (mounted) setAuthState("allowed");
-            })
-            .catch(() => {
-                if (mounted) setAuthState("redirecting");
-                router.replace(
-                    `/login?redirect=${encodeURIComponent(pathname || "/account")}`,
-                );
-            });
-        return () => {
-            mounted = false;
-        };
-    }, [pathname, router]);
-
     const handleLogout = async () => {
         router.replace("/");
         try {
@@ -72,21 +50,6 @@ export default function AccountLayout({
             await refreshCart();
         }
     };
-
-    if (authState !== "allowed") {
-        return (
-            <div className="min-h-screen bg-[#FFF7FA] text-[#2B1B24]">
-                <Header />
-                <main className="mx-auto max-w-6xl px-4 py-8">
-                    <div className="animate-pulse rounded-[24px] border border-[#F4DEE6] bg-white p-8 shadow-[0_10px_30px_rgba(249,153,183,0.1)]">
-                        <div className="h-6 w-48 rounded bg-[#FFF0F5]" />
-                        <div className="mt-5 h-40 rounded-2xl bg-[#FFF7FA]" />
-                    </div>
-                </main>
-                <Footer />
-            </div>
-        );
-    }
 
     return (
         <div className="min-h-screen bg-[#FFF7FA] text-[#2B1B24]">

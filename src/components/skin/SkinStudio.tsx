@@ -37,6 +37,8 @@ import {
     SKIN_BTN_PRIMARY,
     SKIN_BTN_SECONDARY,
     SKIN_CARD,
+    SKIN_COMPACT_CARD,
+    SKIN_COMPACT_PRIMARY,
     SkinMessage,
     SkinSpinner,
 } from "./SkinUi";
@@ -83,7 +85,7 @@ function analyzeErrorText(error: unknown): string {
 
 /** Luồng "Phân tích da": chọn / chụp 1–3 ảnh -> gửi phân tích -> câu hỏi -> kết quả (routine dựng khi khách bấm).
  *  `variant="page"` (trang /skin): có lịch sử phân tích, bố cục hai cột ở màn rộng, cuộn cả cửa sổ.
- *  `variant="embedded"` (trong trang trợ lý): một cột, không có lịch sử, cuộn vùng chứa gần nhất có
+ *  `variant="embedded"` (trong trang trợ lý): bố cục gọn, không có lịch sử, cuộn vùng chứa gần nhất có
  *  `data-skin-scroll` (không có thì cuộn chính khối này vào tầm nhìn). */
 export default function SkinStudio({
     variant = "page",
@@ -331,22 +333,25 @@ export default function SkinStudio({
     // luôn trong bản nhúng, thanh dính ở đáy màn hình / vùng cuộn; màn rộng của trang là hàng cuối của thẻ.
     const ctaBarClass = page
         ? "mt-5 border-t border-[#FFE5ED] pt-4 sm:flex sm:items-center sm:justify-between sm:gap-4 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-5 max-sm:-mb-5 max-sm:rounded-b-[24px] max-sm:bg-white/95 max-sm:px-5 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:pt-3 max-sm:backdrop-blur-sm"
-        : "sticky bottom-0 z-10 -mx-5 -mb-5 mt-5 rounded-b-[24px] border-t border-[#FFE5ED] bg-white/95 px-5 pb-4 pt-3 backdrop-blur-sm sm:flex sm:items-center sm:justify-between sm:gap-4 md:-mx-6 md:-mb-6 md:px-6 md:pb-6";
+        : "mt-5 border-t border-[#EEE4EA] py-3 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:bg-white/95 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:backdrop-blur-sm sm:flex sm:items-center sm:justify-between sm:gap-4";
+    const sectionClass = page ? SKIN_CARD : SKIN_COMPACT_CARD;
 
     return (
         <div ref={rootRef} className="space-y-5">
-            <div className="rounded-[24px] bg-white px-2 py-4 shadow-[0_10px_30px_rgba(249,153,183,0.12)] sm:px-6">
-                <SkinStepper current={STEP_OF_PHASE[phase]} />
+            <div className={page
+                ? "rounded-[24px] bg-white px-2 py-4 shadow-[0_10px_30px_rgba(249,153,183,0.12)] sm:px-6"
+                : "mx-auto max-w-[32rem] rounded-2xl bg-[#FCF8FA] p-1 ring-1 ring-[#EEE4EA]"}>
+                <SkinStepper current={STEP_OF_PHASE[phase]} compact={!page} />
             </div>
 
             {phase === "pick" ? (
-                <section className={SKIN_CARD} aria-labelledby="skin-pick">
+                <section className={page ? SKIN_CARD : "sm:px-1"} aria-labelledby="skin-pick">
                     <h2
                         id="skin-pick"
-                        className="m-0 text-xl font-bold text-[#2B1B24]">
+                        className={page ? "m-0 text-xl font-bold text-[#2B1B24]" : "sr-only"}>
                         Chụp ảnh khuôn mặt
                     </h2>
-                    <p className="mt-1 text-sm text-[#7A6A70]">
+                    <p className={page ? "mt-1 text-sm text-[#7A6A70]" : "mx-auto max-w-lg text-center text-sm leading-relaxed text-[#6F6069]"}>
                         1 ảnh nhìn thẳng là đủ, thêm góc nghiêng để rõ hơn.
                     </p>
 
@@ -354,33 +359,37 @@ export default function SkinStudio({
                         className={
                             page
                                 ? "mt-4 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8"
-                                : "mt-4"
+                                : "mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-6"
                         }>
                         <div className="min-w-0">
                             <ul
                                 aria-label="Mẹo chụp ảnh"
-                                className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+                                className={page
+                                    ? "m-0 grid list-none grid-cols-3 gap-2 p-0"
+                                    : "m-0 flex list-none flex-wrap items-center justify-center gap-x-4 gap-y-1.5 p-0 lg:justify-start"}>
                                 {TIPS.map(({ icon: Icon, title, detail }) => (
                                     <li
                                         key={title}
-                                        className={`flex flex-col items-center gap-1.5 rounded-2xl bg-[#FFF7FA] px-1.5 py-2.5 text-center ${
-                                            page
-                                                ? "sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left"
-                                                : ""
-                                        }`}>
-                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#B14063]">
+                                        className={page
+                                            ? "flex flex-col items-center gap-1.5 rounded-2xl bg-[#FFF7FA] px-1.5 py-2.5 text-center sm:flex-row sm:gap-2.5 sm:px-3 sm:text-left"
+                                            : "flex items-center gap-1.5"}>
+                                        <span className={page
+                                            ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#B14063]"
+                                            : "grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#F8EEF3] text-[#A73458]"}>
                                             <Icon
-                                                className="h-[18px] w-[18px]"
+                                                className={page ? "h-[18px] w-[18px]" : "h-3.5 w-3.5"}
                                                 aria-hidden="true"
                                             />
                                         </span>
                                         <span className="min-w-0">
-                                            <span className="block text-xs font-bold leading-tight text-[#2B1B24] sm:text-sm">
+                                            <span className={page ? "block text-xs font-bold leading-tight text-[#2B1B24] sm:text-sm" : "text-xs font-medium text-[#5A3C4B] sm:text-sm"}>
                                                 {title}
                                             </span>
-                                            <span className="mt-0.5 block text-[11px] leading-tight text-[#7A6A70] sm:text-xs">
-                                                {detail}
-                                            </span>
+                                            {page ? (
+                                                <span className="mt-0.5 block text-[11px] leading-tight text-[#7A6A70] sm:text-xs">
+                                                    {detail}
+                                                </span>
+                                            ) : null}
                                         </span>
                                     </li>
                                 ))}
@@ -389,6 +398,7 @@ export default function SkinStudio({
                             <div className="mt-4">
                                 <PhotoPicker
                                     items={items}
+                                    compact={!page}
                                     onAddFiles={handleFiles}
                                     onOpenCamera={() => setCameraOpen(true)}
                                     onRemove={handleRemove}
@@ -446,11 +456,12 @@ export default function SkinStudio({
                             className={
                                 page
                                     ? "mt-5 lg:mt-0 lg:border-l lg:border-[#FFE5ED] lg:pl-8"
-                                    : "mt-5"
+                                    : "mt-4 lg:mt-10"
                             }>
                             <KeepPhotosChoice
                                 checked={keepPhotos}
                                 onChange={setKeepPhotos}
+                                compact={!page}
                             />
                             <p className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-[#7A6A70]">
                                 <ShieldCheck
@@ -484,7 +495,9 @@ export default function SkinStudio({
                             type="button"
                             onClick={() => void submit()}
                             disabled={!canSubmit}
-                            className={`${SKIN_BTN_PRIMARY} min-h-12 w-full text-base sm:w-auto sm:min-w-[14rem]`}>
+                            className={page
+                                ? `${SKIN_BTN_PRIMARY} min-h-12 w-full text-base sm:w-auto sm:min-w-[14rem]`
+                                : `${SKIN_COMPACT_PRIMARY} w-full sm:w-auto sm:min-w-40`}>
                             <ScanFace className="h-5 w-5" aria-hidden="true" />
                             Phân tích da
                         </button>
@@ -494,7 +507,7 @@ export default function SkinStudio({
 
             {phase === "analyzing" ? (
                 <section
-                    className={`${SKIN_CARD} text-center`}
+                    className={`${sectionClass} text-center`}
                     role="status"
                     aria-live="polite">
                     {previewImage ? (
@@ -533,7 +546,7 @@ export default function SkinStudio({
             ) : null}
 
             {phase === "questions" && analysis ? (
-                <section className={SKIN_CARD}>
+                <section className={sectionClass}>
                     <div
                         className={
                             page
@@ -574,6 +587,7 @@ export default function SkinStudio({
                             key={analysis.analysis_id}
                             analysis={analysis}
                             keepPhotos={keepPhotos}
+                            compact={!page}
                             onKeepPhotosChange={setKeepPhotos}
                             onDone={handleAnswered}
                         />
@@ -596,12 +610,13 @@ export default function SkinStudio({
                         analysis={analysis}
                         result={analysis.result}
                         localPhotos={sentPhotos}
+                        compact={!page}
                         onChange={setAnalysis}
                         onDeleted={handleReportDeleted}
                         onRestart={reset}
                     />
                 ) : (
-                    <section className={SKIN_CARD}>
+                    <section className={sectionClass}>
                         <SkinMessage>
                             Chưa có kết quả cho lần này. Bạn phân tích lại nhé.
                         </SkinMessage>

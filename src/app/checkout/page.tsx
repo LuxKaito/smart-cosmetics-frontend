@@ -217,16 +217,7 @@ export default function CheckoutPage() {
     const [selectedAddress, setSelectedAddress] =
         useState<AddressSuggestion | null>(null);
 
-    // Tải lại hẳn trang thì người dùng chưa có trong bộ nhớ: đợi AuthHydrator hỏi xong /auth/me rồi mới kết luận
-    // là chưa đăng nhập; còn dữ liệu thanh toán thì tải khi người dùng có mặt (ngay lúc vào trang, hoặc sau /auth/me).
-    const sessionChecked = useAuthStore((state) => state.sessionChecked);
     const authUserKey = useAuthStore((state) => state.user?._id || state.user?.email || "");
-
-    useEffect(() => {
-        if (!sessionChecked) return;
-        const user = getCurrentUser();
-        if (!user?._id && !user?.email) router.replace("/login?redirect=/checkout");
-    }, [router, sessionChecked]);
 
     useEffect(() => {
         const user = getCurrentUser();
@@ -1001,8 +992,10 @@ export default function CheckoutPage() {
                                             key={cartLineKey(item.productId, item.variantId)}
                                             className="rounded-2xl border border-[#FFD4E1] p-3">
                                             <p className="text-sm font-semibold">{item.name}</p>
-                                            {variantLine(item.variantTitle) ? (
-                                                <p className="mt-0.5 text-xs text-[#7A6A70]">{variantLine(item.variantTitle)}</p>
+                                            {variantLine(item.variantTitle, item.variantLabel) ? (
+                                                <p className="mt-0.5 text-xs text-[#7A6A70]">
+                                                    {variantLine(item.variantTitle, item.variantLabel)}
+                                                </p>
                                             ) : null}
                                             {item.isFlashSale ? <FlashSaleTag className="mt-1" /> : null}
                                             <p className="mt-1 text-xs text-[#7A6A70]">

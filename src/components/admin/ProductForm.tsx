@@ -12,6 +12,7 @@ import {
     type AdminProductFormPayload,
 } from "../../services/adminProductService";
 import { getApiErrorInfo } from "../../lib/errors";
+import { DEFAULT_VARIANT_LABEL, variantLabelSelectOptions } from "../../lib/variantLabel";
 import ImageUploadField from "./ImageUploadField";
 import ProductVariantsTable from "./product/ProductVariantsTable";
 import {
@@ -61,6 +62,8 @@ const productSchema = z
         detailDescription: z.string().trim().optional(),
         ingredients: z.string().trim().optional(),
         usage_instructions: z.string().trim().optional(),
+        // Nhãn phân loại; "" = tự động (khách thấy "Phân loại"), gửi lên là null.
+        variantLabel: z.string().trim().optional(),
         isActive: z.boolean().default(true),
     })
     .superRefine((values, context) => {
@@ -208,6 +211,7 @@ export default function ProductForm({
             detailDescription: "",
             ingredients: "",
             usage_instructions: "",
+            variantLabel: "",
             isActive: true,
         },
     });
@@ -241,6 +245,7 @@ export default function ProductForm({
             detailDescription: initialValue?.detailDescription || "",
             ingredients: initialValue?.ingredients || "",
             usage_instructions: initialValue?.usage_instructions || initialValue?.usageInstructions || "",
+            variantLabel: initialValue?.variant_label?.trim() || "",
             isActive: initialValue?.isActive ?? true,
         });
     }, [initialValue, open, reset]);
@@ -256,6 +261,9 @@ export default function ProductForm({
     const level2Options = childrenOf(level1Options, watch("category_level_1"));
     const level3Options = childrenOf(level2Options, watch("category_level_2"));
     const level4Options = childrenOf(level3Options, watch("category_level_3"));
+    const currentVariantLabel = watch("variantLabel") || "";
+    // Nhãn đang lưu mà không có trong danh sách chọn (VD "Dung tích / Mùi hương" do script điền) vẫn phải hiện đúng.
+    const variantLabelChoices = variantLabelSelectOptions(initialValue?.variant_label);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B1B24]/35 p-4">
@@ -323,6 +331,8 @@ export default function ProductForm({
                                 detailDescription: values.detailDescription || "",
                                 ingredients: values.ingredients || "",
                                 usage_instructions: values.usage_instructions || "",
+                                // Luôn gửi: null = tự động ("Phân loại").
+                                variantLabel: values.variantLabel || null,
                                 isActive: values.isActive,
                             };
                             await onSubmit({
@@ -465,6 +475,20 @@ export default function ProductForm({
                                 placeholder="VD: Làm sạch da"
                             />
                         </Field>
+                        <Field
+                            label="Tên phân loại"
+                            hint={`Chữ đứng trước tên phân loại ở trang sản phẩm, giỏ, đơn: "${currentVariantLabel || DEFAULT_VARIANT_LABEL}: ${
+                                variantRows?.[0]?.title || "50ml"
+                            }".`}>
+                            <select {...register("variantLabel")} className={inputClass}>
+                                <option value="">Tự động ({DEFAULT_VARIANT_LABEL})</option>
+                                {variantLabelChoices.map((label) => (
+                                    <option key={label} value={label}>
+                                        {label}
+                                    </option>
+                                ))}
+                            </select>
+                        </Field>
                         {variantMode || variantsLoading ? null : (
                             <>
                                 <Field label="Giá bán" error={errors.sale_price?.message}>
@@ -526,6 +550,7 @@ export default function ProductForm({
                         <p className="rounded-2xl bg-[#FFF7FA] px-4 py-3 text-sm text-[#7A6A70]">Đang tải phân loại của sản phẩm...</p>
                     ) : variantMode ? (
                         <ProductVariantsTable
+                            variantLabel={currentVariantLabel || null}
                             rows={variantRows ?? []}
                             onChange={changeVariantRows}
                             errors={variantErrors.rows}

@@ -225,7 +225,7 @@ export default function TactileButton({
                         ? "0 4px 12px rgba(185, 87, 118, 0.08)"
                         : "0 6px 16px rgba(185, 87, 118, 0.16)",
                     boxSizing: "border-box",
-                    fontFamily: "var(--font-site, inherit)",
+                    fontFamily: "inherit",
                     fontSize: size === "compact" ? 13 : 14,
                     fontWeight: 700,
                     lineHeight: 1.2,

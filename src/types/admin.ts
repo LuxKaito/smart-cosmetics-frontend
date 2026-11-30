@@ -120,6 +120,8 @@ export interface AdminProductPayload {
     usage_instructions?: string;
     skin_type?: string;
     volume?: string;
+    /** Nhãn phân loại ("Dung tích", "Màu sắc"…); null = tự động (khách thấy "Phân loại"). Thiếu = giữ nguyên. */
+    variantLabel?: string | null;
     origin?: string;
     isActive?: boolean;
 }

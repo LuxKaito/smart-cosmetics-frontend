@@ -20,6 +20,8 @@ export interface StaffOrder {
         /** Biến thể đã đặt; null ở đơn cũ trước khi có biến thể. */
         variant_id?: string | null;
         variant_title?: string | null;
+        /** Nhãn phân loại lúc đặt ("Dung tích"); null ở đơn cũ = "Phân loại". */
+        variant_label?: string | null;
     }>;
     shippingAddress?: {
         fullName: string;

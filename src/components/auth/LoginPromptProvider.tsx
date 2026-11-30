@@ -16,7 +16,9 @@ import { useAuthStore } from "../../stores/authStore";
 const FLASH_SALE_CAT = uiImage("/mascots/flash-sale-cat.png");
 
 /** Các chức năng cần tài khoản; mỗi chức năng có một câu giải thích riêng để khách hiểu vì sao nên đăng nhập. */
-export type LoginReason = "favorites" | "review" | "booking" | "voucher" | "checkout" | "orders" | "chat" | "account";
+export type LoginReason =
+    | "favorites" | "review" | "booking" | "appointmentHistory" | "voucher"
+    | "checkout" | "orders" | "chat" | "skin" | "account" | "admin";
 
 export interface LoginPromptContent {
     /** Mặc định "Thành viên LuxBerry". */
@@ -25,14 +27,13 @@ export interface LoginPromptContent {
 }
 
 export interface RequireLoginOptions {
-    /** Trang muốn quay lại sau khi đăng nhập; mặc định là trang hiện tại (đường dẫn + query). */
+    /** Trang muốn quay lại sau khi đăng nhập; mặc định là URL hiện tại. */
     redirectTo?: string;
 }
 
 /**
- * Trả về true khi đã đăng nhập (người gọi làm tiếp); chưa đăng nhập thì mở hộp mời đăng nhập và trả về false.
- * Bấm lúc trang vừa tải, khi /auth/me chưa trả lời: trả về false và chỉ hiện hộp nếu kết quả là chưa đăng nhập
- * (đã đăng nhập thì hộp không hiện, khách bấm lại là được).
+ * Trả về true khi đã có người dùng trong store. Nếu chưa, mở hộp ngay và trả về false.
+ * Nếu phiên đang được kiểm tra và sau đó xác nhận đã đăng nhập, hộp sẽ tự đóng.
  */
 export type RequireLogin = (reason: LoginReason | LoginPromptContent, options?: RequireLoginOptions) => boolean;
 
@@ -42,14 +43,18 @@ const REASON_MESSAGES: Record<LoginReason, string> = {
     favorites: "Đăng nhập để lưu sản phẩm yêu thích và xem lại trên mọi thiết bị.",
     review: "Đăng nhập để viết đánh giá cho sản phẩm bạn đã mua.",
     booking: "Đăng nhập để xác nhận lịch hẹn tư vấn, lựa chọn của bạn vẫn được giữ nguyên.",
+    appointmentHistory: "Đăng nhập để xem và quản lý các lịch hẹn tư vấn của bạn.",
     voucher: "Đăng nhập để lưu voucher và dùng ngay khi thanh toán.",
     checkout: "Đăng nhập để thanh toán nhanh hơn, giỏ hàng của bạn vẫn được giữ nguyên.",
     orders: "Đăng nhập để xem và theo dõi các đơn hàng của bạn.",
     chat: "Đăng nhập để trợ lý xem đơn hàng, lịch hẹn và nhớ loại da của bạn.",
-    account: "Đăng nhập để quản lý thông tin, voucher và lịch hẹn của bạn.",
+    skin: "Đăng nhập để lưu kết quả phân tích da vào tài khoản và xem lại trong lịch sử.",
+    account: "Đăng nhập để quản lý thông tin, đơn hàng, voucher và lịch hẹn của bạn.",
+    admin: "Đăng nhập bằng tài khoản quản trị hoặc nhân viên để tiếp tục.",
 };
 
 interface PromptState {
+    pathname: string;
     title: string;
     message: string;
     redirect: string;
@@ -72,7 +77,6 @@ export default function LoginPromptProvider({ children }: { children: ReactNode 
     const [mounted, setMounted] = useState(false);
     const pathname = usePathname();
     const isLoggedIn = useAuthStore((state) => Boolean(state.user));
-    const sessionChecked = useAuthStore((state) => state.sessionChecked);
 
     useEffect(() => setMounted(true), []);
 
@@ -80,18 +84,21 @@ export default function LoginPromptProvider({ children }: { children: ReactNode 
         // Đọc store lúc bấm, không qua closure: hàm này giữ nguyên suốt đời provider.
         if (useAuthStore.getState().user) return true;
         const content = typeof reason === "string" ? { message: REASON_MESSAGES[reason] } : reason;
-        const current = `${window.location.pathname}${window.location.search}`;
+        const { pathname, search, hash } = window.location;
         setPrompt({
+            pathname,
             title: content.title || DEFAULT_TITLE,
             message: content.message,
             // Chỉ nhận đường dẫn nội bộ; giá trị lạ thì quay về trang chủ.
-            redirect: safeRedirectPath(options?.redirectTo ?? current, "/"),
+            redirect: safeRedirectPath(options?.redirectTo ?? `${pathname}${search}${hash}`, "/"),
         });
         return false;
     }, []);
 
     // Đổi trang (Back, bấm link trong hộp) hoặc vừa đăng nhập xong (/auth/me trả về sau cú bấm): hộp không còn cần.
-    useEffect(() => setPrompt(null), [pathname]);
+    useEffect(() => {
+        setPrompt((current) => current?.pathname === pathname ? current : null);
+    }, [pathname]);
     useEffect(() => {
         if (isLoggedIn) setPrompt(null);
     }, [isLoggedIn]);
@@ -101,10 +108,8 @@ export default function LoginPromptProvider({ children }: { children: ReactNode 
             {children}
             {mounted
                 ? createPortal(
-                      // Người dùng chỉ nằm trong bộ nhớ: tải lại trang thì user = null cho tới khi /auth/me trả lời.
-                      // Chờ kết quả đó để người đã đăng nhập không thấy hộp nháy lên rồi tắt.
                       <LoginPromptDialog
-                          prompt={sessionChecked && !isLoggedIn ? prompt : null}
+                          prompt={!isLoggedIn && prompt?.pathname === pathname ? prompt : null}
                           onClose={() => setPrompt(null)}
                       />,
                       document.body,
@@ -119,6 +124,20 @@ export function useRequireLogin(): RequireLogin {
     const requireLogin = useContext(LoginPromptContext);
     if (!requireLogin) throw new Error("useRequireLogin phải nằm trong LoginPromptProvider (AppProviders).");
     return requireLogin;
+}
+
+export function useLoginPromptOnGuest(reason: LoginReason, enabled = true) {
+    const pathname = usePathname();
+    const user = useAuthStore((state) => state.user);
+    const sessionChecked = useAuthStore((state) => state.sessionChecked);
+    const requireLogin = useRequireLogin();
+    const isGuest = sessionChecked && !user;
+
+    useEffect(() => {
+        if (enabled && isGuest) requireLogin(reason);
+    }, [enabled, isGuest, pathname, reason, requireLogin]);
+
+    return { user, sessionChecked };
 }
 
 function LoginPromptDialog({ prompt, onClose }: { prompt: PromptState | null; onClose: () => void }) {

@@ -23,7 +23,14 @@ import { collectionHref } from "../../lib/catalogLinks";
 import { canOptimizeImage } from "../../lib/images";
 import { resolveDisplayPricing } from "../../lib/flashSale";
 import { isVariantSellable, shownVariants } from "../../lib/variantSelection";
-import { getVariantErrorMessage, getVariantLabel, sellsByVariant, variantStock } from "../../lib/variants";
+import {
+    getVariantErrorMessage,
+    getVariantLabel,
+    sellsByVariant,
+    variantLabelInSentence,
+    variantLabelOf,
+    variantStock,
+} from "../../lib/variants";
 import { useCurrentFlashSale, useFlashWindowOpen } from "../../hooks/useFlashSale";
 import { removeFavoriteProduct, saveFavoriteProduct } from "../../services/favoriteService";
 import { formatShopMoney, toTelHref } from "../../services/shopService";
@@ -120,6 +127,9 @@ export default function ProductOverview({ product, images, initialVariantId = nu
         return variants.map((variant, index) => ({ variant, index })).filter(({ variant }) => visible.has(variant));
     }, [byVariant, variants, selectedVariant?.variant_id]);
     const pricedVariant = byVariant ? selectedVariant : undefined;
+    // Nhãn phân loại của sản phẩm ("Dung tích", "Màu sắc"…; chưa chọn: "Phân loại") và dạng viết thường giữa câu.
+    const variantLabel = variantLabelOf(product);
+    const variantLabelText = variantLabelInSentence(product.variant_label);
 
     // Giá theo biến thể đang chọn (backend mới: giá biến thể đã là giá flash nếu biến thể đó còn suất), không thì theo
     // sản phẩm. Flash sale: tin dữ liệu server lúc dựng trang, sau đó tự về giá thường khi `ends_at` qua theo đồng hồ đã
@@ -156,9 +166,9 @@ export default function ProductOverview({ product, images, initialVariantId = nu
     const soldOutReason = !soldOut
         ? ""
         : pricedVariant && !isVariantSellable(pricedVariant)
-          ? `Phân loại "${getVariantLabel(pricedVariant)}" không bán lẻ (hàng tặng / mẫu thử). Bạn hãy chọn phân loại khác.`
+          ? `${variantLabel} "${getVariantLabel(pricedVariant)}" không bán lẻ (hàng tặng / mẫu thử). Bạn hãy chọn ${variantLabelText} khác.`
           : pricedVariant && variants.length > 1
-          ? `Phân loại "${getVariantLabel(pricedVariant)}" đang tạm hết hàng. Bạn hãy chọn phân loại khác.`
+          ? `${variantLabel} "${getVariantLabel(pricedVariant)}" đang tạm hết hàng. Bạn hãy chọn ${variantLabelText} khác.`
           : "Sản phẩm đang tạm hết hàng.";
     const soldCount = Number(product.soldCount || 0);
     const rating = Number(product.rating || 0);
@@ -211,6 +221,7 @@ export default function ProductOverview({ product, images, initialVariantId = nu
                 // Sản phẩm nhiều biến thể phải gửi biến thể (thiếu: 400 VARIANT_REQUIRED).
                 variantId: pricedVariant?.variant_id ?? null,
                 variantTitle: pricedVariant?.variant_title ?? null,
+                variantLabel: product.variant_label ?? null,
                 name: product.name,
                 price: salePrice,
                 originalPrice: originalPrice ?? undefined,
@@ -220,8 +231,7 @@ export default function ProductOverview({ product, images, initialVariantId = nu
                 stock,
             });
             if (!goToCheckout) toast.success("Đã thêm sản phẩm vào giỏ hàng.");
-            // "Mua ngay" khi chưa đăng nhập: hàng đã vào giỏ; mời đăng nhập rồi đi thẳng tới thanh toán, thay vì để
-            // trang thanh toán tự đẩy sang /login.
+            // "Mua ngay" khi chưa đăng nhập: hàng đã vào giỏ; hộp đăng nhập giữ đường dẫn tới thanh toán.
             else if (requireLogin("checkout", { redirectTo: "/checkout" })) router.push("/checkout");
         } catch (error) {
             toast.error(
@@ -361,7 +371,7 @@ export default function ProductOverview({ product, images, initialVariantId = nu
                             onClick={() => selectVariant(flashVariant, variants.indexOf(flashVariant))}
                             className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#FFF0F5] px-3 py-1.5 text-[13px] font-bold text-[#B14063] ring-1 ring-[#F9C4D5] hover:bg-[#FFE3EC]">
                             <Zap size={14} aria-hidden="true" />
-                            Đang flash sale ở phân loại {getVariantLabel(flashVariant)}
+                            Đang flash sale ở {variantLabelText} {getVariantLabel(flashVariant)}
                         </button>
                     ) : null}
 
@@ -407,9 +417,9 @@ export default function ProductOverview({ product, images, initialVariantId = nu
                     {variants.length ? (
                         <fieldset className="mt-5">
                             <legend className="mb-2 text-sm font-bold text-[#2B1B24]">
-                                Phân loại
+                                {variantLabel}
                                 {selectedVariant ? (
-                                    <span className="ml-1 font-normal text-[#7A6A70]">: {getVariantLabel(selectedVariant)}</span>
+                                    <span className="font-normal text-[#7A6A70]">: {getVariantLabel(selectedVariant)}</span>
                                 ) : null}
                             </legend>
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -419,6 +429,11 @@ export default function ProductOverview({ product, images, initialVariantId = nu
                                     // Hàng tặng, tester, mã chưa giá: chip mờ "Không bán", không chọn được.
                                     const notForSale = !isVariantSellable(variant);
                                     const selected = key === selectedVariantKey;
+                                    const chipTitle = notForSale
+                                        ? `${getVariantLabel(variant)} (không bán)`
+                                        : available
+                                          ? getVariantLabel(variant)
+                                          : `${getVariantLabel(variant)} (hết hàng)`;
                                     return (
                                         <button
                                             key={key}
@@ -426,13 +441,8 @@ export default function ProductOverview({ product, images, initialVariantId = nu
                                             // Bán theo biến thể: biến thể hết hàng vẫn chọn được để xem giá; nút mua khoá.
                                             disabled={notForSale || (!byVariant && !available)}
                                             aria-pressed={selected}
-                                            title={
-                                                notForSale
-                                                    ? `${getVariantLabel(variant)} (không bán)`
-                                                    : available
-                                                      ? getVariantLabel(variant)
-                                                      : `${getVariantLabel(variant)} (hết hàng)`
-                                            }
+                                            aria-label={`${variantLabel}: ${chipTitle}`}
+                                            title={chipTitle}
                                             onClick={() => selectVariant(variant, index)}
                                             className={`flex min-h-11 items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[13px] leading-tight transition-colors ${
                                                 selected
@@ -604,7 +614,7 @@ export default function ProductOverview({ product, images, initialVariantId = nu
                         </strong>
                         {soldOut ? (
                             <span className="block truncate text-[11px] font-semibold text-[#B14063]">
-                                {pricedVariant && variants.length > 1 ? "Phân loại này tạm hết hàng" : "Tạm hết hàng"}
+                                {pricedVariant && variants.length > 1 ? `${variantLabel} này tạm hết hàng` : "Tạm hết hàng"}
                             </span>
                         ) : originalPrice ? (
                             <span className="block text-[11px] text-[#9A8890] line-through">{formatCurrency(originalPrice)}</span>

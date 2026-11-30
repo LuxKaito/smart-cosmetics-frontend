@@ -7,15 +7,17 @@ const STEPS = ["Chụp ảnh", "Trả lời nhanh", "Kết quả"] as const;
 export default function SkinStepper({
     current,
     className = "",
+    compact = false,
 }: {
     /** Bước đang làm, đếm từ 0. */
     current: number;
     className?: string;
+    compact?: boolean;
 }) {
     return (
         <ol
             aria-label="Các bước phân tích da"
-            className={`m-0 grid list-none grid-cols-3 p-0 ${className}`}>
+            className={`m-0 grid list-none grid-cols-3 p-0 ${compact ? "gap-1" : ""} ${className}`}>
             {STEPS.map((label, index) => {
                 const done = index < current;
                 const active = index === current;
@@ -23,8 +25,10 @@ export default function SkinStepper({
                     <li
                         key={label}
                         aria-current={active ? "step" : undefined}
-                        className="relative flex flex-col items-center text-center">
-                        {index > 0 ? (
+                        className={compact
+                            ? `flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-1 text-center sm:gap-2 ${active ? "bg-[#F5E4ED]" : ""}`
+                            : "relative flex flex-col items-center text-center"}>
+                        {index > 0 && !compact ? (
                             // Vạch nối từ tâm vòng trước tới tâm vòng này; nằm dưới vòng tròn.
                             <span
                                 aria-hidden="true"
@@ -39,7 +43,9 @@ export default function SkinStepper({
                         ) : null}
                         <span
                             aria-hidden="true"
-                            className={`relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold transition-colors duration-300 motion-reduce:transition-none ${
+                            className={compact
+                                ? `grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${active || done ? "bg-[#A73458] text-white" : "bg-white text-[#70606A]"}`
+                                : `relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold transition-colors duration-300 motion-reduce:transition-none ${
                                 done
                                     ? "bg-[#F999B7] text-white"
                                     : active
@@ -47,13 +53,15 @@ export default function SkinStepper({
                                       : "border-2 border-[#FFD4E1] bg-white text-[#7A6A70]"
                             }`}>
                             {done ? (
-                                <Check className="h-4 w-4" strokeWidth={3} />
+                                <Check className={compact ? "h-3 w-3" : "h-4 w-4"} strokeWidth={3} />
                             ) : (
                                 index + 1
                             )}
                         </span>
                         <span
-                            className={`mt-2 px-1 text-xs leading-tight sm:text-sm ${
+                            className={compact
+                                ? `text-xs leading-tight sm:text-sm ${active ? "font-semibold text-[#902A4E]" : "font-medium text-[#70606A]"}`
+                                : `mt-2 px-1 text-xs leading-tight sm:text-sm ${
                                 active
                                     ? "font-bold text-[#2B1B24]"
                                     : done

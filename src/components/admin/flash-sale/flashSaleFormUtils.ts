@@ -72,6 +72,8 @@ export interface FlashSaleFormRow {
     /** Biến thể được gắn suất; null = chưa biết (dòng mới chờ tra sản phẩm) thì máy chủ dùng biến thể mặc định. */
     variant_id: string | null;
     variant_title: string | null;
+    /** Nhãn phân loại của sản phẩm ("Dung tích"); null / thiếu = "Phân loại". */
+    variant_label?: string | null;
     /** Biến thể đã lưu (null với dòng mới): đổi biến thể thì catalog kiểm tồn kho lại như dòng mới. */
     saved_variant_id: string | null;
     /** Giá bán thường của biến thể được gắn suất (giá flash phải thấp hơn). */
@@ -114,6 +116,7 @@ export const toFormValues = (detail: AdminFlashSaleDetail | null): FlashSaleForm
         image_url: item.image_url,
         variant_id: item.variant_id,
         variant_title: item.variant_title,
+        variant_label: item.variant_label ?? null,
         saved_variant_id: item.variant_id,
         regular_price: item.regular_price,
         flash_price: String(item.flash_price || ""),
@@ -163,6 +166,7 @@ export function applyVariantData(row: FlashSaleFormRow, product: Product | undef
         ...row,
         variant_id: variant.variant_id ?? row.variant_id,
         variant_title: variant.variant_title || getVariantLabel(variant),
+        variant_label: product?.variant_label ?? row.variant_label ?? null,
         regular_price: Number(variant.sale_price || 0) || row.regular_price,
         stock: variantStock(variant),
     };

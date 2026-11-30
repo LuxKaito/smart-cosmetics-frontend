@@ -4,6 +4,7 @@ import { collectionHref, collectionSlugOf, type CollectionSummary } from "../../
 import { getDiscountPercent } from "../../lib/pricing";
 import { fetchHomeProducts } from "../../services/productService";
 import type { Product } from "../../types/product";
+import type { ShopFeaturedCategory } from "../../types/settings";
 
 /** Trình duyệt coi dữ liệu trang chủ là mới trong 5 phút (không gọi lại ngay sau khi nhận từ server). */
 export const HOME_STALE_TIME_MS = 5 * 60_000;
@@ -243,6 +244,30 @@ export function rankSubcategories(products: Product[], tree?: CategoryTree | nul
             };
         })
         .sort((a, b) => b.soldCount - a.soldCount || b.products.length - a.products.length);
+}
+
+/** Danh mục do admin chọn, hoặc tối đa 8 danh mục tự chọn theo lượt bán. */
+export function selectFeaturedCategories(
+    curated: ShopFeaturedCategory[] | undefined,
+    ranked: SubcategoryGroup[],
+    tree?: CategoryTree,
+) {
+    if (curated?.length) {
+        return curated.map(({ label, icon_url, collection }) => ({
+            label,
+            image: icon_url ?? undefined,
+            href: collectionHref(collection),
+        }));
+    }
+
+    if (ranked.length) {
+        return ranked.slice(0, 8).map(({ subcategory, image, href }) => ({ label: subcategory, image, href }));
+    }
+
+    return (tree?.categories ?? []).slice(0, 8).map((category) => ({
+        label: category,
+        href: productsHref({ category }, tree?.collections),
+    }));
 }
 
 /**

@@ -122,41 +122,42 @@ export default function CollectionListing({ slug, collection }: CollectionListin
     const title =
         (!isAll && collection?.name) || (filters.search ? "Kết quả tìm kiếm" : collection?.name || "Tất cả sản phẩm");
     const trail = isAll ? [] : (collection?.breadcrumb ?? []);
+    const breadcrumbs: { name: string; href?: string }[] = [
+        { name: "Trang chủ", href: "/" },
+        { name: "Tất cả sản phẩm", href: ALL_PRODUCTS_HREF },
+        ...trail.map((item) => ({ name: item.name, href: collectionHref(item.slug) })),
+    ];
+    if (filters.brands.length > 0) {
+        breadcrumbs.push({ name: "Thương hiệu" }, { name: filters.brands.join(", ") });
+    }
     const children = collection?.children ?? [];
     // Danh mục con giữ bộ lọc thương hiệu, giá, sắp xếp đang chọn (về trang 1).
     const childQuery = new URLSearchParams(buildCatalogSearch({ ...filters, page: 1 }));
 
     return (
         <>
-            <nav className="mb-4 flex min-w-0 items-center gap-2 text-[13px] text-[#85727B]" aria-label="Đường dẫn">
-                <Link href="/" className="shrink-0 hover:text-[#D84478]">
-                    Trang chủ
-                </Link>
-                <span aria-hidden="true">›</span>
-                {trail.length ? (
-                    <Link href={ALL_PRODUCTS_HREF} className="shrink-0 hover:text-[#D84478]">
-                        Sản phẩm
-                    </Link>
-                ) : (
-                    <span className="font-semibold text-[#2B1B24]">Sản phẩm</span>
-                )}
-                {trail.map((item, index) => {
-                    const last = index === trail.length - 1;
-                    return (
-                        <span key={item.slug} className={`flex min-w-0 items-center gap-2 ${last ? "" : "shrink-0"}`}>
-                            <span aria-hidden="true">›</span>
-                            {last ? (
-                                <span className="truncate font-semibold text-[#2B1B24]" aria-current="page">
-                                    {item.name}
-                                </span>
-                            ) : (
-                                <Link href={collectionHref(item.slug)} className="hover:text-[#D84478]">
-                                    {item.name}
-                                </Link>
-                            )}
-                        </span>
-                    );
-                })}
+            <nav className="mb-4 text-[13px] text-[#85727B]" aria-label="Đường dẫn">
+                <ol className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    {breadcrumbs.map(({ name, href }, index) => {
+                        const last = index === breadcrumbs.length - 1;
+                        return (
+                            <li key={index} className="flex min-w-0 max-w-full items-center gap-2">
+                                {index > 0 ? <span aria-hidden="true">›</span> : null}
+                                {last ? (
+                                    <span className="min-w-0 break-words font-semibold text-[#2B1B24]" aria-current="page">
+                                        {name}
+                                    </span>
+                                ) : href ? (
+                                    <Link href={href} className="min-w-0 break-words hover:text-[#D84478]">
+                                        {name}
+                                    </Link>
+                                ) : (
+                                    <span>{name}</span>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ol>
             </nav>
 
             <ProductSection

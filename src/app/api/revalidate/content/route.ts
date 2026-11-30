@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ revalidated: false, message: "Không có quyền cập nhật nội dung." }, { status: 403 });
     }
 
-    revalidateTag(CONTENT_CACHE_TAG);
+    // This is a Route Handler, so use revalidateTag with immediate expiration.
+    revalidateTag(CONTENT_CACHE_TAG, { expire: 0 });
     return NextResponse.json({ revalidated: true });
 }
