@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 // Bộ lọc của các trang danh sách quản trị nằm trên URL (chép cách làm `use-url-param` / `use-page-param` của CN1N):
 // chia sẻ được link, mở một dòng rồi bấm Back là về đúng bộ lọc. Ghi bằng `history.pushState` / `replaceState`
-// (Next 15 tự cập nhật `useSearchParams`), không qua `router.push` để khỏi gọi lại server chỉ vì đổi một tham số.
+// (Next tự cập nhật `useSearchParams`), không qua `router.push` để khỏi gọi lại server chỉ vì đổi một tham số.
 
 type Patch = Record<string, string | number | null | undefined>;
 

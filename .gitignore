@@ -18,6 +18,8 @@ pnpm-debug.log*
 .env.development.local
 .env.test.local
 .env.production.local
+# bản chạy thật (mẫu: .env.production.example)
+.env.production
 
 # typescript
 *.tsbuildinfo

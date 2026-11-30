@@ -4,7 +4,7 @@
   <img src="public/Logo_LuxBerry.png" alt="LuxBerry logo" width="140" />
 </p>
 
-Giao diện cửa hàng mỹ phẩm LuxBerry: trang khách hàng, trang nhân viên (`/staff`), trang quản trị (`/admin`) và trợ lý AI (`/chatbot`, `/skin`). Next.js 15 (App Router) + React 18 + TypeScript + Tailwind CSS, React Query, react-hook-form + zod.
+Giao diện cửa hàng mỹ phẩm LuxBerry: trang khách hàng, trang quản trị dùng chung cho quản trị viên và nhân viên (`/admin`, module hiện theo quyền) và trợ lý AI (`/chatbot`, `/skin`). Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS 3, React Query, react-hook-form + zod 4. Bản chạy thật: https://luxberry.id.vn.
 
 Một trong ba repository của LuxBerry:
 
@@ -14,15 +14,14 @@ Một trong ba repository của LuxBerry:
 | **smart-cosmetics-frontend** (repo này) | Giao diện web, chỉ gọi BFF |
 | [smart-cosmetics-chatbot](https://github.com/LuxKaito/smart-cosmetics-chatbot) | Dịch vụ AI (FastAPI, LangGraph), nằm sau BFF |
 
-Trình duyệt chỉ gọi BFF của backend. Frontend không giữ số liệu viết cứng: thông tin cửa hàng (địa chỉ, hotline, email, phí giao hàng, ngưỡng miễn phí giao, COD / SePay, giờ nhận lịch, 5 ô cam kết, mạng xã hội, dòng chữ chạy…) lấy từ `GET /api/v1/shop`, admin sửa ở `/admin/settings`; trang chủ, menu lấy từ API sản phẩm và nội dung; "Chính sách đổi trả" là bài loại `POLICY`.
+Trình duyệt chỉ gọi BFF của backend. Frontend không giữ số liệu viết cứng: thông tin cửa hàng (địa chỉ, hotline, email, phí giao hàng, ngưỡng miễn phí giao, COD / SePay, giờ nhận lịch, 5 ô cam kết, mạng xã hội, dòng chữ chạy…) lấy từ `GET /api/v1/shop`, admin sửa ở `/admin/settings`; trang chủ, menu lấy từ API sản phẩm và nội dung; "Chính sách đổi trả" (`/policies/returns`) và "Chính sách bảo mật" (`/policies/privacy`) là bài loại `POLICY`.
 
 ## Trang chính
 
 | Khu vực | Route |
 |---|---|
 | Khách | `/`, `/products`, `/cart`, `/checkout`, `/checkout/payment?orderId=DH…` (mã QR SePay: nội dung chuyển khoản `LB…`, đếm ngược, nút "Huỷ thanh toán"), `/appointments/new` (đặt lịch tư vấn), `/account/*` (đơn hàng, lịch hẹn `/account/appointments`, voucher, địa chỉ), `/appointments/<mã>`, `/chatbot`, `/skin` |
-| Nhân viên | `/staff`, `/staff/orders` (chi tiết đơn có khối thanh toán và nút "Đã hoàn tiền"), `/staff/appointments` (lịch hẹn theo ngày), `/staff/customers` |
-| Quản trị | `/admin/overview`, `/admin/products`, `/admin/vouchers`, `/admin/users`, `/admin/content`, `/admin/payments` (đối soát SePay), `/admin/settings` (Cài đặt cửa hàng) |
+| Quản trị và nhân viên | `/admin` (tổng quan), `/admin/orders` (chi tiết đơn có khối thanh toán và nút "Đã hoàn tiền"), `/admin/appointments` (lịch hẹn), `/admin/customers`, `/admin/products`, `/admin/flash-sales`, `/admin/vouchers`, `/admin/users`, `/admin/content`, `/admin/payments` (đối soát SePay), `/admin/settings` (Cài đặt cửa hàng). `/staff/*` cũ chuyển hướng sang `/admin/*` |
 
 Lịch hẹn tư vấn (đặt trên web hay trong chat) đều nằm ở dịch vụ `booking` của backend; frontend gọi `/api/v1/appointments/*` và `/api/v1/staff/appointments`. Bản đồ đầy đủ: `docs/frontend-rules/PAGE_MAP.md`.
 

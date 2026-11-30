@@ -1,0 +1,52 @@
+# Bản chạy thật của frontend LuxBerry (https://luxberry.id.vn) trên máy chủ, sau Cloudflare Tunnel.
+# Chạy SAU backend (mạng cosmetics-net và BFF đã có):
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# Luôn kèm --env-file: build args (NEXT_PUBLIC_*) lấy từ đó; `env_file:` chỉ đưa biến vào container lúc chạy.
+# Không mở cổng ra máy chủ: cloudflared (compose của backend, cùng mạng cosmetics-net) gọi http://frontend:3000.
+name: luxberry-frontend
+
+services:
+  frontend:
+    image: cosmetics/frontend:prod
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Nhúng vào mã lúc build: đổi giá trị thì phải build lại image.
+        # Cùng origin với website (Cloudflare chuyển luxberry.id.vn/api/v1/* vào BFF) nên cookie đăng nhập là cookie cùng site.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://luxberry.id.vn/api/v1}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://luxberry.id.vn}
+    container_name: cosmetics-frontend
+    restart: unless-stopped
+    # ENV_FILE chỉ để kiểm tra cú pháp bằng file mẫu (ENV_FILE=.env.production.example ... config -q).
+    env_file: ${ENV_FILE:-.env.production}
+    environment:
+      # Lời gọi phía server của Next (SSR, route handler) đi thẳng tới container BFF, không vòng qua Cloudflare.
+      API_INTERNAL_URL: http://bff:3300/api/v1
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    healthcheck:
+      # Tệp tĩnh trong public/: không gọi BFF, không tính vào giới hạn tần suất.
+      test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1:3000/Logo_LuxBerry.png || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    networks:
+      # Tên dịch vụ `frontend` là tên DNS mà route của Cloudflare Tunnel trỏ tới.
+      - cosmetics
+
+networks:
+  cosmetics:
+    name: cosmetics-net
+    external: true

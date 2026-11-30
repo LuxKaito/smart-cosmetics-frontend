@@ -1,6 +1,6 @@
 import type { Pagination } from "./api";
 
-// POLICY: trang chính sách (đổi trả…), đọc theo slug, ví dụ slug chinh-sach-doi-tra (trang /policies/returns).
+// POLICY: trang chính sách, đọc theo slug: chinh-sach-doi-tra (trang /policies/returns), chinh-sach-bao-mat (/policies/privacy).
 export type AdminPostType = "NEWS" | "REVIEW" | "POLICY";
 export type AdminPostStatus = "DRAFT" | "PUBLISHED";
 // Trạng thái tính ra của bài: SCHEDULED = status PUBLISHED nhưng `publishedAt` còn ở tương lai (khách chưa thấy).

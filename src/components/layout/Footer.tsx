@@ -28,6 +28,7 @@ const LINK_COLUMNS: Array<{ title: string; links: FooterLink[] }> = [
         title: "Chăm sóc khách hàng",
         links: [
             { href: "/policies/returns", label: "Chính sách đổi trả" },
+            { href: "/policies/privacy", label: "Chính sách bảo mật" },
             { href: "/account/orders", label: "Đơn hàng của tôi", loginReason: "orders" },
             { href: "/account/vouchers", label: "Voucher của tôi", loginReason: "voucher" },
             { href: "/account/appointments", label: "Lịch hẹn tư vấn", loginReason: "appointmentHistory" },

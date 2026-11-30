@@ -44,8 +44,12 @@ const STATUS_BADGE: Record<PostDisplayStatus, { tone: "gray" | "blue" | "green";
 };
 
 // Đường dẫn công khai của bài đã đăng (route theo loại bài). Bài chính sách đọc theo slug ở trang riêng
-// (slug chinh-sach-doi-tra → /policies/returns): slug nào chưa có trang thì không có "Xem trên trang".
-const POLICY_ROUTES = new Map([["chinh-sach-doi-tra", "/policies/returns"]]);
+// (slug chinh-sach-doi-tra → /policies/returns, chinh-sach-bao-mat → /policies/privacy): slug nào chưa có trang thì
+// không có "Xem trên trang".
+const POLICY_ROUTES = new Map([
+    ["chinh-sach-doi-tra", "/policies/returns"],
+    ["chinh-sach-bao-mat", "/policies/privacy"],
+]);
 const publicPostHref = (post: AdminPost): string | null => {
     if (post.type === "POLICY") return POLICY_ROUTES.get(post.slug) ?? null;
     return `${post.type === "REVIEW" ? "/reviews" : "/news"}/${post.slug}`;

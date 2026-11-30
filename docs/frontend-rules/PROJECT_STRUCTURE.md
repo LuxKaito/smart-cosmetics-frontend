@@ -2,7 +2,7 @@
 
 ## Nền tảng
 
-- Frontend riêng ở thư mục gốc của repo, dùng Next.js App Router, React 18 và TypeScript strict.
+- Frontend riêng ở thư mục gốc của repo, dùng Next.js 16 App Router, React 19 và TypeScript strict.
 - Route được tạo từ `src/app/**/page.tsx`; layout lồng nhau dùng `layout.tsx`; API route hiện có là `src/app/api/address/route.ts` và `src/app/api/revalidate/content/route.ts` (làm mới cache nội dung trang chủ sau khi admin lưu).
 - Tailwind CSS 3 được cấu hình trong `tailwind.config.ts`. Giao diện đồng thời dùng CSS toàn cục và class CSS truyền thống.
 - Các lệnh dự án trong `package.json`: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`. Không có script test khai báo ở đây.
@@ -12,7 +12,7 @@
 ```text
 smart-cosmetics-frontend/
 ├─ public/                  # Chỉ logo và tệp MediaPipe (mediapipe/, models/); ảnh giao diện khác nằm trên kho ảnh (R2)
-├─ scripts/                 # Tạo JSON review/blog từ workbook trong public/ (ExcelJS được resolve từ backend/node_modules)
+├─ scripts/                 # copy-mediapipe.mjs: chép tệp MediaPipe vào public/ trước `dev` và `build`
 ├─ src/
 │  ├─ app/                  # App Router: trang, layout bảo vệ /admin (quản trị viên + nhân viên), route handler
 │  ├─ components/
@@ -35,7 +35,7 @@ smart-cosmetics-frontend/
 │  ├─ types/                 # Kiểu dữ liệu frontend/API
 │  └─ utils/                 # Tiện ích user, cart, auth storage
 ├─ next.config.mjs, tsconfig.json, tailwind.config.ts
-├─ Dockerfile, docker-compose.yml
+├─ Dockerfile, docker-compose.yml, docker-compose.prod.yml
 └─ package.json
 ```
 
@@ -45,7 +45,7 @@ smart-cosmetics-frontend/
 
 - `src/app/layout.tsx` nạp font và CSS toàn cục, rồi bọc trang bằng `AppProviders`, `SiteMotion` và `ChatbotWidget`.
 - `AppProviders` cung cấp TanStack Query, `AuthHydrator` và Toaster. Trang chủ: `app/page.tsx` tải sẵn dữ liệu trên server và chuyển vào React Query qua `HydrationBoundary`; `HomePage` đọc cùng khoá (`components/home/homeQueries.ts`).
-- Phần lớn request REST của browser đi qua `src/lib/apiClient.ts` từ các module `src/services/`. Ngoại lệ dùng Axios/fetch trực tiếp: `blogService.ts`, các service trợ lý AI (`chatbotService.ts`, `chatAccountService.ts`, `visionService.ts`, `skinService.ts` gọi `/ai/*` của BFF), server layout admin/staff và luồng địa chỉ.
+- Phần lớn request REST của browser đi qua `src/lib/apiClient.ts` từ các module `src/services/`. Ngoại lệ dùng Axios/fetch trực tiếp: `contentService.ts`, `shopService.ts`, `flashSaleService.ts`, các service trợ lý AI (`chatbotService.ts`, `chatAccountService.ts`, `visionService.ts`, `skinService.ts` gọi `/ai/*` của BFF), server layout admin/staff và luồng địa chỉ.
 - Trợ lý AI: giao diện ở `src/components/chatbot/` (`ChatShell` 3 trạng thái), mở từ trang khác bằng `openChat()` trong `src/lib/chatEvents.ts`. Trình duyệt không gọi thẳng chatbot; danh tính là tài khoản cửa hàng.
 - `locationService.ts` gọi route nội bộ `/api/address`; `src/app/api/address/route.ts` proxy tới Vietmap. URL public/internal và chatbot nằm trong `src/lib/config.ts`.
 - Trạng thái dùng chung auth/cart ở `src/stores/authStore.ts` và `cartStore.ts`. `AuthHydrator` khôi phục trạng thái khi khởi tạo app.
@@ -57,4 +57,4 @@ smart-cosmetics-frontend/
 - `src/app/globals.css`: Tailwind directives và biến màu gốc.
 - `src/lib/config.ts`: API base URL công khai/nội bộ và URL chatbot.
 - `package.json`: dependency và lệnh chạy/build/lint.
-- `docker-compose.yml`, `Dockerfile`: build/chạy frontend production bằng Docker.
+- `Dockerfile`, `docker-compose.yml` (máy local), `docker-compose.prod.yml` + `.env.production` (bản chạy thật https://luxberry.id.vn; hướng dẫn ở `docs/deploy-production.md` của backend).

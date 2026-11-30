@@ -21,11 +21,12 @@ export interface Product {
     thumbnail?: string;
     thumb?: string;
     images?: string[];
-    /** Theo id tăng dần; biến thể đầu là mặc định. Chỉ có ở API chi tiết (công khai và quản trị). */
+    /** Theo id tăng dần. Chỉ có ở API chi tiết (công khai và quản trị). */
     variants?: ProductVariant[];
     /**
-     * Biến thể mặc định (biến thể đầu theo id): `sale_price` / `original_price` của sản phẩm là giá của nó. Thiếu / null
-     * = backend cũ hoặc sản phẩm chưa có biến thể: trang chi tiết giữ cách hiện giá theo sản phẩm như trước.
+     * Biến thể làm nguồn giá, cũng là biến thể trang chi tiết chọn sẵn: bán được và còn hàng đầu tiên theo id (hết hàng
+     * cả thì bán được đầu tiên). `sale_price` / `original_price` của sản phẩm là giá của nó. Thiếu / null = sản phẩm
+     * chưa có biến thể: trang chi tiết hiện giá theo sản phẩm.
      */
     default_variant_id?: string | null;
     /** Giá thấp nhất / cao nhất của các biến thể đang bán (giá flash nếu biến thể có suất); khác nhau thì thẻ hiện "từ …". */
