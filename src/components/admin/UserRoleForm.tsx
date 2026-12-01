@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
 import type { AdminAssignableRole, AdminDepartment, AdminUser } from "../../types/admin";
+import AdminFormModal, { AdminFormCancelButton, AdminFormFooter } from "./ui/AdminFormModal";
 
 interface UserRoleFormProps {
     open: boolean;
@@ -18,6 +18,10 @@ const departmentOptions: Array<{ value: AdminDepartment; label: string }> = [
     { value: "marketing", label: "Marketing" },
 ];
 
+// Vai trò / phòng ban hiện tại của tài khoản, như form hiện lúc mở.
+const initialRoleOf = (user?: AdminUser | null): AdminAssignableRole => (user?.role === "admin" ? "admin" : "staff");
+const initialDepartmentOf = (user?: AdminUser | null) => (user?.department as AdminDepartment | "") || "sales";
+
 export default function UserRoleForm({ open, user, onClose, onSubmit }: UserRoleFormProps) {
     const [role, setRole] = useState<AdminAssignableRole>("staff");
     const [department, setDepartment] = useState<AdminDepartment | "">("sales");
@@ -26,10 +30,12 @@ export default function UserRoleForm({ open, user, onClose, onSubmit }: UserRole
 
     useEffect(() => {
         if (!open) return;
-        setRole(user?.role === "admin" ? "admin" : "staff");
-        setDepartment((user?.department as AdminDepartment | "") || "sales");
+        setRole(initialRoleOf(user));
+        setDepartment(initialDepartmentOf(user));
         setSubmitError("");
     }, [open, user]);
+
+    const dirty = role !== initialRoleOf(user) || department !== initialDepartmentOf(user);
 
     if (!open) return null;
 
@@ -51,24 +57,15 @@ export default function UserRoleForm({ open, user, onClose, onSubmit }: UserRole
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B1B24]/35 p-4">
-            <div className="w-full max-w-[680px] rounded-[22px] border border-[#F1E7EC] bg-white p-6 shadow-[0_24px_60px_rgba(43,27,36,0.18)]">
-                <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                        <h3 className="truncate text-[22px] font-semibold text-[#2B1B24]">Sửa tài khoản</h3>
-                        <p className="mt-1 truncate text-sm text-[#6B7280]">
-                            {user?.name || user?.email || "Tài khoản"}
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="flex h-10 w-10 items-center justify-center rounded-xl text-[#2B1B24] hover:bg-[#FFF7FA]"
-                        aria-label="Đóng">
-                        <X size={18} />
-                    </button>
-                </div>
-
+        <AdminFormModal
+            open={open}
+            title="Sửa tài khoản"
+            description={<p className="truncate">{user?.name || user?.email || "Tài khoản"}</p>}
+            dirty={dirty}
+            busy={submitting}
+            onClose={onClose}
+            closeButton
+            className="max-h-[92vh] max-w-[680px] rounded-[22px]">
                 <form
                     className="mt-6 grid gap-4"
                     onSubmit={(event) => {
@@ -112,24 +109,17 @@ export default function UserRoleForm({ open, user, onClose, onSubmit }: UserRole
                         </p>
                     ) : null}
 
-                    <div className="mt-2 flex justify-end gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={submitting}
-                            className="h-11 min-w-[120px] rounded-xl border border-[#F1E7EC] bg-white px-5 text-sm font-semibold text-[#2B1B24] disabled:opacity-60">
-                            Hủy
-                        </button>
+                    <AdminFormFooter>
+                        <AdminFormCancelButton className="h-11 min-w-[120px] rounded-xl border border-[#F1E7EC] bg-white px-5 text-sm font-semibold text-[#2B1B24] disabled:opacity-60" />
                         <button
                             type="submit"
                             disabled={submitting}
                             className="h-11 min-w-[120px] rounded-xl bg-[#F999B7] px-5 text-sm font-semibold text-white disabled:opacity-65">
                             {submitting ? "Đang lưu..." : "Lưu thay đổi"}
                         </button>
-                    </div>
+                    </AdminFormFooter>
                 </form>
-            </div>
-        </div>
+        </AdminFormModal>
     );
 }
 

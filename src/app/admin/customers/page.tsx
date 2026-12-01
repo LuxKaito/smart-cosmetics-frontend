@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Eye, MailCheck, MailWarning, UsersRound } from "lucide-react";
+import { Eye, MailCheck, MailWarning, Repeat, UsersRound } from "lucide-react";
+import { useAdminUser } from "../../../components/admin/AdminLayout";
+import { userCan } from "../../../components/admin/adminNav";
 import AdminPagination from "../../../components/admin/AdminPagination";
 import StatusBadge from "../../../components/admin/StatusBadge";
+import { useAdminOverview } from "../../../components/admin/dashboard/dashboardQueries";
 import { KpiCard, KpiRow, count, pct } from "../../../components/admin/dashboard/dashboardUi";
 import IconActionButton, { RowActions } from "../../../components/admin/ui/IconActionButton";
 import ListTable, { CELL_MAIN, CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
@@ -38,7 +41,12 @@ export default function AdminCustomersPage() {
 /**
  * Danh sách khách (quyền `customer.get_all`): tab Tất cả / Đang hoạt động / Đã khoá có số đếm, thanh công cụ gồm ô tìm
  * và lọc xác thực email; bộ lọc trên URL (`?status=&verified=&q=`). Số liệu `stats` của API không theo bộ lọc.
+ * Có quyền `statistics.view` thì thêm thẻ "Tỷ lệ khách quay lại" 30 ngày qua (`GET /admin/overview`, chung cache với
+ * trang Tổng quan khi chọn 30 ngày).
  */
+/** Khoảng tính tỷ lệ khách quay lại ở trang này. */
+const RETURNING_PERIOD = { preset: "30d" } as const;
+
 function CustomersList() {
     const params = useListParams();
     const [searchText, setSearchText] = useSearchParamText(params);
@@ -63,11 +71,15 @@ function CustomersList() {
     const customers = list.data?.items ?? [];
     const filtered = Boolean(keyword || verified);
     const verifiedPercent = stats ? pct(stats.verified, stats.total) : undefined;
+    const seesStatistics = userCan(useAdminUser().permissions ?? [], "statistics.view");
+    const overview = useAdminOverview(RETURNING_PERIOD, seesStatistics);
+    const periodStats = overview.data?.customerStats;
+    const returningRate = periodStats ? Math.round(Number(periodStats.returningRate || 0)) : undefined;
 
     return (
         <div className="min-w-0 space-y-5">
             {/* Tiêu đề và mô tả trang nằm ở dải đầu khung quản trị (`adminNav.ts`). */}
-            <KpiRow columns={3}>
+            <KpiRow columns={seesStatistics ? 4 : 3}>
                 <KpiCard
                     label="Tổng khách hàng"
                     value={stats ? count(stats.total) : "--"}
@@ -91,6 +103,22 @@ function CustomersList() {
                     href="/admin/customers?verified=no"
                     sub="Chưa bấm link xác thực trong email"
                 />
+                {seesStatistics ? (
+                    <KpiCard
+                        label="Tỷ lệ khách quay lại"
+                        value={periodStats ? `${Number(periodStats.returningRate || 0).toLocaleString("vi-VN")}%` : "--"}
+                        icon={Repeat}
+                        tone="violet"
+                        sub={
+                            periodStats
+                                ? `${count(periodStats.returningCustomers)} khách mua lại, 30 ngày qua`
+                                : overview.isError
+                                  ? "Tạm thời không lấy được dữ liệu"
+                                  : undefined
+                        }
+                        progress={returningRate}
+                    />
+                ) : null}
             </KpiRow>
 
             <StatusTabs

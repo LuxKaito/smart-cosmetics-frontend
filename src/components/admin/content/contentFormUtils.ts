@@ -1,7 +1,3 @@
-"use client";
-
-import { useEffect, useRef } from "react";
-
 // Tiện ích dùng chung cho hai form nội dung (bài viết, banner) ở /admin/content.
 
 /** Địa chỉ http(s) tuyệt đối hoặc đường dẫn trong site bắt đầu bằng một dấu "/"; giống kiểm tra của catalog. */
@@ -45,43 +41,3 @@ export const isBlankHtml = (html: string) =>
         .replace(/<[^>]*>/g, "")
         .replace(/&nbsp;|&#160;|\xa0/gi, " ")
         .trim();
-
-/**
- * Hành vi của hộp thoại form: Esc gọi `onRequestClose`, khoá cuộn trang phía sau khi đang mở, và hỏi lại khi
- * đóng/tải lại tab mà form còn thay đổi chưa lưu (`dirty`).
- */
-export function useDialogBehavior(
-    open: boolean,
-    onRequestClose: () => void,
-    dirty = false,
-) {
-    const closeRef = useRef(onRequestClose);
-    closeRef.current = onRequestClose;
-
-    useEffect(() => {
-        if (!open) return;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        const handleKey = (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
-                event.preventDefault();
-                closeRef.current();
-            }
-        };
-        document.addEventListener("keydown", handleKey);
-        return () => {
-            document.body.style.overflow = previousOverflow;
-            document.removeEventListener("keydown", handleKey);
-        };
-    }, [open]);
-
-    useEffect(() => {
-        if (!open || !dirty) return;
-        const warn = (event: BeforeUnloadEvent) => {
-            event.preventDefault();
-            event.returnValue = "";
-        };
-        window.addEventListener("beforeunload", warn);
-        return () => window.removeEventListener("beforeunload", warn);
-    }, [open, dirty]);
-}

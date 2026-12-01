@@ -216,16 +216,10 @@ export default function LoginPage() {
                         {...register("rememberMe")}
                         id="login-remember"
                         type="checkbox"
-                        aria-describedby="login-remember-hint"
                         className="size-4 cursor-pointer rounded border-gray-300 accent-[#D9487A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lux-pink focus-visible:ring-offset-2"
                     />
                     Ghi nhớ đăng nhập
                 </label>
-                <p id="login-remember-hint" className="-mt-3 text-xs text-gray-500">
-                    {rememberMe
-                        ? "Giữ đăng nhập tối đa 30 ngày và nhớ email trên máy này."
-                        : "Không nên chọn trên máy dùng chung: đóng trình duyệt là tự đăng xuất."}
-                </p>
 
                 {status.message ? (
                     <div

@@ -145,15 +145,6 @@ export default function PostsTab({ params, pins, onChanged }: PostsTabProps) {
                 onChange={(value) => params.write({ status: value || null })}
                 label="Lọc bài viết theo trạng thái"
                 controls={TABLE_ID}
-            />
-
-            <ListToolbar
-                search={{ value: searchText, onChange: setSearchText, placeholder: "Tìm theo tiêu đề…", label: "Tìm bài viết theo tiêu đề" }}
-                filtered={filtered}
-                onReset={() => {
-                    setSearchText("");
-                    params.write({ q: null, type: null });
-                }}
                 actions={
                     <ToolbarButton
                         onClick={() => {
@@ -163,7 +154,16 @@ export default function PostsTab({ params, pins, onChanged }: PostsTabProps) {
                         <Plus size={17} aria-hidden="true" />
                         Thêm bài viết
                     </ToolbarButton>
-                }>
+                }
+            />
+
+            <ListToolbar
+                search={{ value: searchText, onChange: setSearchText, placeholder: "Tìm theo tiêu đề…", label: "Tìm bài viết theo tiêu đề" }}
+                filtered={filtered}
+                onReset={() => {
+                    setSearchText("");
+                    params.write({ q: null, type: null });
+                }}>
                 <ToolbarSelect
                     aria-label="Lọc theo loại bài"
                     value={type}

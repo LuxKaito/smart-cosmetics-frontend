@@ -194,6 +194,12 @@ function UsersList() {
                 onChange={(value) => params.write({ status: value || null })}
                 label="Lọc tài khoản theo trạng thái"
                 controls={TABLE_ID}
+                actions={
+                    <ToolbarButton onClick={() => setDrawerOpen(true)}>
+                        <Plus size={17} aria-hidden="true" />
+                        Thêm tài khoản
+                    </ToolbarButton>
+                }
             />
 
             <ListToolbar
@@ -202,13 +208,7 @@ function UsersList() {
                 onReset={() => {
                     setSearchText("");
                     params.write({ q: null, role: null });
-                }}
-                actions={
-                    <ToolbarButton onClick={() => setDrawerOpen(true)}>
-                        <Plus size={17} aria-hidden="true" />
-                        Thêm tài khoản
-                    </ToolbarButton>
-                }>
+                }}>
                 <ToolbarSelect aria-label="Lọc theo vai trò" value={role} onChange={(event) => params.write({ role: event.target.value || null })}>
                     <option value="">Mọi vai trò</option>
                     <option value="admin">Quản trị viên</option>

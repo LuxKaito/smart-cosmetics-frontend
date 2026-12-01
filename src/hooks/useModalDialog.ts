@@ -6,8 +6,18 @@ const FOCUSABLE =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Hành vi chung của hộp thoại toàn màn hình (lightbox ảnh, ngăn kéo bộ lọc): khoá cuộn trang, Esc để đóng,
- * giữ tiêu điểm bên trong (Tab / Shift+Tab xoay vòng), đưa tiêu điểm vào khi mở và trả lại phần tử cũ khi đóng.
+ * Các hộp thoại đang mở, theo thứ tự mở (cuối mảng = hộp trên cùng). Hộp lồng trong hộp (xem ảnh lớn trong form sản
+ * phẩm, "Bỏ thay đổi?" trên form) chỉ để hộp trên cùng nhận Esc / Tab, để Esc không đóng cả hai.
+ */
+const openDialogs: object[] = [];
+// Khoá cuộn trang theo cả chồng (mở hộp đầu tiên thì khoá, đóng hộp cuối cùng thì trả lại): hộp trong và hộp ngoài
+// đóng cùng lúc theo thứ tự nào cũng không để trang kẹt `overflow: hidden`.
+let overflowBeforeLock = "";
+
+/**
+ * Hành vi chung của hộp thoại (lightbox ảnh, ngăn kéo bộ lọc, form quản trị): khoá cuộn trang, Esc để đóng, giữ tiêu
+ * điểm bên trong (Tab / Shift+Tab xoay vòng), đưa tiêu điểm vào khi mở và trả lại phần tử cũ khi đóng. Nhiều hộp
+ * chồng nhau thì chỉ hộp mở sau cùng xử lý Esc / Tab.
  */
 export function useModalDialog(
     open: boolean,
@@ -19,9 +29,14 @@ export function useModalDialog(
 
     useEffect(() => {
         if (!open) return;
+        const entry = {};
         const previousFocus = document.activeElement as HTMLElement | null;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
+        if (!openDialogs.length) {
+            overflowBeforeLock = document.body.style.overflow;
+            document.body.style.overflow = "hidden";
+        }
+        openDialogs.push(entry);
+        const isTopmost = () => openDialogs[openDialogs.length - 1] === entry;
 
         const focusFirst = () => {
             const container = containerRef.current;
@@ -35,6 +50,7 @@ export function useModalDialog(
         const frame = requestAnimationFrame(focusFirst);
 
         const onKey = (event: KeyboardEvent) => {
+            if (!isTopmost()) return;
             if (event.key === "Escape") {
                 event.stopPropagation();
                 closeRef.current();
@@ -65,8 +81,11 @@ export function useModalDialog(
         return () => {
             cancelAnimationFrame(frame);
             window.removeEventListener("keydown", onKey);
-            document.body.style.overflow = previousOverflow;
-            previousFocus?.focus?.({ preventScroll: true });
+            const index = openDialogs.indexOf(entry);
+            if (index >= 0) openDialogs.splice(index, 1);
+            if (!openDialogs.length) document.body.style.overflow = overflowBeforeLock;
+            // Phần tử cũ có thể đã bị gỡ cùng hộp ngoài (đóng hộp trong và hộp ngoài cùng lúc): bỏ qua.
+            if (previousFocus?.isConnected) previousFocus.focus?.({ preventScroll: true });
         };
     }, [open, containerRef]);
 }

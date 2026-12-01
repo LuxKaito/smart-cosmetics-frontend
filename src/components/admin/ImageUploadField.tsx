@@ -87,7 +87,7 @@ export default function ImageUploadField({
                     onChange={(event) => void handleFile(event.target.files?.[0])}
                 />
             </div>
-            <p className="text-xs text-[#7A6A70]">Ảnh JPG, PNG, WEBP hoặc GIF, tối đa 5 MB.</p>
+            <p className="text-xs text-[#7A6A70]">Ảnh JPG, PNG, WEBP hoặc GIF, tối đa 10 MB.</p>
             {error ? <p className="text-xs text-[#c25879]">{error}</p> : null}
             {value ? (
                 <div className="relative">

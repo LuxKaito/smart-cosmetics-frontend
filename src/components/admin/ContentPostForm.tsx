@@ -8,16 +8,10 @@ import { Loader2 } from "lucide-react";
 import { formatVnShort, fromVnInputValue, toVnInputValue } from "../../lib/content/bannerSlots";
 import { adminContentService } from "../../services/adminContentService";
 import type { AdminPost, AdminPostPayload } from "../../types/content";
-import ConfirmDialog from "./ConfirmDialog";
 import ImageCropField from "./content/ImageCropField";
 import RichTextEditor from "./content/RichTextEditor";
-import {
-    isBlankHtml,
-    isSafeLink,
-    plainTextToHtml,
-    toPostSlug,
-    useDialogBehavior,
-} from "./content/contentFormUtils";
+import { isBlankHtml, isSafeLink, plainTextToHtml, toPostSlug } from "./content/contentFormUtils";
+import AdminFormModal, { AdminFormCancelButton, AdminFormFooter } from "./ui/AdminFormModal";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_CONTENT_LENGTH = 200_000;
@@ -118,7 +112,6 @@ export default function ContentPostForm({
     onClose,
     onSubmit,
 }: ContentPostFormProps) {
-    const titleId = useId();
     const contentLabelId = useId();
     const [loadState, setLoadState] = useState<LoadState>("ready");
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -126,7 +119,6 @@ export default function ContentPostForm({
     const [editorKey, setEditorKey] = useState("new");
     const [slugTouched, setSlugTouched] = useState(false);
     const [submitError, setSubmitError] = useState("");
-    const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [coverBusy, setCoverBusy] = useState(false);
 
     const {
@@ -148,7 +140,6 @@ export default function ContentPostForm({
     useEffect(() => {
         if (!open) return;
         setSubmitError("");
-        setConfirmDiscard(false);
         if (!postId) {
             setLoadedPost(null);
             setSlugTouched(false);
@@ -177,14 +168,6 @@ export default function ContentPostForm({
             cancelled = true;
         };
     }, [open, postId, reset, loadAttempt]);
-
-    const requestClose = () => {
-        if (isSubmitting) return;
-        if (isDirty) setConfirmDiscard(true);
-        else onClose();
-    };
-
-    useDialogBehavior(open, requestClose, isDirty);
 
     if (!open) return null;
 
@@ -234,24 +217,15 @@ export default function ContentPostForm({
     });
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B1B24]/35 p-4">
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={titleId}
-                className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-[#FFD4E1] bg-white p-6 shadow-[0_25px_60px_rgba(43,27,36,0.22)]">
-                <div className="flex items-start justify-between gap-4">
-                    <h3 id={titleId} className="text-2xl font-semibold text-[#2B1B24]">
-                        {mode === "create" ? "Thêm bài viết" : "Sửa bài viết"}
-                    </h3>
-                    <button
-                        type="button"
-                        onClick={requestClose}
-                        aria-label="Đóng"
-                        className="rounded-xl px-2 text-2xl leading-none text-[#7A6A70] hover:text-[#2B1B24]">
-                        ×
-                    </button>
-                </div>
+        <AdminFormModal
+            open={open}
+            title={mode === "create" ? "Thêm bài viết" : "Sửa bài viết"}
+            // Đang cắt ảnh bìa (chưa bấm "Dùng ảnh này") cũng là thay đổi chưa lưu.
+            dirty={isDirty || coverBusy}
+            busy={isSubmitting}
+            onClose={onClose}
+            closeButton
+            className="max-h-[94vh] max-w-4xl">
 
                 {loadState !== "error" && !ready ? (
                     <div className="flex items-center justify-center gap-2 py-16 text-sm text-[#7A6A70]">
@@ -400,14 +374,8 @@ export default function ContentPostForm({
                             </p>
                         ) : null}
 
-                        <div className="flex justify-end gap-3 pt-2">
-                            <button
-                                type="button"
-                                onClick={requestClose}
-                                disabled={isSubmitting}
-                                className="rounded-xl border border-[#FFD4E1] px-4 py-2 text-sm font-semibold text-[#2B1B24] disabled:opacity-60">
-                                Hủy
-                            </button>
+                        <AdminFormFooter>
+                            <AdminFormCancelButton />
                             <button
                                 type="submit"
                                 disabled={isSubmitting || !ready || coverBusy}
@@ -415,24 +383,10 @@ export default function ContentPostForm({
                                 className="rounded-xl bg-[#F999B7] px-5 py-2 text-sm font-semibold text-white disabled:opacity-65">
                                 {isSubmitting ? "Đang lưu..." : "Lưu bài viết"}
                             </button>
-                        </div>
+                        </AdminFormFooter>
                     </form>
                 )}
-            </div>
-            <ConfirmDialog
-                open={confirmDiscard}
-                title="Bỏ thay đổi chưa lưu?"
-                description="Bài viết có thay đổi chưa lưu. Đóng form thì các thay đổi này sẽ mất."
-                confirmLabel="Bỏ thay đổi"
-                cancelLabel="Tiếp tục sửa"
-                danger
-                onClose={() => setConfirmDiscard(false)}
-                onConfirm={() => {
-                    setConfirmDiscard(false);
-                    onClose();
-                }}
-            />
-        </div>
+        </AdminFormModal>
     );
 }
 

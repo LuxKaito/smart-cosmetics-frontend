@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Lock, Plus, Search, Trash2, X } from "lucide-react";
+import { Lock, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { readStock } from "../../lib/flashSale";
 import { canOptimizeImage } from "../../lib/images";
@@ -14,6 +14,7 @@ import { FLASH_SALE_CURRENT_QUERY_KEY } from "../../services/flashSaleService";
 import type { FlashSaleStatus } from "../../types/flashSale";
 import type { Product } from "../../types/product";
 import StatusBadge from "./StatusBadge";
+import AdminFormModal, { AdminFormCancelButton, AdminFormFooter } from "./ui/AdminFormModal";
 import IconActionButton from "./ui/IconActionButton";
 import {
     DEFAULT_PER_ORDER_LIMIT,
@@ -72,6 +73,8 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
     const readOnly = status === "ENDED" || status === "STOPPED";
 
     const [values, setValues] = useState<FlashSaleFormValues>(emptyValues);
+    // Giá trị lúc vừa nạp, để biết quản trị đã sửa gì chưa (hỏi lại trước khi đóng form).
+    const [initialValues, setInitialValues] = useState<FlashSaleFormValues>(emptyValues);
     const [errors, setErrors] = useState<FlashSaleFormErrors>(emptyErrors);
     const [submitted, setSubmitted] = useState(false);
     const [serverError, setServerError] = useState("");
@@ -88,7 +91,9 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
         }
         if (loadedKey === formKey) return;
         if (code && (!detailQuery.data || detailQuery.isFetching)) return;
-        setValues(code ? toFormValues(detailQuery.data ?? null) : emptyValues);
+        const loaded = code ? toFormValues(detailQuery.data ?? null) : emptyValues;
+        setValues(loaded);
+        setInitialValues(loaded);
         setErrors(emptyErrors);
         setSubmitted(false);
         setServerError("");
@@ -247,6 +252,8 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
         saveMutation.mutate(toPayload(withStock(values)));
     };
 
+    const dirty = !readOnly && loadedKey === formKey && JSON.stringify(values) !== JSON.stringify(initialValues);
+
     if (!open) return null;
 
     const loadingDetail = Boolean(code) && loadedKey !== formKey && !detailQuery.isError;
@@ -254,30 +261,27 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
     const startLocked = status === "ACTIVE";
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B1B24]/35 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="flash-sale-form-title">
-            <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-[#FFD4E1] bg-white shadow-[0_25px_60px_rgba(43,27,36,0.22)]">
-                <div className="flex items-start justify-between gap-3 border-b border-[#FFE3EC] px-5 py-4 sm:px-6">
-                    <div className="min-w-0">
-                        <h3 id="flash-sale-form-title" className="text-2xl font-semibold text-[#2B1B24]">
-                            {title}
-                        </h3>
-                        <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-[#7A6A70]">
-                            {detail ? (
-                                <>
-                                    <StatusBadge tone="pink">{detail.code}</StatusBadge>
-                                    <StatusBadge tone={STATUS_TONES[detail.status]}>{STATUS_LABELS[detail.status]}</StatusBadge>
-                                </>
-                            ) : (
-                                "Đặt khung giờ, sản phẩm, giá flash và số suất. Giờ theo giờ Việt Nam (GMT+7)."
-                            )}
-                        </p>
-                    </div>
-                    <button type="button" onClick={onClose} className="rounded-xl border border-[#FFD4E1] p-2 text-[#7A6A70]" aria-label="Đóng">
-                        <X size={16} />
-                    </button>
-                </div>
-
-                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        <AdminFormModal
+            open={open}
+            title={title}
+            description={
+                <p className="flex flex-wrap items-center gap-2">
+                    {detail ? (
+                        <>
+                            <StatusBadge tone="pink">{detail.code}</StatusBadge>
+                            <StatusBadge tone={STATUS_TONES[detail.status]}>{STATUS_LABELS[detail.status]}</StatusBadge>
+                        </>
+                    ) : (
+                        "Đặt khung giờ, sản phẩm, giá flash và số suất. Giờ theo giờ Việt Nam (GMT+7)."
+                    )}
+                </p>
+            }
+            dirty={dirty}
+            busy={saveMutation.isPending}
+            onClose={onClose}
+            closeButton
+            className="max-h-[94vh] max-w-5xl">
+                <div className="mt-5">
                     {loadingDetail ? (
                         <p className="py-10 text-center text-sm text-[#7A6A70]">Đang tải đợt flash sale...</p>
                     ) : code && detailQuery.isError ? (
@@ -339,7 +343,7 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                                         />
                                     </div>
                                     {searchTerm.length >= 2 ? (
-                                        <div className="absolute inset-x-0 top-full z-10 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-[#FFE3EC] bg-white p-2 shadow-[0_18px_40px_rgba(43,27,36,0.14)]">
+                                        <div className="absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-[#FFE3EC] bg-white p-2 shadow-[0_18px_40px_rgba(43,27,36,0.14)]">
                                             {searchQuery.isPending ? (
                                                 <p className="px-3 py-4 text-center text-sm text-[#7A6A70]">Đang tìm...</p>
                                             ) : searchQuery.isError ? (
@@ -561,33 +565,26 @@ export default function FlashSaleForm({ open, code, onClose }: FlashSaleFormProp
                     )}
                 </div>
 
-                <div className="border-t border-[#FFE3EC] px-5 py-4 sm:px-6">
-                    {serverError ? (
-                        <p role="alert" className="mb-3 rounded-2xl bg-[#FFF0F5] px-4 py-3 text-sm text-[#B14063]">
-                            {serverError}
-                        </p>
-                    ) : null}
-                    <div className="flex justify-end gap-3">
+                <AdminFormFooter
+                    message={
+                        serverError ? (
+                            <p role="alert" className="mb-3 rounded-2xl bg-[#FFF0F5] px-4 py-3 text-sm text-[#B14063]">
+                                {serverError}
+                            </p>
+                        ) : null
+                    }>
+                    <AdminFormCancelButton>{readOnly ? "Đóng" : "Hủy"}</AdminFormCancelButton>
+                    {!readOnly ? (
                         <button
                             type="button"
-                            onClick={onClose}
-                            disabled={saveMutation.isPending}
-                            className="rounded-xl border border-[#FFD4E1] px-4 py-2 text-sm font-semibold text-[#2B1B24] disabled:opacity-60">
-                            {readOnly ? "Đóng" : "Hủy"}
+                            onClick={handleSubmit}
+                            disabled={saveMutation.isPending || loadingDetail || (Boolean(code) && detailQuery.isError)}
+                            className="rounded-xl bg-[#F999B7] px-5 py-2 text-sm font-semibold text-white disabled:opacity-65">
+                            {saveMutation.isPending ? "Đang lưu..." : code ? "Lưu thay đổi" : "Tạo đợt"}
                         </button>
-                        {!readOnly ? (
-                            <button
-                                type="button"
-                                onClick={handleSubmit}
-                                disabled={saveMutation.isPending || loadingDetail || (Boolean(code) && detailQuery.isError)}
-                                className="rounded-xl bg-[#F999B7] px-5 py-2 text-sm font-semibold text-white disabled:opacity-65">
-                                {saveMutation.isPending ? "Đang lưu..." : code ? "Lưu thay đổi" : "Tạo đợt"}
-                            </button>
-                        ) : null}
-                    </div>
-                </div>
-            </div>
-        </div>
+                    ) : null}
+                </AdminFormFooter>
+        </AdminFormModal>
     );
 }
 

@@ -6,10 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ALL_PRODUCTS_HREF, collectionHref } from "../../lib/catalogLinks";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { toast } from "sonner";
 import { useShopInfo } from "../../hooks/useShopInfo";
-import { logoutUser } from "../../services/authService";
-import { fillThreshold } from "../../services/shopService";
+import { useSignOut } from "../../hooks/useSignOut";
 import { useAuthStore } from "../../stores/authStore";
 import { useCartStore } from "../../stores/cartStore";
 import CategorySidebar from "../ui/CategorySidebar";
@@ -21,19 +19,12 @@ export default function Header() {
     const hydrateAuth = useAuthStore((state) => state.hydrate);
     const cartItems = useCartStore((state) => state.items);
     const refreshCart = useCartStore((state) => state.refresh);
+    const handleLogout = useSignOut();
     const [searchText, setSearchText] = useState("");
-    // Hotline, dòng chữ chạy (kèm ngưỡng miễn phí giao thật) lấy từ GET /shop; API lỗi hoặc chưa có câu nào thì ẩn.
+    // Hotline, dòng chữ chạy lấy từ GET /shop; API lỗi hoặc chưa có câu nào thì ẩn.
     const { data: shopInfo, isPending: shopPending } = useShopInfo();
     const hotline = shopInfo?.shop.hotline;
-    const announcements = useMemo(
-        () =>
-            shopInfo
-                ? shopInfo.shop.announcements.map((text) =>
-                      fillThreshold(text, shopInfo.shipping.freeShippingThreshold),
-                  )
-                : [],
-        [shopInfo],
-    );
+    const announcements = useMemo(() => shopInfo?.shop.announcements ?? [], [shopInfo]);
 
     const cartCount = useMemo(
         () => cartItems.reduce((sum, item) => sum + (item.quantity || 0), 0),
@@ -52,19 +43,6 @@ export default function Header() {
         const keyword = searchText.trim();
         // Tìm kiếm là trang tất cả sản phẩm kèm từ khoá: /collections/all?q=…
         router.push(keyword ? collectionHref(null, { q: keyword }) : ALL_PRODUCTS_HREF);
-    };
-
-    const handleLogout = async () => {
-        router.replace("/");
-        try {
-            await logoutUser();
-            toast.success("Đăng xuất thành công.");
-        } catch {
-            toast.error("Đăng xuất thất bại. Vui lòng thử lại.");
-        } finally {
-            hydrateAuth();
-            await refreshCart();
-        }
     };
 
     useEffect(() => {
@@ -166,7 +144,8 @@ export default function Header() {
                         <div className="meta-box">
                             <strong>Tài khoản</strong>
                             {user ? (
-                                <span className="meta-sub">
+                                // Tên dài: một dòng, cắt "…" (CSS `.meta-greeting`); tên đầy đủ trong `title` và vẫn nằm trong DOM.
+                                <span className="meta-sub meta-greeting" title={`Xin chào, ${displayName}`}>
                                     Xin chào, {displayName}
                                 </span>
                             ) : (

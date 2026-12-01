@@ -1337,6 +1337,42 @@ main,
     font-size: 14px;
 }
 
+/* "Xin chào, {tên}" ở Header: một dòng, tên dài cắt "…" (tên đầy đủ trong `title`); mũi tên và nút giỏ không co. */
+.meta-greeting {
+    display: block;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.meta-account-hover,
+.meta-account-hover .meta-box {
+    min-width: 0;
+}
+
+.account-arrow,
+.cart-btn {
+    flex-shrink: 0;
+}
+
+/*
+ * Màn rộng: lời chào tối đa 130px (1121px) → 210px (1440px); cột phải cố định = phần còn lại của khối (hotline ≈192px,
+ * biểu tượng + mũi tên tài khoản 80px, nút giỏ 154px, 2 khoảng 14px ≈ 454px) + lời chào, nên ô tìm kiếm không đổi cỡ
+ * theo trạng thái đăng nhập và khối phải không tràn sang nó; thiếu chỗ thì lời chào co lại (min-width: 0).
+ */
+@media (min-width: 1121px) {
+    .header-top,
+    .header-top.is-scrolled {
+        --header-greeting-max: clamp(130px, calc(25vw - 150px), 210px);
+        grid-template-columns: 220px minmax(0, 1fr) calc(454px + var(--header-greeting-max));
+    }
+
+    .meta-greeting {
+        max-width: var(--header-greeting-max);
+    }
+}
+
 .header-nav {
     min-height: 54px;
     gap: 28px;

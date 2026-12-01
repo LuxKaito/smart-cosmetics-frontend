@@ -6,6 +6,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { voucherDateInputValue } from "../../lib/voucherDates";
 import type { AdminVoucher, AdminVoucherPayload } from "../../types/admin";
+import AdminFormModal, { AdminFormCancelButton, AdminFormFooter } from "./ui/AdminFormModal";
 
 // `minPerUser`: voucher mới phải giới hạn mỗi khách ít nhất 1 lần; voucher cũ đang để 0 (không giới hạn) vẫn sửa được
 // các trường khác mà không bị ép đổi.
@@ -80,7 +81,7 @@ export default function VoucherForm({
         register,
         handleSubmit,
         watch,
-        formState: { errors },
+        formState: { errors, isDirty },
         reset,
     } = useForm<VoucherFormValues>({
         resolver: zodResolver(schema),
@@ -127,15 +128,14 @@ export default function VoucherForm({
     const discountType = watch("discountType");
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B1B24]/35 p-4">
-            <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#FFD4E1] bg-white p-6 shadow-[0_25px_60px_rgba(43,27,36,0.22)]">
-                <h3 className="text-2xl font-semibold text-[#2B1B24]">
-                    {mode === "create" ? "Th\u00eam voucher" : "C\u1eadp nh\u1eadt voucher"}
-                </h3>
-                <p className="mt-1 text-sm text-[#7A6A70]">
-                    {"Quản lý chương trình khuyến mãi theo từng điều kiện."}
-                </p>
-
+        <AdminFormModal
+            open={open}
+            title={mode === "create" ? "Thêm voucher" : "Cập nhật voucher"}
+            description="Quản lý chương trình khuyến mãi theo từng điều kiện."
+            dirty={isDirty}
+            busy={submitting}
+            onClose={onClose}
+            className="max-h-[92vh] max-w-2xl">
                 <form
                     className="mt-5 grid gap-4"
                     onSubmit={handleSubmit(async (values) => {
@@ -308,24 +308,17 @@ export default function VoucherForm({
                         Voucher đang hoạt động
                     </label>
 
-                    <div className="mt-2 flex justify-end gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={submitting}
-                            className="rounded-xl border border-[#FFD4E1] px-4 py-2 text-sm font-semibold text-[#2B1B24] disabled:opacity-60">
-                            {"H\u1ee7y"}
-                        </button>
+                    <AdminFormFooter>
+                        <AdminFormCancelButton />
                         <button
                             type="submit"
                             disabled={submitting}
                             className="rounded-xl bg-[#F999B7] px-5 py-2 text-sm font-semibold text-white disabled:opacity-65">
                             {submitting ? "\u0110ang l\u01b0u..." : "L\u01b0u voucher"}
                         </button>
-                    </div>
+                    </AdminFormFooter>
                 </form>
-            </div>
-        </div>
+        </AdminFormModal>
     );
 }
 

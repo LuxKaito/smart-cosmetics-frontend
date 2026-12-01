@@ -6,7 +6,6 @@ import { LayoutDashboard } from "lucide-react";
 import { useAdminUser } from "../../components/admin/AdminLayout";
 import { userCan } from "../../components/admin/adminNav";
 import AppointmentsSection from "../../components/admin/dashboard/AppointmentsSection";
-import CustomersSection from "../../components/admin/dashboard/CustomersSection";
 import OrdersSection from "../../components/admin/dashboard/OrdersSection";
 import SalesSection from "../../components/admin/dashboard/SalesSection";
 import type { AdminOverviewQuery } from "../../services/adminOverviewService";
@@ -18,8 +17,9 @@ const isCompleteQuery = (query: AdminOverviewQuery) =>
 /**
  * Trang Tổng quan chung của quản trị viên và nhân viên (/admin; /staff và /admin/overview cũ chuyển 308 về đây).
  * Mỗi nhóm hiện theo quyền mà API của nó đòi, nên nhân viên thấy đơn hàng / lịch hẹn / khách hàng, quản trị viên có
- * thêm doanh thu: Vận hành đơn hàng (`order.get_all`) → Lịch hẹn (`appointment.manage`) → Doanh thu & bán hàng
- * (`statistics.view`) → Khách hàng. Mọi con số lấy từ API; khối nào không có dữ liệu thì báo trống, không vẽ số giả.
+ * thêm doanh thu: Doanh thu & bán hàng (`statistics.view`) → Vận hành đơn hàng (`order.get_all`) → Lịch hẹn
+ * (`appointment.manage`). Số liệu khách hàng (tổng, xác thực email, tỷ lệ quay lại) nằm ở trang Khách hàng. Mọi con số
+ * lấy từ API; khối nào không có dữ liệu thì báo trống, không vẽ số giả.
  */
 export default function AdminDashboardPage() {
     const user = useAdminUser();
@@ -27,7 +27,6 @@ export default function AdminDashboardPage() {
     const seesOrders = userCan(permissions, "order.get_all");
     const seesAppointments = userCan(permissions, "appointment.manage");
     const seesStatistics = userCan(permissions, "statistics.view");
-    const seesCustomers = seesOrders && userCan(permissions, "customer.get_all");
 
     const [draft, setDraft] = useState<AdminOverviewQuery>({ preset: "7d" });
     const [query, setQuery] = useState<AdminOverviewQuery>({ preset: "7d" });
@@ -57,12 +56,9 @@ export default function AdminDashboardPage() {
 
     return (
         <div className="min-w-0 space-y-8">
+            {seesStatistics ? <SalesSection query={query} draft={draft} onDraftChange={changeDraft} /> : null}
             {seesOrders ? <OrdersSection /> : null}
             {seesAppointments ? <AppointmentsSection /> : null}
-            {seesStatistics ? <SalesSection query={query} draft={draft} onDraftChange={changeDraft} /> : null}
-            {seesCustomers || seesStatistics ? (
-                <CustomersSection showAccounts={seesCustomers} showPeriod={seesStatistics} query={query} />
-            ) : null}
         </div>
     );
 }

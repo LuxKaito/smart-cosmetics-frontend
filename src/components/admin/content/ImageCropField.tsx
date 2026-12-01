@@ -45,7 +45,7 @@ const canvasToBlob = (canvas: HTMLCanvasElement, type: string, quality: number) 
 
 /**
  * Cắt phần `area` (pixel của ảnh gốc) ra canvas, thu nhỏ về tối đa `outputSize` (không phóng to), xuất WebP; trình duyệt
- * không xuất được WebP (blob ra kiểu khác) thì xuất JPEG. Giảm chất lượng dần cho tới khi dưới 5 MB.
+ * không xuất được WebP (blob ra kiểu khác) thì xuất JPEG. Giảm chất lượng dần cho tới khi dưới 10 MB.
  */
 async function cropToFile(src: string, area: Area, aspect: number, outputSize?: { width: number; height: number }) {
     const image = await loadImage(src);
@@ -72,7 +72,7 @@ async function cropToFile(src: string, area: Area, aspect: number, outputSize?: 
             return new File([blob], `anh-${Date.now()}.${type === "image/webp" ? "webp" : "jpg"}`, { type });
         }
     }
-    throw new Error("Ảnh sau khi cắt vẫn lớn hơn 5 MB. Hãy chọn ảnh nhỏ hơn.");
+    throw new Error("Ảnh sau khi cắt vẫn lớn hơn 10 MB. Hãy chọn ảnh nhỏ hơn.");
 }
 
 /**
@@ -122,7 +122,7 @@ export default function ImageCropField({
             setError("Chỉ nhận ảnh JPG, PNG, WEBP hoặc GIF.");
             return;
         }
-        // Tệp gốc có thể lớn hơn 5 MB: ảnh xuất ra sau khi cắt mới phải dưới 5 MB. Chặn tệp quá lớn để khỏi treo trình duyệt.
+        // Tệp gốc có thể lớn hơn 10 MB: ảnh xuất ra sau khi cắt mới phải dưới 10 MB. Chặn tệp quá lớn để khỏi treo trình duyệt.
         if (file.size > 40 * 1024 * 1024) {
             setError("Ảnh quá lớn (trên 40 MB). Hãy chọn ảnh nhỏ hơn.");
             return;

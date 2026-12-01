@@ -135,15 +135,6 @@ function VouchersList() {
                 onChange={(value) => params.write({ status: value || null })}
                 label="Lọc khuyến mãi theo trạng thái"
                 controls={TABLE_ID}
-            />
-
-            <ListToolbar
-                search={{ value: searchText, onChange: setSearchText, placeholder: "Tìm mã hoặc tên khuyến mãi…", label: "Tìm khuyến mãi" }}
-                filtered={filtered}
-                onReset={() => {
-                    setSearchText("");
-                    params.write({ q: null, type: null });
-                }}
                 actions={
                     <ToolbarButton
                         onClick={() => {
@@ -154,7 +145,16 @@ function VouchersList() {
                         <Plus size={17} aria-hidden="true" />
                         Thêm khuyến mãi
                     </ToolbarButton>
-                }>
+                }
+            />
+
+            <ListToolbar
+                search={{ value: searchText, onChange: setSearchText, placeholder: "Tìm mã hoặc tên khuyến mãi…", label: "Tìm khuyến mãi" }}
+                filtered={filtered}
+                onReset={() => {
+                    setSearchText("");
+                    params.write({ q: null, type: null });
+                }}>
                 <ToolbarSelect
                     aria-label="Lọc theo loại giảm giá"
                     value={type}

@@ -16,7 +16,7 @@ export const SHOP_HIGHLIGHT_ICONS = [
 ] as const;
 export type ShopHighlightIcon = (typeof SHOP_HIGHLIGHT_ICONS)[number];
 
-/** Một ô của dải cam kết dịch vụ; `title`, `subtitle` có thể chứa `{ngưỡng}`. */
+/** Một ô của dải cam kết dịch vụ ở chân trang (biểu tượng, tiêu đề, dòng phụ). */
 export interface ShopHighlight {
     icon: ShopHighlightIcon;
     title: string;
@@ -36,9 +36,6 @@ export interface ShopFeaturedCategory {
 export const SHOP_SOCIAL_KEYS = ["facebook", "instagram", "tiktok", "youtube", "zalo"] as const;
 export type ShopSocialKey = (typeof SHOP_SOCIAL_KEYS)[number];
 export type ShopSocials = Record<ShopSocialKey, string | null>;
-
-/** Chuỗi giữ chỗ cho ngưỡng miễn phí giao (`SETTINGS_THRESHOLD_TOKEN` của backend). */
-export const SETTINGS_THRESHOLD_TOKEN = "{ngưỡng}";
 
 export interface ShopInfo {
     name: string;

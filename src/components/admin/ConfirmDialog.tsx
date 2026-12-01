@@ -13,8 +13,8 @@ interface ConfirmDialogProps {
     isLoading?: boolean;
     extraContent?: ReactNode;
     /**
-     * Giữ tiêu điểm trong hộp (Tab xoay vòng), Esc để đóng, trả tiêu điểm về chỗ cũ khi đóng (`useModalDialog`). Chỉ bật
-     * khi hộp không nằm trong một hộp thoại khác cũng giữ tiêu điểm (hai bẫy tiêu điểm sẽ tranh nhau).
+     * Giữ tiêu điểm trong hộp (Tab xoay vòng), Esc để đóng, trả tiêu điểm về chỗ cũ khi đóng (`useModalDialog`). Mở trên
+     * một hộp thoại khác (form quản trị) thì nên bật: hộp mở sau cùng mới nhận Esc / Tab, hộp bên dưới không bị đóng theo.
      */
     trapFocus?: boolean;
     onConfirm: () => void;

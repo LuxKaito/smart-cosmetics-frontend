@@ -13,6 +13,7 @@ import {
 } from "../../services/adminProductService";
 import { getApiErrorInfo } from "../../lib/errors";
 import { DEFAULT_VARIANT_LABEL, variantLabelSelectOptions } from "../../lib/variantLabel";
+import AdminFormModal, { AdminFormCancelButton, AdminFormFooter } from "./ui/AdminFormModal";
 import ProductGallery from "./product/ProductGallery";
 import ProductVariantsTable from "./product/ProductVariantsTable";
 import { galleryChanged, initialGallery, toGalleryPayload } from "./product/galleryList";
@@ -130,6 +131,8 @@ export default function ProductForm({
     // Bảng phân loại: null = sửa theo cách cũ (backend chưa bán theo biến thể: giá + nhập/xuất kho cấp sản phẩm).
     // Khi sửa phải đọc chi tiết sản phẩm (dòng danh sách không có biến thể): gửi thiếu biến thể nào là xoá biến thể đó.
     const [variantRows, setVariantRows] = useState<VariantRow[] | null>(null);
+    // Bảng phân loại lúc vừa nạp, để biết quản trị đã sửa bảng chưa (hỏi lại trước khi đóng form).
+    const [initialVariantRows, setInitialVariantRows] = useState<VariantRow[] | null>(null);
     // Biến thể đang có vừa bị bỏ khỏi bảng: thêm lại nếu máy chủ từ chối xoá (VARIANT_IN_USE).
     const [removedRows, setRemovedRows] = useState<VariantRow[]>([]);
     const [variantErrors, setVariantErrors] = useState<ReturnType<typeof validateVariantRows>>({ rows: {} });
@@ -159,14 +162,18 @@ export default function ProductForm({
             // Chờ bản mới nhất từ máy chủ (không dựng bảng từ cache cũ). Lỗi thì không lưu được (báo kèm "Thử lại"):
             // sửa theo cách cũ trên sản phẩm nhiều biến thể sẽ ghi lệch tồn kho / giá của các biến thể.
             if (!productCode || detailQuery.isError || !detailQuery.data || detailQuery.isFetching) return;
-            setVariantRows(hasEditableVariants(detailQuery.data) ? toVariantRows(detailQuery.data) : null);
+            const rows = hasEditableVariants(detailQuery.data) ? toVariantRows(detailQuery.data) : null;
+            setVariantRows(rows);
+            setInitialVariantRows(rows);
             // Bộ ảnh cũng đọc từ chi tiết (dòng danh sách chỉ có ảnh đại diện).
             const images = initialGallery(detailQuery.data);
             setInitialImages(images);
             setGallery(images);
         } else {
             // Sản phẩm mới: một phân loại "Mặc định"; thêm dòng để bán nhiều dung tích / màu ngay từ đầu.
-            setVariantRows([emptyVariantRow(DEFAULT_VARIANT_TITLE)]);
+            const rows = [emptyVariantRow(DEFAULT_VARIANT_TITLE)];
+            setVariantRows(rows);
+            setInitialVariantRows(rows);
             setInitialImages([]);
             setGallery([]);
         }
@@ -194,7 +201,7 @@ export default function ProductForm({
     const {
         register,
         handleSubmit,
-        formState: { errors },
+        formState: { errors, isDirty },
         reset,
         watch,
     } = useForm<ProductFormValues>({
@@ -256,6 +263,14 @@ export default function ProductForm({
         });
     }, [initialValue, open, reset]);
 
+    // Thay đổi chưa lưu: ô của form, bảng phân loại (so với lúc nạp) hoặc bộ ảnh. Bảng / ảnh chỉ tính khi đã nạp xong
+    // cho lần mở này (trước đó vẫn là dữ liệu của lần mở trước).
+    const dirty =
+        isDirty ||
+        (variantsLoadedFor === variantsKey &&
+            (JSON.stringify(variantRows) !== JSON.stringify(initialVariantRows) ||
+                galleryChanged(initialImages, gallery)));
+
     if (!open) return null;
 
     const currentStock = Number(initialValue?.stock || 0);
@@ -271,15 +286,14 @@ export default function ProductForm({
     const variantLabelChoices = variantLabelSelectOptions(initialValue?.variant_label);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B1B24]/35 p-4">
-            <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-[#FFD4E1] bg-white p-6 shadow-[0_25px_60px_rgba(43,27,36,0.22)]">
-                <h3 className="text-2xl font-semibold text-[#2B1B24]">
-                    {mode === "create" ? "Thêm sản phẩm" : "Chỉnh sửa sản phẩm"}
-                </h3>
-                <p className="mt-1 text-sm text-[#7A6A70]">
-                    Điền đầy đủ thông tin để cập nhật sản phẩm.
-                </p>
-
+        <AdminFormModal
+            open={open}
+            title={mode === "create" ? "Thêm sản phẩm" : "Chỉnh sửa sản phẩm"}
+            description="Điền đầy đủ thông tin để cập nhật sản phẩm."
+            dirty={dirty}
+            busy={submitting}
+            onClose={onClose}
+            className="max-h-[92vh] max-w-4xl">
                 <form
                     className="mt-5 grid gap-4"
                     onSubmit={handleSubmit(async (values) => {
@@ -640,24 +654,17 @@ export default function ProductForm({
                         </p>
                     ) : null}
 
-                    <div className="mt-2 flex justify-end gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            disabled={submitting}
-                            className="rounded-xl border border-[#FFD4E1] px-4 py-2 text-sm font-semibold text-[#2B1B24] disabled:opacity-60">
-                            {"Hủy"}
-                        </button>
+                    <AdminFormFooter>
+                        <AdminFormCancelButton />
                         <button
                             type="submit"
                             disabled={submitting || variantsLoading}
                             className="rounded-xl bg-[#F999B7] px-5 py-2 text-sm font-semibold text-white disabled:opacity-65">
                             {submitting ? "Đang lưu..." : "Lưu sản phẩm"}
                         </button>
-                    </div>
+                    </AdminFormFooter>
                 </form>
-            </div>
-        </div>
+        </AdminFormModal>
     );
 }
 
