@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { ImagePlus, Plus, Trash2 } from "lucide-react";
+import ProductLightbox from "../../product-detail/ProductLightbox";
 import ImageUploadField from "../ImageUploadField";
 import IconActionButton from "../ui/IconActionButton";
 import ProductThumb from "../ui/ProductThumb";
@@ -47,6 +48,10 @@ export default function ProductVariantsTable({
     const nameHeader = variantLabelOf({ variant_label: variantLabel });
     // Dòng đang mở ô ảnh (dán URL / tải ảnh lên) ngay dưới dòng đó.
     const [imageRowKey, setImageRowKey] = useState<string | null>(null);
+    // Xem ảnh lớn: ảnh của mọi phân loại có ảnh, mũi tên chuyển giữa các phân loại; null = đang đóng.
+    const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+    const previewRows = rows.filter((row) => row.imageUrl.trim());
+    const previewImages = previewRows.map((row) => row.imageUrl.trim());
 
     const updateRow = (key: string, field: VariantField, value: string) =>
         onChange(rows.map((row) => (row.key === key ? { ...row, [field]: value } : row)));
@@ -147,7 +152,18 @@ export default function ProductVariantsTable({
                                             </label>
                                         </td>
                                         <td className="px-3 py-2">
-                                            <ProductThumb src={row.imageUrl || null} size={40} />
+                                            {row.imageUrl.trim() ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPreviewIndex(previewRows.indexOf(row))}
+                                                    aria-label={`Xem ảnh lớn của phân loại ${label}`}
+                                                    title="Xem ảnh lớn"
+                                                    className="block cursor-zoom-in rounded-lg outline-none transition hover:ring-2 hover:ring-[#F999B7] focus-visible:ring-2 focus-visible:ring-[#F999B7]">
+                                                    <ProductThumb src={row.imageUrl} size={40} />
+                                                </button>
+                                            ) : (
+                                                <ProductThumb src={null} size={40} />
+                                            )}
                                             {errors[row.key]?.imageUrl ? (
                                                 <span className="mt-1 block text-xs text-[#c25879]">{errors[row.key]?.imageUrl}</span>
                                             ) : null}
@@ -212,6 +228,15 @@ export default function ProductVariantsTable({
                 </div>
             </div>
             {formError ? <p className="text-xs text-[#c25879]">{formError}</p> : null}
+            {previewIndex !== null && previewImages.length ? (
+                <ProductLightbox
+                    images={previewImages}
+                    name={`Phân loại ${previewRows[Math.min(previewIndex, previewRows.length - 1)]?.title.trim() || "chưa đặt tên"}`}
+                    index={Math.min(previewIndex, previewImages.length - 1)}
+                    onIndexChange={setPreviewIndex}
+                    onClose={() => setPreviewIndex(null)}
+                />
+            ) : null}
         </section>
     );
 }

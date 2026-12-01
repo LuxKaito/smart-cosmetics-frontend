@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, ImagePlus, Link2, Loader2, Star, Trash2 } from "lucide-react";
+import ProductLightbox from "../../product-detail/ProductLightbox";
 import ConfirmDialog from "../ConfirmDialog";
 import IconActionButton from "../ui/IconActionButton";
 import { ACCEPTED_IMAGE_TYPES, uploadImage } from "../../../services/mediaService";
@@ -31,6 +32,8 @@ export default function ProductGallery({ value, onChange, disabled = false }: Pr
     const [uploading, setUploading] = useState(false);
     const [message, setMessage] = useState<{ tone: "error" | "info"; text: string } | null>(null);
     const [confirmClear, setConfirmClear] = useState(false);
+    // Ảnh đang xem lớn (bấm vào ảnh); null = đang đóng.
+    const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
     const full = value.length >= MAX_GALLERY_IMAGES;
     const busy = disabled || uploading;
@@ -121,13 +124,19 @@ export default function ProductGallery({ value, onChange, disabled = false }: Pr
                             }`}>
                             <div className="relative aspect-square bg-[#FFF7FA]">
                                 {/* Ảnh dán URL hoặc tải lên có thể nằm ở host không khai trong next.config: dùng <img>. */}
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                    src={src}
-                                    alt={`Ảnh ${index + 1}${index === 0 ? " (ảnh đại diện)" : ""}`}
-                                    className="h-full w-full object-contain"
-                                    loading="lazy"
-                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewIndex(index)}
+                                    title="Xem ảnh lớn"
+                                    className="block h-full w-full cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F999B7]">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                        src={src}
+                                        alt={`Xem ảnh lớn: ảnh ${index + 1}${index === 0 ? " (ảnh đại diện)" : ""}`}
+                                        className="h-full w-full object-contain"
+                                        loading="lazy"
+                                    />
+                                </button>
                                 <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-[#7A6A70] shadow-sm">
                                     {index + 1}
                                 </span>
@@ -221,6 +230,16 @@ export default function ProductGallery({ value, onChange, disabled = false }: Pr
                     className={`text-xs ${message.tone === "error" ? "text-[#c25879]" : "text-[#7A6A70]"}`}>
                     {message.text}
                 </p>
+            ) : null}
+
+            {previewIndex !== null && value.length ? (
+                <ProductLightbox
+                    images={value}
+                    name="Ảnh sản phẩm"
+                    index={Math.min(previewIndex, value.length - 1)}
+                    onIndexChange={setPreviewIndex}
+                    onClose={() => setPreviewIndex(null)}
+                />
             ) : null}
 
             <ConfirmDialog
