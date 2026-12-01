@@ -98,6 +98,9 @@ export default function LoginPromptProvider({ children }: { children: ReactNode 
     // Đổi trang (Back, bấm link trong hộp) hoặc vừa đăng nhập xong (/auth/me trả về sau cú bấm): hộp không còn cần.
     useEffect(() => {
         setPrompt((current) => current?.pathname === pathname ? current : null);
+        // Đã rời trang lúc bấm Đăng xuất: quay lại trang đó thì lại được mời đăng nhập như thường.
+        const { signOutFrom, setSignOutFrom } = useAuthStore.getState();
+        if (signOutFrom && signOutFrom !== pathname) setSignOutFrom(null);
     }, [pathname]);
     useEffect(() => {
         if (isLoggedIn) setPrompt(null);
@@ -130,8 +133,10 @@ export function useLoginPromptOnGuest(reason: LoginReason, enabled = true) {
     const pathname = usePathname();
     const user = useAuthStore((state) => state.user);
     const sessionChecked = useAuthStore((state) => state.sessionChecked);
+    // Vừa bấm Đăng xuất ở trang này và đang về trang chủ: người dùng đã bị xoá nhưng không cần mời đăng nhập.
+    const leavingAfterSignOut = useAuthStore((state) => state.signOutFrom === pathname);
     const requireLogin = useRequireLogin();
-    const isGuest = sessionChecked && !user;
+    const isGuest = sessionChecked && !user && !leavingAfterSignOut;
 
     useEffect(() => {
         if (enabled && isGuest) requireLogin(reason);

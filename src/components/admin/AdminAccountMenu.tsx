@@ -1,10 +1,12 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ChevronUp, KeyRound, LogOut, Store } from "lucide-react";
+import { forgetPersonalQueries } from "../../hooks/useSignOut";
 import { logoutUser } from "../../services/authService";
 import type { User } from "../../types/auth";
 
@@ -23,7 +25,7 @@ export const accountDisplayName = (user: User) =>
 
 /**
  * Khối tài khoản ở đáy thanh bên (theo `account-menu` của CN1N): chữ cái đầu, họ tên, vai trò, mũi tên; bấm ra menu
- * mở LÊN trên vì nút nằm sát đáy. Thu gọn thì chỉ còn chữ cái đầu (tên vẫn có trong `title` và `aria-label`).
+ * mở LÊN trên vì nút nằm sát đáy. Tên dài cắt "…"; thu gọn thì chỉ còn chữ cái đầu (tên đầy đủ luôn có trong `title` và `aria-label`).
  * Menu tự làm (dự án không có thư viện dropdown): phím mũi tên / Home / End di chuyển, Esc đóng và trả focus về nút,
  * Tab hoặc bấm ra ngoài thì đóng.
  */
@@ -37,6 +39,7 @@ export default function AdminAccountMenu({
     onNavigate?: () => void;
 }) {
     const router = useRouter();
+    const queryClient = useQueryClient();
     const menuId = useId();
     const [open, setOpen] = useState(false);
     const [loggingOut, setLoggingOut] = useState(false);
@@ -104,6 +107,7 @@ export default function AdminAccountMenu({
         try {
             setLoggingOut(true);
             await logoutUser();
+            await forgetPersonalQueries(queryClient);
             router.replace("/login");
         } finally {
             setLoggingOut(false);
@@ -122,7 +126,7 @@ export default function AdminAccountMenu({
                 aria-expanded={open}
                 aria-controls={open ? menuId : undefined}
                 aria-label={`Tài khoản: ${name}, ${role}`}
-                title={collapsed ? `${name} · ${role}` : undefined}
+                title={`${name} · ${role}`}
                 onClick={() => (open ? close(false) : openMenu(0))}
                 onKeyDown={onButtonKeyDown}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left outline-none transition-colors hover:bg-[#FFF0F5] focus-visible:ring-2 focus-visible:ring-[#F06C98] ${

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import {
     CalendarCheck2,
@@ -12,11 +12,9 @@ import {
     TicketPercent,
     UserRound,
 } from "lucide-react";
-import { toast } from "sonner";
 import Footer from "../layout/Footer";
 import Header from "../layout/Header";
-import { logoutUser } from "../../services/authService";
-import { useCartStore } from "../../stores/cartStore";
+import { useSignOut } from "../../hooks/useSignOut";
 
 const accountLinks = [
     { href: "/account", label: "Thông tin cá nhân", icon: UserRound },
@@ -37,19 +35,7 @@ export default function AccountLayout({
     children: ReactNode;
 }) {
     const pathname = usePathname();
-    const router = useRouter();
-    const refreshCart = useCartStore((state) => state.refresh);
-    const handleLogout = async () => {
-        router.replace("/");
-        try {
-            await logoutUser();
-            toast.success("Đăng xuất thành công.");
-        } catch {
-            toast.error("Đã xóa phiên đăng nhập trên thiết bị.");
-        } finally {
-            await refreshCart();
-        }
-    };
+    const handleLogout = useSignOut();
 
     return (
         <div className="min-h-screen bg-[#FFF7FA] text-[#2B1B24]">

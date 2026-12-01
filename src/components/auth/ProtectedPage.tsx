@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Header from "../layout/Header";
 import Footer from "../layout/Footer";
+import { useAuthStore } from "../../stores/authStore";
 import LoginPromptButton from "./LoginPromptButton";
 import { type LoginReason, useLoginPromptOnGuest } from "./LoginPromptProvider";
 
@@ -20,6 +21,8 @@ export default function ProtectedPage({ reason, children }: { reason: LoginReaso
         ? accountReasons.get(accountSection) ?? reason
         : reason;
     const { user, sessionChecked } = useLoginPromptOnGuest(loginReason);
+    // Vừa bấm Đăng xuất ở trang này, đang về trang chủ: không mời đăng nhập.
+    const signingOut = useAuthStore((state) => state.signOutFrom === pathname);
 
     if (sessionChecked && user) return children;
 
@@ -27,7 +30,9 @@ export default function ProtectedPage({ reason, children }: { reason: LoginReaso
         <div className="page-shell">
             <Header />
             <main className="main-content container py-8">
-                {sessionChecked ? (
+                {signingOut ? (
+                    <p role="status">Đang đăng xuất…</p>
+                ) : sessionChecked ? (
                     <section className="catalog-hero">
                         <h1>Bạn cần đăng nhập để tiếp tục</h1>
                         <LoginPromptButton reason={loginReason} className="mt-3 font-semibold text-[#B14063] underline" />

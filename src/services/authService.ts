@@ -98,8 +98,10 @@ export async function fetchMe(): Promise<{ user: User }> {
 export async function logoutUser(): Promise<void> {
     forgetSkinClaims();
     clearAuthStorage();
-    // Xoá người dùng khỏi store SAU khi máy chủ đã huỷ phiên (khối finally): store đổi là các thành phần
-    // (khung chat, giỏ hàng) gọi lại API ngay; nếu cookie phiên cũ còn, chúng sẽ lấy dữ liệu của người vừa đăng xuất.
+    // `clearAuthStorage` phát `auth-change`: Header đọc lại store nên giao diện bỏ người dùng ngay, trước khi máy chủ
+    // huỷ phiên (trang cần đăng nhập đang rời đi không mời đăng nhập nhờ `authStore.signOutFrom`, xem `useSignOut`).
+    // Khối finally xoá store, giỏ hàng lần nữa SAU khi máy chủ đã huỷ phiên: lời gọi API trong lúc chờ (khung chat,
+    // giỏ hàng) có thể còn mang cookie cũ; `cartStore.reset` bỏ mọi kết quả `refresh` đến muộn.
     try {
         await apiRequest<void>({ url: "/auth/logout", method: "POST" });
     } finally {
