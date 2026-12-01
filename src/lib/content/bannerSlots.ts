@@ -140,7 +140,12 @@ export function bannerErrorMessage(error: unknown, slotLimit?: number): string {
         return `Ô đã đủ ${limit ?? "số"} ảnh trong khoảng thời gian này — tắt hoặc hẹn giờ ảnh khác.`;
     }
     if (code === "BANNER_SCHEDULE_INVALID") return "Thời gian kết thúc phải sau thời gian bắt đầu.";
-    if (code === "BANNER_LINK_INVALID") return "Ô này cần liên kết tới một danh mục có thật (/collections/…).";
+    if (code === "BANNER_LINK_INVALID") {
+        return "Liên kết không hợp lệ: thẻ HOT cần một danh mục hoặc thương hiệu có thật, ảnh Top bán chạy cần một tab có thật.";
+    }
+    if (code === "BANNER_TAB_TAKEN") {
+        return "Tab này đã có ảnh hiện trong khoảng thời gian đã chọn — tắt hoặc hẹn giờ ảnh kia trước.";
+    }
     return getErrorMessage(error, "Không lưu được banner.");
 }
 

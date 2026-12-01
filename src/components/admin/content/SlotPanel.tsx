@@ -19,6 +19,7 @@ import {
     maxConcurrentLive,
     SLOT_FULL_HINT,
 } from "../../../lib/content/bannerSlots";
+import { BEST_SELLER_TABS, bestSellerTabOf } from "../../../lib/content/homeBannerLinks";
 import { adminContentService } from "../../../services/adminContentService";
 import type { AdminBanner, BannerSlot } from "../../../types/content";
 import BannerDialog from "./BannerDialog";
@@ -37,6 +38,12 @@ interface SlotPanelProps {
 }
 
 const THUMB_HEIGHT = 72;
+
+/** Tên tab "Top bán chạy" của liên kết ảnh BESTSELLER. */
+const tabLabel = (linkUrl: string) => {
+    const slug = bestSellerTabOf(linkUrl);
+    return BEST_SELLER_TABS.find((tab) => tab.slug === slug)?.label ?? slug ?? "?";
+};
 
 /** Số banner khác của ô hiện cùng lúc nhiều nhất trong khoảng của `banner`, từ bây giờ (luật giới hạn ô của catalog). */
 const overlapping = (banner: AdminBanner, banners: AdminBanner[]) =>
@@ -151,7 +158,11 @@ export default function SlotPanel({ slot, banners, loading, error, onChanged, id
                         </p>
                         <p className="mt-0.5 text-xs text-[#6B5A62]">
                             {width && height ? `Ảnh gợi ý ${width}×${height} px · ` : ""}
-                            {slot.requiresCollectionLink ? "Mỗi ảnh là một thẻ danh mục; thẻ trống lấy tự động." : "Thứ tự trong danh sách là thứ tự trên trang."}
+                            {slot.requiresCollectionLink
+                                ? "Mỗi ảnh là một thẻ danh mục hoặc thương hiệu; thẻ trống lấy tự động."
+                                : slot.requiresTabLink
+                                  ? "Mỗi ảnh thuộc một tab; tab chưa có ảnh thì sản phẩm chiếm cả hàng."
+                                  : "Thứ tự trong danh sách là thứ tự trên trang."}
                         </p>
                     </div>
                     <div className="flex flex-col items-end gap-1">
@@ -234,6 +245,8 @@ export default function SlotPanel({ slot, banners, loading, error, onChanged, id
                                             {banner.title || "(Chưa có tiêu đề)"}
                                         </span>
                                         <span className={CELL_SUB} title={banner.linkUrl}>
+                                            {slot.requiresTabLink ? `Tab ${tabLabel(banner.linkUrl)} · ` : ""}
+                                            {slot.mobileImage && banner.mobileImageUrl ? "Có ảnh điện thoại · " : ""}
                                             {banner.caption ? `${banner.caption} · ` : ""}
                                             {banner.linkUrl || "Không có liên kết"}
                                         </span>

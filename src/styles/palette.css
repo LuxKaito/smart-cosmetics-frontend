@@ -564,7 +564,8 @@ main,
 .hot-products-banner {
     position: relative;
     display: block;
-    aspect-ratio: 3 / 1;
+    /* Cùng tỉ lệ ô HOT của catalog (banner-slots.ts): 4:1, ảnh gợi ý 1500×375. */
+    aspect-ratio: 4 / 1;
     overflow: hidden;
     border-radius: 11px;
     background: #FFF3F7;
@@ -572,10 +573,6 @@ main,
 
 .hot-products-banner-image {
     object-fit: cover;
-}
-
-.hot-products-banner--brand {
-    aspect-ratio: 4 / 1;
 }
 
 .hot-products-banner--placeholder {
@@ -1864,6 +1861,18 @@ main,
     border: 1px solid #F4DCE6;
     border-radius: 20px;
     background: #FFF6F9;
+}
+
+/* Tab chưa có ảnh (ô BESTSELLER): sản phẩm chiếm cả hàng. */
+.top-selling-content--no-banner {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Một trang 6 sản phẩm: một hàng 6 trên màn rộng (721–1100px giữ lưới 3 cột như có ảnh). */
+@media (min-width: 1101px) {
+    .top-selling-content--no-banner .top-selling-products {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
 }
 
 .top-selling-banner {

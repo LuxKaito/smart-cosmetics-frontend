@@ -8,33 +8,45 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { X } from "lucide-react";
 import { useModalDialog } from "../../../hooks/useModalDialog";
 import { bannerErrorMessage, fromVnInputValue, SLOT_FULL_HINT, toVnInputValue } from "../../../lib/content/bannerSlots";
+import {
+    BEST_SELLER_TABS,
+    bestSellerTabHref,
+    bestSellerTabOf,
+    hotLinkTarget,
+} from "../../../lib/content/homeBannerLinks";
 import { adminContentService } from "../../../services/adminContentService";
 import type { AdminBanner, AdminBannerPayload, BannerSlot } from "../../../types/content";
 import ImageCropField from "./ImageCropField";
 import LinkPicker from "./LinkPicker";
 import { isSafeLink } from "./contentFormUtils";
 
-const COLLECTION_LINK = /^\/collections\/[a-z0-9-]+$/;
 const CAPTION_MAX = 120;
 
-const makeSchema = (requiresCollectionLink: boolean) =>
+/** Luật liên kết theo ô, khớp catalog: HOT = danh mục / thương hiệu, BESTSELLER = tab, ô khác = đường dẫn an toàn. */
+const linkRule = (slot: Pick<BannerSlot, "requiresCollectionLink" | "requiresTabLink">) => {
+    if (slot.requiresTabLink) {
+        return { test: (value: string) => bestSellerTabOf(value) !== null, message: "Chọn tab cho ảnh này." };
+    }
+    if (slot.requiresCollectionLink) {
+        return {
+            test: (value: string) => hotLinkTarget(value) !== null,
+            message: "Chọn một danh mục hoặc thương hiệu cho thẻ này.",
+        };
+    }
+    return {
+        test: (value: string) => !value || isSafeLink(value),
+        message: "Liên kết phải bắt đầu bằng http://, https:// hoặc / (ví dụ /collections/all).",
+    };
+};
+
+const makeSchema = (slot: Pick<BannerSlot, "requiresCollectionLink" | "requiresTabLink">) =>
     z
         .object({
             title: z.string().trim().min(1, "Nhập tiêu đề (dùng làm mô tả ảnh).").max(255, "Tiêu đề tối đa 255 ký tự."),
             imageUrl: z.string().trim().min(1, "Chọn và cắt ảnh cho ô này."),
             publicId: z.string(),
-            linkUrl: z
-                .string()
-                .trim()
-                .refine(
-                    (value) =>
-                        requiresCollectionLink
-                            ? COLLECTION_LINK.test(value) && value !== "/collections/all"
-                            : !value || isSafeLink(value),
-                    requiresCollectionLink
-                        ? "Chọn một danh mục cho thẻ này."
-                        : "Liên kết phải bắt đầu bằng http://, https:// hoặc / (ví dụ /collections/all).",
-                ),
+            mobileImageUrl: z.string().trim(),
+            linkUrl: z.string().trim().refine(linkRule(slot).test, linkRule(slot).message),
             caption: z.string().trim().max(CAPTION_MAX, `Dòng chữ nhỏ tối đa ${CAPTION_MAX} ký tự.`),
             startsAt: z.string(),
             endsAt: z.string(),
@@ -54,6 +66,7 @@ const emptyValues: BannerFormValues = {
     title: "",
     imageUrl: "",
     publicId: "",
+    mobileImageUrl: "",
     linkUrl: "",
     caption: "",
     startsAt: "",
@@ -65,6 +78,7 @@ const toValues = (banner: AdminBanner): BannerFormValues => ({
     title: banner.title,
     imageUrl: banner.imageUrl,
     publicId: banner.publicId || "",
+    mobileImageUrl: banner.mobileImageUrl || "",
     linkUrl: banner.linkUrl,
     caption: banner.caption || "",
     startsAt: toVnInputValue(banner.startsAt),
@@ -88,8 +102,9 @@ interface BannerDialogProps {
 }
 
 /**
- * Thêm / sửa banner của một ô: tiêu đề (bắt buộc, làm `alt`), ảnh cắt đúng tỉ lệ ô (WebP, tải lên kho ảnh), liên kết
- * chọn từ danh sách (ô HOT chỉ chọn danh mục), giờ bắt đầu / kết thúc theo giờ Việt Nam, bật / tắt.
+ * Thêm / sửa banner của một ô: tiêu đề (bắt buộc, làm `alt`), ảnh cắt đúng tỉ lệ ô (WebP, tải lên kho ảnh), ảnh cho
+ * điện thoại (không bắt buộc, ô có `mobileImage`), liên kết chọn từ danh sách (ô HOT chỉ chọn danh mục / thương hiệu, ô
+ * Top bán chạy chọn tab), giờ bắt đầu / kết thúc theo giờ Việt Nam, bật / tắt.
  * Giữ tiêu điểm trong hộp, Esc để đóng; còn thay đổi chưa lưu thì hỏi lại ngay trong hộp (không mở hộp lồng nhau).
  */
 export default function BannerDialog({
@@ -107,13 +122,17 @@ export default function BannerDialog({
     const imageLabelId = `${fieldId}-image`;
     const linkLabelId = `${fieldId}-link`;
     const linkErrorId = `${fieldId}-link-error`;
+    const mobileLabelId = `${fieldId}-mobile`;
     const errorId = `${fieldId}-error`;
     const [submitError, setSubmitError] = useState("");
     const [confirmDiscard, setConfirmDiscard] = useState(false);
-    const [imageBusy, setImageBusy] = useState(false);
+    const [desktopBusy, setDesktopBusy] = useState(false);
+    const [mobileBusy, setMobileBusy] = useState(false);
+    const imageBusy = desktopBusy || mobileBusy;
     // Dựng lại ô liên kết mỗi lần mở (chế độ Danh mục / Sản phẩm… suy từ liên kết của banner đang mở, không của lần trước).
     const [openCount, setOpenCount] = useState(0);
     const isHot = slot.requiresCollectionLink;
+    const isTabSlot = slot.requiresTabLink;
 
     const {
         register,
@@ -123,7 +142,7 @@ export default function BannerDialog({
         setValue,
         formState: { errors, isDirty, isSubmitting },
     } = useForm<BannerFormValues>({
-        resolver: zodResolver(makeSchema(isHot)),
+        resolver: zodResolver(makeSchema(slot)),
         defaultValues: emptyValues,
     });
 
@@ -131,7 +150,8 @@ export default function BannerDialog({
         if (!open) return;
         setSubmitError("");
         setConfirmDiscard(false);
-        setImageBusy(false);
+        setDesktopBusy(false);
+        setMobileBusy(false);
         reset(banner ? toValues(banner) : emptyValues);
         setOpenCount((count) => count + 1);
     }, [open, banner, reset]);
@@ -164,7 +184,15 @@ export default function BannerDialog({
     if (!open || typeof document === "undefined") return null;
 
     const imageUrl = watch("imageUrl");
+    const mobileImageUrl = watch("mobileImageUrl");
     const linkUrl = watch("linkUrl");
+    // Tab đã có ảnh đang bật khác (backend chặn nếu trùng giờ hiện: BANNER_TAB_TAKEN).
+    const takenTabs = new Set(
+        slotBanners
+            .filter((item) => item._id !== banner?._id && item.isActive && item.displayStatus !== "EXPIRED")
+            .map((item) => bestSellerTabOf(item.linkUrl))
+            .filter(Boolean),
+    );
     // Ô đang đủ ảnh (không tính chính banner đang hiện này) mà chưa hẹn giờ bắt đầu: nhắc hẹn giờ thay thế.
     const showFullHint =
         slot.liveCount >= slot.limit && banner?.displayStatus !== "LIVE" && !watch("startsAt");
@@ -176,6 +204,7 @@ export default function BannerDialog({
             title: values.title,
             imageUrl: values.imageUrl,
             publicId: values.publicId || null,
+            ...(slot.mobileImage ? { mobileImageUrl: values.mobileImageUrl || null } : {}),
             linkUrl: values.linkUrl,
             position: slot.position,
             isActive: values.isActive,
@@ -260,7 +289,7 @@ export default function BannerDialog({
                                 labelledBy={imageLabelId}
                                 invalid={Boolean(errors.imageUrl)}
                                 disabled={isSubmitting}
-                                onBusyChange={setImageBusy}
+                                onBusyChange={setDesktopBusy}
                                 onUploaded={(media) => {
                                     setValue("imageUrl", media.url, { shouldDirty: true, shouldValidate: true });
                                     setValue("publicId", media.publicId, { shouldDirty: true });
@@ -271,31 +300,84 @@ export default function BannerDialog({
                             ) : null}
                         </div>
 
-                        <div>
-                            <span id={linkLabelId} className="mb-1 block text-sm font-semibold text-[#2B1B24]">
-                                {isHot ? "Danh mục của thẻ" : "Liên kết khi bấm vào"}
-                                {isHot ? <span className="text-[#BE123C]"> *</span> : null}
-                            </span>
-                            <LinkPicker
-                                key={openCount}
-                                value={linkUrl}
-                                onChange={(url) => setValue("linkUrl", url, { shouldDirty: true, shouldValidate: Boolean(errors.linkUrl) })}
-                                categoriesOnly={isHot}
-                                disabled={isSubmitting}
-                                labelId={linkLabelId}
-                                errorId={errors.linkUrl ? linkErrorId : undefined}
-                                invalid={Boolean(errors.linkUrl)}
-                            />
-                            {errors.linkUrl ? (
-                                <p id={linkErrorId} className="mt-1 text-xs text-[#BE123C]">
-                                    {errors.linkUrl.message}
-                                </p>
-                            ) : isHot ? (
+                        {slot.mobileImage ? (
+                            <div>
+                                <span id={mobileLabelId} className="mb-1 block text-sm font-semibold text-[#2B1B24]">
+                                    Ảnh cho điện thoại (không bắt buộc)
+                                </span>
+                                <ImageCropField
+                                    value={mobileImageUrl}
+                                    aspect={slot.mobileImage.aspectRatio}
+                                    outputSize={slot.mobileImage.recommendedSize}
+                                    folder="banners"
+                                    labelledBy={mobileLabelId}
+                                    disabled={isSubmitting}
+                                    onBusyChange={setMobileBusy}
+                                    onUploaded={(media) => setValue("mobileImageUrl", media.url, { shouldDirty: true })}
+                                    onClear={() => setValue("mobileImageUrl", "", { shouldDirty: true })}
+                                />
                                 <p className="mt-1 text-xs text-[#6B5A62]">
-                                    Tiêu đề thẻ trên trang chủ là tên danh mục; 2 sản phẩm bán chạy nhất của danh mục hiện bên dưới.
+                                    Hiện trên màn hình rộng tối đa 720px. Để trống thì điện thoại dùng ảnh chính.
                                 </p>
-                            ) : null}
-                        </div>
+                            </div>
+                        ) : null}
+
+                        {isTabSlot ? (
+                            <Field
+                                id={`${fieldId}-tab`}
+                                label="Tab của ảnh"
+                                required
+                                error={errors.linkUrl?.message}
+                                hint="Ảnh hiện bên trái tab này; bấm vào ảnh mở danh mục, xếp theo bán chạy. Mỗi tab một ảnh hiện cùng lúc.">
+                                <select
+                                    id={`${fieldId}-tab`}
+                                    value={bestSellerTabOf(linkUrl) ?? ""}
+                                    onChange={(event) =>
+                                        setValue("linkUrl", event.target.value ? bestSellerTabHref(event.target.value) : "", {
+                                            shouldDirty: true,
+                                            shouldValidate: true,
+                                        })
+                                    }
+                                    disabled={isSubmitting}
+                                    aria-invalid={Boolean(errors.linkUrl) || undefined}
+                                    aria-describedby={errors.linkUrl ? `${fieldId}-tab-error` : `${fieldId}-tab-hint`}
+                                    className={inputClass}>
+                                    <option value="">Chọn tab…</option>
+                                    {BEST_SELLER_TABS.map((tab) => (
+                                        <option key={tab.slug} value={tab.slug}>
+                                            {tab.label}
+                                            {takenTabs.has(tab.slug) ? " (đã có ảnh)" : ""}
+                                        </option>
+                                    ))}
+                                </select>
+                            </Field>
+                        ) : (
+                            <div>
+                                <span id={linkLabelId} className="mb-1 block text-sm font-semibold text-[#2B1B24]">
+                                    {isHot ? "Danh mục hoặc thương hiệu của thẻ" : "Liên kết khi bấm vào"}
+                                    {isHot ? <span className="text-[#BE123C]"> *</span> : null}
+                                </span>
+                                <LinkPicker
+                                    key={openCount}
+                                    value={linkUrl}
+                                    onChange={(url) => setValue("linkUrl", url, { shouldDirty: true, shouldValidate: Boolean(errors.linkUrl) })}
+                                    categoriesOnly={isHot}
+                                    disabled={isSubmitting}
+                                    labelId={linkLabelId}
+                                    errorId={errors.linkUrl ? linkErrorId : undefined}
+                                    invalid={Boolean(errors.linkUrl)}
+                                />
+                                {errors.linkUrl ? (
+                                    <p id={linkErrorId} className="mt-1 text-xs text-[#BE123C]">
+                                        {errors.linkUrl.message}
+                                    </p>
+                                ) : isHot ? (
+                                    <p className="mt-1 text-xs text-[#6B5A62]">
+                                        2 sản phẩm bán chạy nhất của danh mục / thương hiệu hiện bên dưới thẻ.
+                                    </p>
+                                ) : null}
+                            </div>
+                        )}
 
                         {isHot ? (
                             <Field

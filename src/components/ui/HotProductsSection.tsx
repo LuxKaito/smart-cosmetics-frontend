@@ -5,9 +5,7 @@ import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { collectionHref } from "../../lib/catalogLinks";
 import { canOptimizeImage } from "../../lib/images";
-import { uiImage } from "../../lib/media/uiImage";
 import type { ContentBanner } from "../../services/contentService";
 import { fetchProducts } from "../../services/productService";
 import {
@@ -36,26 +34,10 @@ const combineProducts = (results: CollectionProducts[]) =>
 
 const PRODUCT_IMAGE_SIZES = "(max-width: 720px) 45vw, (max-width: 1280px) 22vw, 280px";
 
-const BRAND_GROUPS: HotGroup[] = [
-    ["Glorie", "01-glorie.png", "Đơn Giản Hóa Sự Hoàn Hảo Cùng Glorie"],
-    ["MD CARE", "02-md-care.png", "Slay Cả Ngày Cùng MD CARE"],
-    ["Flower Knows", "03-flower-knows.png", "Bước Vào Thế Giới Cổ Tích Cùng Flower Knows"],
-    ["Dasique", "04-dasique.png", "Chạm Vào Thế Giới Sắc Màu Dasique"],
-    ["Colorkey", "05-colorkey.jpg", "Mở Khoá Chất Riêng Cùng Colorkey"],
-    ["Dcash", "06-dcash.png", "Chạm Đến Mái Tóc Chuẩn Salon Cùng Dcash"],
-    ["Glamrr Q", "07-glamrr-q.png", "Glow Chuẩn Glass Skin Với Glamrr Q"],
-].map(([brand, file, title]) => ({
-    key: `brand-${brand}`,
-    title,
-    href: collectionHref(null, { brands: brand }),
-    brand,
-    image: uiImage(`/hot-banners/${file}`),
-    slug: null,
-    products: [],
-}));
-
 /**
- * Dùng bộ banner thương hiệu mặc định khi quản trị chưa cấu hình banner HOT.
+ * "LuxBerry có gì HOT?": thẻ do quản trị đặt (banner ô HOT, liên kết tới danh mục hoặc thương hiệu) đứng trước, nhóm tự
+ * động (danh mục con bán chạy) lấp phần còn lại, tối đa HOT_MAX_GROUPS thẻ, mỗi trang HOT_GROUPS_PER_PAGE thẻ. Chưa có
+ * banner HOT thì cả khu lấy tự động.
  */
 export default function HotProductsSection({
     groups,
@@ -70,9 +52,10 @@ export default function HotProductsSection({
     const [activePage, setActivePage] = useState(0);
     const slideId = useId();
 
-    const bannerGroups = useMemo(() => bannerHotGroups(banners, categoryTree?.collections), [banners, categoryTree]);
-    const useBrandGroups = bannerGroups.length === 0;
-    const featuredGroups = useBrandGroups ? BRAND_GROUPS : bannerGroups;
+    const featuredGroups = useMemo(
+        () => bannerHotGroups(banners, categoryTree?.collections),
+        [banners, categoryTree],
+    );
     const productQueries = useQueries({
         queries: featuredGroups.map((group) => ({
             queryKey: group.brand
@@ -98,35 +81,29 @@ export default function HotProductsSection({
             ...group,
             products: productQueries[index]?.data ?? [],
         }));
-        return useBrandGroups ? filled : mergeHotGroups(filled, autoHotGroups(groups));
-    }, [featuredGroups, groups, productQueries, useBrandGroups]);
+        return mergeHotGroups(filled, autoHotGroups(groups));
+    }, [featuredGroups, groups, productQueries]);
     const { data: fallbackProducts } = useQuery({
         queryKey: homeQueryKeys.hotFallbackProducts,
         queryFn: fetchHotFallbackProducts,
-        enabled: !useBrandGroups && Boolean(categoryTree) && primaryGroups.length < HOT_MAX_GROUPS,
+        enabled: Boolean(categoryTree) && primaryGroups.length < HOT_MAX_GROUPS,
         staleTime: HOME_STALE_TIME_MS,
     });
     const populatedGroups = useMemo(() => {
-        if (useBrandGroups || !fallbackProducts?.length) return primaryGroups;
+        if (!fallbackProducts?.length) return primaryGroups;
         return mergeHotGroups(primaryGroups, autoHotGroups(rankSubcategories(fallbackProducts, categoryTree)));
-    }, [primaryGroups, fallbackProducts, categoryTree, useBrandGroups]);
+    }, [primaryGroups, fallbackProducts, categoryTree]);
     const loadingKeys = new Set(
         featuredGroups.filter((_, index) => productQueries[index]?.isPending).map((group) => group.key),
     );
 
     const pages = useMemo(() => {
-        if (useBrandGroups) {
-            return populatedGroups.map((group, index) => [
-                group,
-                populatedGroups[(index + 1) % populatedGroups.length],
-            ]);
-        }
         const result: HotGroup[][] = [];
         for (let index = 0; index < populatedGroups.length; index += HOT_GROUPS_PER_PAGE) {
             result.push(populatedGroups.slice(index, index + HOT_GROUPS_PER_PAGE));
         }
         return result;
-    }, [populatedGroups, useBrandGroups]);
+    }, [populatedGroups]);
 
     const pageIndex = Math.min(activePage, Math.max(0, pages.length - 1));
     const visibleGroups = pages[pageIndex] || [];
@@ -179,7 +156,7 @@ export default function HotProductsSection({
                                 {group.image ? (
                                     <Link
                                         href={group.href}
-                                        className={group.brand ? "hot-products-banner hot-products-banner--brand" : "hot-products-banner"}
+                                        className="hot-products-banner"
                                         aria-label={`Xem ${group.title}`}>
                                         <Image
                                             src={group.image}

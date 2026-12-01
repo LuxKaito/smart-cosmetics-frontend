@@ -4,16 +4,23 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Link2Off, Loader2, Search } from "lucide-react";
 import { collectionHref, productHref } from "../../../lib/catalogLinks";
+import { hotBrandHref, hotLinkTarget } from "../../../lib/content/homeBannerLinks";
 import { adminContentService } from "../../../services/adminContentService";
-import { fetchProductCategories, fetchProducts } from "../../../services/productService";
+import { fetchProductCategories, fetchProductFilters, fetchProducts } from "../../../services/productService";
 
-type LinkMode = "collection" | "product" | "post" | "custom";
+type LinkMode = "collection" | "brand" | "product" | "post" | "custom";
 
 const MODES: Array<{ value: LinkMode; label: string }> = [
     { value: "collection", label: "Danh mục" },
     { value: "product", label: "Sản phẩm" },
     { value: "post", label: "Bài viết" },
     { value: "custom", label: "Tự nhập" },
+];
+
+/** Thẻ HOT: chỉ chọn danh mục hoặc thương hiệu. */
+const HOT_MODES: Array<{ value: LinkMode; label: string }> = [
+    { value: "collection", label: "Danh mục" },
+    { value: "brand", label: "Thương hiệu" },
 ];
 
 const RESULT_LIMIT = 8;
@@ -28,6 +35,7 @@ const fold = (value: string) =>
 
 const modeOf = (value: string): LinkMode => {
     if (!value) return "collection";
+    if (hotLinkTarget(value)?.kind === "brand") return "brand";
     if (/^\/collections\/[^/?#]+$/.test(value)) return "collection";
     if (/^\/products\/[^/?#]+$/.test(value)) return "product";
     if (/^\/(news|reviews)\/[^/?#]+$/.test(value)) return "post";
@@ -46,7 +54,10 @@ function useDebounced(value: string, delayMs = 300) {
 interface LinkPickerProps {
     value: string;
     onChange: (url: string) => void;
-    /** Ô HOT: chỉ chọn danh mục (`/collections/{slug}`), không gõ tay / bỏ liên kết. */
+    /**
+     * Ô HOT: chỉ chọn danh mục (`/collections/{slug}`) hoặc thương hiệu (`/collections/all?brands=…`), không gõ tay /
+     * bỏ liên kết.
+     */
     categoriesOnly?: boolean;
     disabled?: boolean;
     /** `id` của nhãn bên ngoài. */
@@ -57,7 +68,8 @@ interface LinkPickerProps {
 }
 
 /**
- * Chọn liên kết khi bấm banner: danh mục (cây `GET /products/categories`, lọc tại chỗ), tìm sản phẩm (`GET /products`),
+ * Chọn liên kết khi bấm banner: danh mục (cây `GET /products/categories`, lọc tại chỗ), thương hiệu (chỉ ô HOT,
+ * `GET /products/filters`), tìm sản phẩm (`GET /products`),
  * tìm bài viết đã đăng (`GET /admin/content/posts`) hoặc gõ tay một URL. Giá trị luôn là chuỗi đường dẫn (`/collections/…`,
  * `/products/…`, `/news/…`, `/reviews/…`, hoặc https://…); form kiểm tra định dạng.
  */
@@ -73,7 +85,10 @@ export default function LinkPicker({
     const groupName = useId();
     const searchId = useId();
     const resultsId = useId();
-    const [mode, setMode] = useState<LinkMode>(() => (categoriesOnly ? "collection" : modeOf(value)));
+    const [mode, setMode] = useState<LinkMode>(() => {
+        const initial = modeOf(value);
+        return categoriesOnly && initial !== "brand" ? "collection" : initial;
+    });
     const [search, setSearch] = useState("");
     const keyword = useDebounced(search);
 
@@ -84,6 +99,14 @@ export default function LinkPicker({
     });
     const collections = useMemo(() => categories.data?.collections ?? [], [categories.data]);
     const bySlug = useMemo(() => new Map(collections.map((item) => [item.slug, item])), [collections]);
+
+    // Cùng khoá với bộ lọc trang danh mục (CollectionListing): thương hiệu đang có sản phẩm bán.
+    const brands = useQuery({
+        queryKey: ["product-filters"],
+        queryFn: fetchProductFilters,
+        enabled: mode === "brand",
+        staleTime: 5 * 60_000,
+    });
 
     const products = useQuery({
         queryKey: ["admin-link-products", keyword],
@@ -111,8 +134,21 @@ export default function LinkPicker({
             .slice(0, RESULT_LIMIT);
     }, [collections, keyword, categoriesOnly]);
 
+    const brandMatches = useMemo(() => {
+        const needle = fold(keyword);
+        return (brands.data?.brands ?? [])
+            .filter((item) => !needle || fold(item.name).includes(needle))
+            .slice(0, RESULT_LIMIT);
+    }, [brands.data, keyword]);
+
     const currentCollection = /^\/collections\/([^/?#]+)$/.exec(value)?.[1];
-    const currentLabel = currentCollection ? bySlug.get(decodeURIComponent(currentCollection))?.name : undefined;
+    const currentTarget = hotLinkTarget(value);
+    const currentLabel =
+        currentTarget?.kind === "brand"
+            ? `Thương hiệu ${currentTarget.brand}`
+            : currentCollection
+              ? bySlug.get(decodeURIComponent(currentCollection))?.name
+              : undefined;
 
     const switchMode = (next: LinkMode) => {
         setMode(next);
@@ -159,6 +195,16 @@ export default function LinkPicker({
         ) : (
             <ResultNote>Không có danh mục khớp.</ResultNote>
         );
+    } else if (mode === "brand") {
+        results = brands.isPending ? (
+            <ResultNote busy>Đang tải thương hiệu...</ResultNote>
+        ) : brands.isError ? (
+            <ResultNote>Không tải được thương hiệu.</ResultNote>
+        ) : brandMatches.length ? (
+            brandMatches.map((item) => option(item.name, hotBrandHref(item.name), item.name, `${item.count} sản phẩm đang bán`))
+        ) : (
+            <ResultNote>Không có thương hiệu khớp.</ResultNote>
+        );
     } else if (mode === "product") {
         results =
             keyword.length < 2 ? (
@@ -196,28 +242,26 @@ export default function LinkPicker({
 
     return (
         <div className="space-y-2" role="group" aria-labelledby={labelId}>
-            {!categoriesOnly ? (
-                <div role="radiogroup" aria-label="Loại liên kết" className="flex flex-wrap gap-1 rounded-xl bg-[#FFF0F5] p-1">
-                    {MODES.map((item) => (
-                        <label
-                            key={item.value}
-                            className={`relative cursor-pointer rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#F06C98] ${
-                                mode === item.value ? "bg-white text-[#B14063] shadow-sm" : "text-[#6B5A62] hover:text-[#2B1B24]"
-                            }`}>
-                            <input
-                                type="radio"
-                                name={groupName}
-                                value={item.value}
-                                checked={mode === item.value}
-                                disabled={disabled}
-                                onChange={() => switchMode(item.value)}
-                                className="sr-only"
-                            />
-                            {item.label}
-                        </label>
-                    ))}
-                </div>
-            ) : null}
+            <div role="radiogroup" aria-label="Loại liên kết" className="flex flex-wrap gap-1 rounded-xl bg-[#FFF0F5] p-1">
+                {(categoriesOnly ? HOT_MODES : MODES).map((item) => (
+                    <label
+                        key={item.value}
+                        className={`relative cursor-pointer rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#F06C98] ${
+                            mode === item.value ? "bg-white text-[#B14063] shadow-sm" : "text-[#6B5A62] hover:text-[#2B1B24]"
+                        }`}>
+                        <input
+                            type="radio"
+                            name={groupName}
+                            value={item.value}
+                            checked={mode === item.value}
+                            disabled={disabled}
+                            onChange={() => switchMode(item.value)}
+                            className="sr-only"
+                        />
+                        {item.label}
+                    </label>
+                ))}
+            </div>
 
             {mode === "custom" ? (
                 <input
@@ -237,7 +281,13 @@ export default function LinkPicker({
                 <div className="rounded-xl border border-[#EADDE2] bg-white p-2">
                     <label htmlFor={searchId} className="relative block">
                         <span className="sr-only">
-                            {mode === "collection" ? "Tìm danh mục" : mode === "product" ? "Tìm sản phẩm" : "Tìm bài viết"}
+                            {mode === "collection"
+                                ? "Tìm danh mục"
+                                : mode === "brand"
+                                  ? "Tìm thương hiệu"
+                                  : mode === "product"
+                                    ? "Tìm sản phẩm"
+                                    : "Tìm bài viết"}
                         </span>
                         <Search
                             size={16}
@@ -257,7 +307,9 @@ export default function LinkPicker({
                             placeholder={
                                 mode === "collection"
                                     ? "Tìm theo tên danh mục…"
-                                    : mode === "product"
+                                    : mode === "brand"
+                                      ? "Tìm theo tên thương hiệu…"
+                                      : mode === "product"
                                       ? "Tìm theo tên sản phẩm…"
                                       : "Tìm theo tiêu đề bài…"
                             }
@@ -278,7 +330,7 @@ export default function LinkPicker({
                             {currentLabel ? <span> ({value})</span> : null}
                         </>
                     ) : categoriesOnly ? (
-                        "Chưa chọn danh mục."
+                        "Chưa chọn danh mục hoặc thương hiệu."
                     ) : (
                         "Chưa có liên kết: bấm vào ảnh sẽ không chuyển trang."
                     )}

@@ -22,6 +22,8 @@ export interface ContentBanner {
     id: string;
     title: string;
     imageUrl: string;
+    /** Ảnh cho điện thoại (màn ≤ 720px, ô BESTSELLER); chuỗi rỗng = dùng `imageUrl`. */
+    mobileImageUrl: string;
     linkUrl: string;
     position: string;
     sortOrder: number;
@@ -347,6 +349,7 @@ export async function fetchBanners(
                 id: text(item._id) || `banner-${index}`,
                 title: text(item.title),
                 imageUrl: text(item.imageUrl),
+                mobileImageUrl: text(item.mobileImageUrl),
                 linkUrl: text(item.linkUrl),
                 position: text(item.position).toUpperCase(),
                 sortOrder: Number(item.sortOrder ?? index) || 0,

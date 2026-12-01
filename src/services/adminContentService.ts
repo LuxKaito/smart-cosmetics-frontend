@@ -83,7 +83,7 @@ const POST_DISPLAY_STATUSES: PostDisplayStatus[] = ["DRAFT", "SCHEDULED", "PUBLI
 /** Thứ tự các ô trên trang chủ (khớp `BANNER_SLOTS` của catalog). */
 export const BANNER_POSITIONS: AdminBannerPosition[] = ["HERO", "PROMO", "HOT", "BESTSELLER", "BRAND"];
 const BANNER_DISPLAY_STATUSES: BannerDisplayStatus[] = ["LIVE", "SCHEDULED", "EXPIRED", "DISABLED"];
-const SLOT_FALLBACKS: BannerSlotFallback[] = ["DEFAULT_IMAGE", "AUTO", "HIDDEN", "KEEP"];
+const SLOT_FALLBACKS: BannerSlotFallback[] = ["AUTO", "HIDDEN", "KEEP"];
 
 const normalizeBanner = (raw: unknown): AdminBanner | null => {
     if (!isRecord(raw)) return null;
@@ -100,6 +100,7 @@ const normalizeBanner = (raw: unknown): AdminBanner | null => {
         title: text(raw.title),
         imageUrl: text(raw.imageUrl),
         publicId: text(raw.publicId) || null,
+        mobileImageUrl: text(raw.mobileImageUrl) || null,
         linkUrl: text(raw.linkUrl),
         position: BANNER_POSITIONS.includes(position) ? position : "HERO",
         sortOrder: Number(raw.sortOrder ?? 0) || 0,
@@ -126,6 +127,8 @@ const normalizeSlot = (raw: unknown): BannerSlot | null => {
     if (!BANNER_POSITIONS.includes(position)) return null;
     const size = isRecord(raw.recommendedSize) ? raw.recommendedSize : {};
     const fallback = text(raw.fallback).toUpperCase() as BannerSlotFallback;
+    const mobile = isRecord(raw.mobileImage) ? raw.mobileImage : null;
+    const mobileSize = mobile && isRecord(mobile.recommendedSize) ? mobile.recommendedSize : {};
     return {
         position,
         label: text(raw.label) || position,
@@ -137,6 +140,16 @@ const normalizeSlot = (raw: unknown): BannerSlot | null => {
         },
         fallback: SLOT_FALLBACKS.includes(fallback) ? fallback : "HIDDEN",
         requiresCollectionLink: raw.requiresCollectionLink === true,
+        requiresTabLink: raw.requiresTabLink === true,
+        mobileImage: mobile
+            ? {
+                  aspectRatio: positiveNumber(mobile.aspectRatio, 1),
+                  recommendedSize: {
+                      width: Math.round(positiveNumber(mobileSize.width, 0)),
+                      height: Math.round(positiveNumber(mobileSize.height, 0)),
+                  },
+              }
+            : null,
         liveCount: Math.max(0, Math.trunc(Number(raw.liveCount) || 0)),
         scheduledCount: Math.max(0, Math.trunc(Number(raw.scheduledCount) || 0)),
     };

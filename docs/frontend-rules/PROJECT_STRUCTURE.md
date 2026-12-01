@@ -39,7 +39,7 @@ smart-cosmetics-frontend/
 └─ package.json
 ```
 
-`img/` cũng có ảnh cục bộ; kiểm tra mục đích và nơi được tham chiếu trước khi dùng. Ảnh trang trí giao diện (linh vật, banner mặc định) nằm trên kho ảnh (R2): dùng `uiImage("/đường/dẫn/cũ.png")` trong `src/lib/media/uiImage.ts`, bảng tra `src/lib/media/uiImages.json` do backend `npx nx run catalog:seed-ui-images` ghi (thêm ảnh mới: đặt tệp vào backend `tools/seed/data/ui-images/` và khai báo trong `UI_IMAGES` của `tools/seed/ui-images-to-r2.js`). Ảnh banner/bài viết/thương hiệu là dữ liệu do admin quản lý, không đặt trong `public/`.
+`img/` cũng có ảnh cục bộ; kiểm tra mục đích và nơi được tham chiếu trước khi dùng. Ảnh trang trí giao diện (linh vật, ảnh đặt lịch tư vấn) nằm trên kho ảnh (R2): dùng `uiImage("/đường/dẫn/cũ.png")` trong `src/lib/media/uiImage.ts`, bảng tra `src/lib/media/uiImages.json` do backend `npx nx run catalog:seed-ui-images` ghi (thêm ảnh mới: đặt tệp vào backend `tools/seed/data/ui-images/` và khai báo trong `UI_IMAGES` của `tools/seed/ui-images-to-r2.js`). Ảnh banner/bài viết/thương hiệu là dữ liệu do admin quản lý, không đặt trong `public/`.
 
 ## Luồng dữ liệu và state
 

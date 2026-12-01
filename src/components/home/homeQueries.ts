@@ -1,6 +1,7 @@
 // Khoá React Query, hàm tải và hàm xử lý dữ liệu dùng chung cho trang chủ. Không có "use client": `app/page.tsx`
 // (server) dùng cùng khoá để tải trước rồi chuyển sang trình duyệt bằng HydrationBoundary.
 import { collectionHref, collectionSlugOf, type CollectionSummary } from "../../lib/catalogLinks";
+import { hotBrandHref, hotLinkTarget } from "../../lib/content/homeBannerLinks";
 import { getDiscountPercent } from "../../lib/pricing";
 import { fetchHomeProducts, fetchProducts } from "../../services/productService";
 import type { Product } from "../../types/product";
@@ -24,7 +25,7 @@ export const homeQueryKeys = {
     /** Trùng khoá ở trang /products và mega menu (CategorySidebar). */
     categories: ["product-categories"] as const,
     bestSellers: ["home-best-sellers", BEST_SELLER_POOL] as const,
-    /** Mọi vị trí banner (HERO, PROMO, BRAND, BESTSELLER); trùng khoá ở HeroBanners. */
+    /** Mọi vị trí banner (HERO, PROMO, HOT, BESTSELLER, BRAND); trùng khoá ở HeroBanners. */
     banners: ["content-banners"] as const,
     vouchers: ["public-vouchers"] as const,
     /** Phải trùng `SHOP_INFO_QUERY_KEY` (hooks/useShopInfo.ts); file đó là "use client" nên không import vào server. */
@@ -33,13 +34,13 @@ export const homeQueryKeys = {
     newArrivals: ["home-new-arrivals", 20] as const,
     /** "Góc làm đẹp": bài ghim + bài review mới nhất. Nằm dưới tiền tố `content-posts` để `revalidateContent` làm mới. */
     editorial: ["content-posts", "home-editorial"] as const,
-    /** 2 sản phẩm bán chạy nhất của danh mục `slug` cho thẻ HOT do admin đặt. */
+    /** 2 sản phẩm bán chạy nhất của danh mục `slug` / thương hiệu `brand` cho thẻ HOT do admin đặt. */
     hotCollectionProducts: (slug: string) => ["home-hot-collection", slug, PRODUCTS_PER_HOT_GROUP] as const,
     hotBrandProducts: (brand: string) => ["home-hot-brand", brand, PRODUCTS_PER_HOT_GROUP] as const,
     hotFallbackProducts: ["home-hot-fallback", BEST_SELLER_POOL, HOT_FALLBACK_PAGE_SIZE] as const,
 };
 
-/** Tối đa bảy trang, mỗi trang có hai nhóm. */
+/** Tối đa bảy trang, mỗi trang có hai nhóm. Ô HOT của catalog (banner-slots.ts) giữ tối đa HOT_MAX_GROUPS thẻ. */
 export const HOT_GROUPS_PER_PAGE = 2;
 export const HOT_MAX_GROUPS = 7 * HOT_GROUPS_PER_PAGE;
 export const PRODUCTS_PER_HOT_GROUP = 2;
@@ -63,6 +64,7 @@ export type HotGroup = {
     href: string;
     /** Ảnh banner do admin tải lên. */
     image?: string;
+    /** Thẻ thương hiệu (liên kết `/collections/all?brands=…`): sản phẩm tải theo thương hiệu. */
     brand?: string;
     /** Slug danh mục của nhóm (để bỏ nhóm tự động trùng danh mục với thẻ admin). */
     slug: string | null;
@@ -73,24 +75,42 @@ export type HotGroup = {
 type HotBannerSource = { id: string; imageUrl: string; linkUrl: string; title: string };
 
 /**
- * Dùng tiêu đề banner do quản trị nhập. Chỉ dựng nhóm có liên kết đến danh mục còn trong cây.
+ * Thẻ HOT do quản trị đặt, theo thứ tự ô, dùng tiêu đề banner. Liên kết danh mục: chỉ dựng khi danh mục còn trong cây
+ * (chưa có cây thì bỏ qua); liên kết thương hiệu (`/collections/all?brands=…`): nhóm thương hiệu, không cần cây.
+ * Trùng danh mục / thương hiệu thì giữ thẻ đứng trước.
  */
 export function bannerHotGroups(banners: HotBannerSource[], collections: CollectionSummary[] | undefined): HotGroup[] {
-    if (!collections?.length) return [];
-    const bySlug = new Map(collections.map((item) => [item.slug, item]));
+    const bySlug = new Map((collections ?? []).map((item) => [item.slug, item]));
     const seen = new Set<string>();
     const groups: HotGroup[] = [];
     for (const banner of banners) {
-        const slug = collectionSlugFromHref(banner.linkUrl);
-        const collection = slug ? bySlug.get(slug) : undefined;
-        if (!slug || !collection || seen.has(slug)) continue;
-        seen.add(slug);
+        const target = hotLinkTarget(banner.linkUrl);
+        if (!target) continue;
+        if (target.kind === "brand") {
+            const key = `brand:${target.brand.toLocaleLowerCase("vi")}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            groups.push({
+                key: `banner-${banner.id}`,
+                title: banner.title.trim() || target.brand,
+                href: hotBrandHref(target.brand),
+                image: banner.imageUrl,
+                brand: target.brand,
+                slug: null,
+                products: [],
+            });
+            continue;
+        }
+        const collection = bySlug.get(target.slug);
+        const key = `collection:${target.slug}`;
+        if (!collection || seen.has(key)) continue;
+        seen.add(key);
         groups.push({
             key: `banner-${banner.id}`,
             title: banner.title.trim() || collection.name,
-            href: collectionHref(slug),
+            href: collectionHref(target.slug),
             image: banner.imageUrl,
-            slug,
+            slug: target.slug,
             products: [],
         });
     }
