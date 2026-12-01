@@ -24,7 +24,7 @@ Cách đọc:
 | M14 | Câu kỹ thuật "Chưa có dữ liệu danh mục từ CSDL" hiện cho khách | Đổi thành câu dễ hiểu |
 | M15 | Trang chi tiết bài không hiện ảnh bìa và slogan | Đã hiện |
 | M16 (một phần) | Form bài viết/banner kiểm tra dữ liệu kiểu khác form sản phẩm | Form bài viết và banner chuyển sang react-hook-form + zod |
-| L13 | Giới hạn ảnh tải lên lệch nhau (BFF 5 MB, media 10 MB) | Thống nhất 5 MB, chỉ jpeg/png/webp/gif |
+| L13 | Giới hạn ảnh tải lên lệch nhau (BFF 5 MB, media 10 MB) | Thống nhất 10 MB (BFF và media), chỉ jpeg/png/webp/gif |
 | L12 | `COMPONENT_MAP.md` ghi `blogService` không tồn tại | Sửa tài liệu; PAGE_MAP bổ sung 5 route còn thiếu |
 
 ## B. Chờ chốt — giao diện

@@ -213,7 +213,7 @@ export default function ProductGallery({ value, onChange, disabled = false }: Pr
             <p className="text-xs text-[#7A6A70]">
                 {full
                     ? fullReason
-                    : "Ảnh JPG, PNG, WEBP hoặc GIF, tối đa 5 MB mỗi ảnh; chọn được nhiều tệp một lần. Ảnh của từng phân loại sửa ở bảng phân loại."}
+                    : "Ảnh JPG, PNG, WEBP hoặc GIF, tối đa 10 MB mỗi ảnh; chọn được nhiều tệp một lần. Ảnh của từng phân loại sửa ở bảng phân loại."}
             </p>
             {message ? (
                 <p
