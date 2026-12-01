@@ -13,8 +13,9 @@ import {
 } from "../../services/adminProductService";
 import { getApiErrorInfo } from "../../lib/errors";
 import { DEFAULT_VARIANT_LABEL, variantLabelSelectOptions } from "../../lib/variantLabel";
-import ImageUploadField from "./ImageUploadField";
+import ProductGallery from "./product/ProductGallery";
 import ProductVariantsTable from "./product/ProductVariantsTable";
+import { galleryChanged, initialGallery, toGalleryPayload } from "./product/galleryList";
 import {
     DEFAULT_VARIANT_TITLE,
     emptyVariantRow,
@@ -56,7 +57,6 @@ const productSchema = z
             .int("Tồn kho phải là số nguyên.")
             .min(0, "Tồn kho không hợp lệ."),
         stockDelta: z.coerce.number().int("Nhập số nguyên (có thể âm)."),
-        image_url: z.string().trim().optional(),
         description: z.string().trim().optional(),
         shortDescription: z.string().trim().optional(),
         detailDescription: z.string().trim().optional(),
@@ -136,6 +136,9 @@ export default function ProductForm({
     const [variantsSubmitted, setVariantsSubmitted] = useState(false);
     const [variantsLoadedFor, setVariantsLoadedFor] = useState<string | null>(null);
     const variantsKey = isEdit ? `edit:${productCode}` : "create";
+    // Bộ ảnh (ảnh đầu là ảnh đại diện): nạp cùng lúc với bảng phân loại; chỉ gửi `images` khi khác bộ lúc mở form.
+    const [initialImages, setInitialImages] = useState<string[]>([]);
+    const [gallery, setGallery] = useState<string[]>([]);
 
     const detailQuery = useQuery({
         queryKey: ["admin-product-detail", productCode],
@@ -157,9 +160,15 @@ export default function ProductForm({
             // sửa theo cách cũ trên sản phẩm nhiều biến thể sẽ ghi lệch tồn kho / giá của các biến thể.
             if (!productCode || detailQuery.isError || !detailQuery.data || detailQuery.isFetching) return;
             setVariantRows(hasEditableVariants(detailQuery.data) ? toVariantRows(detailQuery.data) : null);
+            // Bộ ảnh cũng đọc từ chi tiết (dòng danh sách chỉ có ảnh đại diện).
+            const images = initialGallery(detailQuery.data);
+            setInitialImages(images);
+            setGallery(images);
         } else {
             // Sản phẩm mới: một phân loại "Mặc định"; thêm dòng để bán nhiều dung tích / màu ngay từ đầu.
             setVariantRows([emptyVariantRow(DEFAULT_VARIANT_TITLE)]);
+            setInitialImages([]);
+            setGallery([]);
         }
         setRemovedRows([]);
         setVariantErrors({ rows: {} });
@@ -188,7 +197,6 @@ export default function ProductForm({
         formState: { errors },
         reset,
         watch,
-        setValue,
     } = useForm<ProductFormValues>({
         resolver: zodResolver(productSchema),
         defaultValues: {
@@ -205,7 +213,6 @@ export default function ProductForm({
             original_price: "",
             stock: 0,
             stockDelta: 0,
-            image_url: "",
             description: "",
             shortDescription: "",
             detailDescription: "",
@@ -239,7 +246,6 @@ export default function ProductForm({
                     : Number(initialValue.original_price),
             stock: Number(initialValue?.stock || 0),
             stockDelta: 0,
-            image_url: initialValue?.image_url || initialValue?.imageUrl || "",
             description: initialValue?.description || "",
             shortDescription: initialValue?.shortDescription || "",
             detailDescription: initialValue?.detailDescription || "",
@@ -252,7 +258,6 @@ export default function ProductForm({
 
     if (!open) return null;
 
-    const currentImage = watch("image_url");
     const currentStock = Number(initialValue?.stock || 0);
     const variantMode = variantRows !== null;
     const variantsLoading = open && variantsLoadedFor !== variantsKey;
@@ -325,7 +330,9 @@ export default function ProductForm({
                                 // trong từng phân loại (`variants[].stockQuantity`).
                                 ...(isEdit ? {} : { stock: initialStock }),
                                 ...(variants ? { variants } : {}),
-                                image_url: values.image_url || "",
+                                // Bộ ảnh đã đổi: gửi cả bộ theo thứ tự, `image_url` = ảnh đầu (backend thay cả bộ).
+                                // Không đụng bộ ảnh thì không gửi trường ảnh nào, backend giữ nguyên ảnh.
+                                ...(galleryChanged(initialImages, gallery) ? toGalleryPayload(gallery) : {}),
                                 description: values.description || "",
                                 shortDescription: values.shortDescription || "",
                                 detailDescription: values.detailDescription || "",
@@ -565,22 +572,11 @@ export default function ProductForm({
                         </p>
                     ) : null}
 
-                    {/* Dán URL có sẵn hoặc tải ảnh lên qua POST /media/upload; xem trước bằng <img> vì ảnh tải lên
-                        do BFF phát có thể nằm ở host không khai trong next.config. */}
-                    <Field label="Ảnh sản phẩm" error={errors.image_url?.message}>
-                        <ImageUploadField
-                            folder="products"
-                            value={currentImage || ""}
-                            onChange={(url) =>
-                                setValue("image_url", url, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                })
-                            }
-                            disabled={submitting}
-                            previewClassName="h-36 w-full"
-                        />
-                    </Field>
+                    {variantsLoading ? (
+                        <p className="rounded-2xl bg-[#FFF7FA] px-4 py-3 text-sm text-[#7A6A70]">Đang tải ảnh của sản phẩm...</p>
+                    ) : (
+                        <ProductGallery value={gallery} onChange={setGallery} disabled={submitting} />
+                    )}
 
                     <Field
                         label="Mô tả ngắn"
