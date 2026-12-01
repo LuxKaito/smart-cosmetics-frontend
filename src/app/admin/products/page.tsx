@@ -196,6 +196,17 @@ function ProductsList() {
                 onChange={(value) => params.write({ status: value || null })}
                 label="Lọc sản phẩm theo trạng thái"
                 controls={TABLE_ID}
+                actions={
+                    <ToolbarButton
+                        onClick={() => {
+                            setSelectedProduct(null);
+                            setFormMode("create");
+                            setFormOpen(true);
+                        }}>
+                        <Plus size={17} aria-hidden="true" />
+                        Thêm sản phẩm
+                    </ToolbarButton>
+                }
             />
 
             <ListToolbar
@@ -209,18 +220,7 @@ function ProductsList() {
                 onReset={() => {
                     setSearchText("");
                     params.write({ q: null, category: null, brand: null, stock: null, sort: null });
-                }}
-                actions={
-                    <ToolbarButton
-                        onClick={() => {
-                            setSelectedProduct(null);
-                            setFormMode("create");
-                            setFormOpen(true);
-                        }}>
-                        <Plus size={17} aria-hidden="true" />
-                        Thêm sản phẩm
-                    </ToolbarButton>
-                }>
+                }}>
                 <ToolbarSelect
                     aria-label="Lọc theo danh mục"
                     value={category}

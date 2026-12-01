@@ -16,7 +16,7 @@ import {
 } from "../../../components/admin/flash-sale/flashSaleFormUtils";
 import IconActionButton, { RowActions } from "../../../components/admin/ui/IconActionButton";
 import ListTable, { CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
-import ListToolbar, { ToolbarButton } from "../../../components/admin/ui/ListToolbar";
+import { ToolbarButton } from "../../../components/admin/ui/ListToolbar";
 import StatusTabs from "../../../components/admin/ui/StatusTabs";
 import { pickAllowed, readLimit, useListParams } from "../../../hooks/useListParams";
 import { ADMIN_FLASH_SALES_QUERY_KEY, adminFlashSaleService } from "../../../services/adminFlashSaleService";
@@ -110,9 +110,6 @@ function FlashSalesList() {
                 onChange={(value) => params.write({ status: value || null })}
                 label="Lọc đợt flash sale theo trạng thái"
                 controls={TABLE_ID}
-            />
-
-            <ListToolbar
                 actions={
                     <ToolbarButton onClick={() => openForm(null)}>
                         <Plus size={17} aria-hidden="true" />

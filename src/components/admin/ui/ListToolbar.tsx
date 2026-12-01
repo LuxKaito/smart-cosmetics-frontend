@@ -17,15 +17,14 @@ interface ListToolbarProps {
     /** Có bộ lọc nào khác mặc định không: chỉ khi đó mới hiện "Xoá lọc". */
     filtered?: boolean;
     onReset?: () => void;
-    /** Nút hành động chính ("Thêm sản phẩm"…), sát mép phải. */
-    actions?: ReactNode;
 }
 
 /**
  * Thanh công cụ một hàng của trang danh sách (theo `Toolbar` của CN1N): ô tìm + các ô chọn phụ + "Xoá lọc" (chỉ hiện
- * khi đang lọc) + nút hành động bên phải. Lọc áp dụng ngay khi đổi, không có nút "Lọc" riêng. Màn hẹp thì xuống dòng.
+ * khi đang lọc). Lọc áp dụng ngay khi đổi, không có nút "Lọc" riêng. Màn hẹp thì xuống dòng. Nút hành động chính của
+ * trang ("Thêm sản phẩm"…) nằm ở hàng tab (`StatusTabs` `actions`), không chung hàng với ô lọc.
  */
-export default function ListToolbar({ search, children, filtered = false, onReset, actions }: ListToolbarProps) {
+export default function ListToolbar({ search, children, filtered = false, onReset }: ListToolbarProps) {
     return (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#F3E3EA] bg-white p-3 shadow-[0_8px_24px_rgba(43,27,36,0.03)]">
             {search ? (
@@ -57,7 +56,6 @@ export default function ListToolbar({ search, children, filtered = false, onRese
                     Xoá lọc
                 </button>
             ) : null}
-            {actions ? <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
     );
 }
