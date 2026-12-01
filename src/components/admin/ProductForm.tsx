@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm, type Control } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import {
 import { getApiErrorInfo } from "../../lib/errors";
 import { DEFAULT_VARIANT_LABEL, variantLabelSelectOptions } from "../../lib/variantLabel";
 import AdminFormModal, { AdminFormCancelButton, AdminFormFooter } from "./ui/AdminFormModal";
+import SearchableSelect from "./ui/SearchableSelect";
 import ProductGallery from "./product/ProductGallery";
 import ProductVariantsTable from "./product/ProductVariantsTable";
 import { galleryChanged, initialGallery, toGalleryPayload } from "./product/galleryList";
@@ -200,6 +201,7 @@ export default function ProductForm({
 
     const {
         register,
+        control,
         handleSubmit,
         formState: { errors, isDirty },
         reset,
@@ -416,77 +418,63 @@ export default function ProductForm({
                                 placeholder="LUX-SERUM-001"
                             />
                         </Field>
-                        {/* Ô nhập kèm danh sách gợi ý từ GET /admin/products/options: chọn giá trị có sẵn hoặc gõ tên
-                            mới (backend tự tạo thương hiệu, danh mục chưa có). */}
+                        {/* Ô chữ kèm danh sách gợi ý từ GET /admin/products/options (`SearchableSelect` chế độ tự do): chọn giá
+                            trị có sẵn hoặc gõ tên mới (backend tự tạo thương hiệu, danh mục chưa có). Gợi ý cấp 2..4 là con
+                            của tên đang điền ở cấp trên. */}
                         <Field label="Thương hiệu" error={errors.brand?.message}>
-                            <input
-                                {...register("brand")}
-                                list="product-form-brands"
-                                autoComplete="off"
-                                className={inputClass}
+                            <SuggestInput
+                                control={control}
+                                name="brand"
+                                options={options?.brands ?? []}
+                                newItemLabel="thương hiệu mới"
+                                listLabel="Thương hiệu"
                                 placeholder="Chọn hoặc nhập thương hiệu mới"
-                            />
-                            <OptionList
-                                id="product-form-brands"
-                                values={options?.brands ?? []}
                             />
                         </Field>
                         <Field label="Danh mục cấp 1" error={errors.category_level_1?.message}>
-                            <input
-                                {...register("category_level_1")}
-                                list="product-form-category-1"
-                                autoComplete="off"
-                                className={inputClass}
+                            <SuggestInput
+                                control={control}
+                                name="category_level_1"
+                                options={level1Options.map((node) => node.name)}
+                                newItemLabel="danh mục mới"
+                                listLabel="Danh mục cấp 1"
                                 placeholder="Chọn hoặc nhập danh mục"
-                            />
-                            <OptionList
-                                id="product-form-category-1"
-                                values={level1Options.map((node) => node.name)}
                             />
                         </Field>
                         <Field
                             label="Danh mục cấp 2"
                             error={errors.category_level_2?.message}>
-                            <input
-                                {...register("category_level_2")}
-                                list="product-form-category-2"
-                                autoComplete="off"
-                                className={inputClass}
+                            <SuggestInput
+                                control={control}
+                                name="category_level_2"
+                                options={level2Options.map((node) => node.name)}
+                                newItemLabel="danh mục mới"
+                                listLabel="Danh mục cấp 2"
                                 placeholder="VD: Chăm Sóc Da Mặt"
-                            />
-                            <OptionList
-                                id="product-form-category-2"
-                                values={level2Options.map((node) => node.name)}
                             />
                         </Field>
                         <Field
                             label="Danh mục cấp 3"
                             error={errors.category_level_3?.message}>
-                            <input
-                                {...register("category_level_3")}
-                                list="product-form-category-3"
-                                autoComplete="off"
-                                className={inputClass}
+                            <SuggestInput
+                                control={control}
+                                name="category_level_3"
+                                options={level3Options.map((node) => node.name)}
+                                newItemLabel="danh mục mới"
+                                listLabel="Danh mục cấp 3"
                                 placeholder="Chọn hoặc nhập danh mục"
-                            />
-                            <OptionList
-                                id="product-form-category-3"
-                                values={level3Options.map((node) => node.name)}
                             />
                         </Field>
                         <Field
                             label="Loại sản phẩm (danh mục cấp 4)"
                             error={errors.category_level_4?.message}>
-                            <input
-                                {...register("category_level_4")}
-                                list="product-form-category-4"
-                                autoComplete="off"
-                                className={inputClass}
+                            <SuggestInput
+                                control={control}
+                                name="category_level_4"
+                                options={level4Options.map((node) => node.name)}
+                                newItemLabel="danh mục mới"
+                                listLabel="Loại sản phẩm (danh mục cấp 4)"
                                 placeholder="VD: Sữa Rửa Mặt"
-                            />
-                            <OptionList
-                                id="product-form-category-4"
-                                values={level4Options.map((node) => node.name)}
                             />
                         </Field>
                         <Field label="Công dụng" error={errors.benefits?.message}>
@@ -668,13 +656,42 @@ export default function ProductForm({
     );
 }
 
-function OptionList({ id, values }: { id: string; values: string[] }) {
+/** Ô chữ tự do có gợi ý (thương hiệu, danh mục): giá trị là chữ trong ô, gửi lên đúng như gõ (zod tự cắt khoảng trắng). */
+function SuggestInput({
+    control,
+    name,
+    options,
+    newItemLabel,
+    listLabel,
+    placeholder,
+}: {
+    control: Control<ProductFormValues>;
+    name: "brand" | (typeof CATEGORY_LEVELS)[number];
+    options: string[];
+    newItemLabel: string;
+    listLabel: string;
+    placeholder: string;
+}) {
     return (
-        <datalist id={id}>
-            {values.map((value) => (
-                <option key={value} value={value} />
-            ))}
-        </datalist>
+        <Controller
+            control={control}
+            name={name}
+            render={({ field }) => (
+                <SearchableSelect
+                    mode="free"
+                    name={field.name}
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    inputRef={field.ref}
+                    options={options}
+                    newItemLabel={newItemLabel}
+                    listLabel={listLabel}
+                    placeholder={placeholder}
+                    inputClassName={inputClass}
+                />
+            )}
+        />
     );
 }
 
