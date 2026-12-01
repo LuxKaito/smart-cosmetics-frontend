@@ -7,82 +7,6 @@
         "path": "banners/ui-booking-consultation-9583e68187736591c5864b7083a2880a.webp",
         "sha256": "565850e3dfe024c7ab273926b70313ead107558ff79ddbb6c27b2739f8bfdccb"
     },
-    "/banner/top-selling-luxberry.png": {
-        "path": "banners/ui-banner-top-selling-luxberry-75b2095d90a97e24b22b29aae686ca48.webp",
-        "sha256": "6061235423b55a2544414d25761f8cd9d5d677db38979543b836bdb09ec18493"
-    },
-    "/bestseller-banners/cham-soc-co-the-desktop.jpg": {
-        "path": "banners/ui-bestseller-banners-cham-soc-co-the-desktop-5c7b1f2dc9e05ed14e6724853fae5d13.webp",
-        "sha256": "924c4807bbd359c35a72cd3cd678f1e753a90bad226c7cdb68673a493cd6389d"
-    },
-    "/bestseller-banners/cham-soc-co-the-mobile.jpg": {
-        "path": "banners/ui-bestseller-banners-cham-soc-co-the-mobile-6705286df7312220cc0b97a13eb09c80.webp",
-        "sha256": "c79719a3696c71ea72abf10e4bf9b08e99eb2a8754e8cc597cae2758a4862052"
-    },
-    "/bestseller-banners/cham-soc-da-mat-desktop.jpg": {
-        "path": "banners/ui-bestseller-banners-cham-soc-da-mat-desktop-8af0864dfb449b27e280757facad7e4a.webp",
-        "sha256": "c3298fe9cd38320425643bc61f8eae51666332fc60c656fb1bdfab8de9d4e332"
-    },
-    "/bestseller-banners/cham-soc-da-mat-mobile.jpg": {
-        "path": "banners/ui-bestseller-banners-cham-soc-da-mat-mobile-e9b1bf30c4ad178436b4d2e9b9904b18.webp",
-        "sha256": "9d651d45fcdbb7aaa522f085df632206a066af97fbcdfef4c581932bd7f42b63"
-    },
-    "/bestseller-banners/cham-soc-toc-desktop.jpg": {
-        "path": "banners/ui-bestseller-banners-cham-soc-toc-desktop-bd826693aa1fc57ca5f742a792c2ab06.webp",
-        "sha256": "75de1ffa6e7b122b106b158188d9debc57defb75d2e3e09c604fd4582f2b8e16"
-    },
-    "/bestseller-banners/cham-soc-toc-mobile.jpg": {
-        "path": "banners/ui-bestseller-banners-cham-soc-toc-mobile-fdf29acc790b0a425f308334ab281038.webp",
-        "sha256": "844ef6221925616dfc4123adf121eeb3e13dd885dde500dc917922ee9b2ec925"
-    },
-    "/bestseller-banners/chong-nang-desktop.jpg": {
-        "path": "banners/ui-bestseller-banners-chong-nang-desktop-fb3afd79799ed6b0b52562b8f6f7a551.webp",
-        "sha256": "9cbd2765384cecda7343fb507681a0cddeac3f33ee2f2c9eb727cb1466f2b354"
-    },
-    "/bestseller-banners/chong-nang-mobile.jpg": {
-        "path": "banners/ui-bestseller-banners-chong-nang-mobile-0b196c9e180f04ee4b6fd8303eb8b733.webp",
-        "sha256": "283f2f021c7297a6e93d21ae770d3c3e8cef1503833be1f7f9bab8e11669bc8d"
-    },
-    "/bestseller-banners/mat-na-desktop.jpg": {
-        "path": "banners/ui-bestseller-banners-mat-na-desktop-72f6d8e6eac5835622d0156fe336a7c3.webp",
-        "sha256": "e218725b823a41db1e21473cef9c9d9d08b7daf7103de51d204926e779fe4f37"
-    },
-    "/bestseller-banners/mat-na-mobile.jpg": {
-        "path": "banners/ui-bestseller-banners-mat-na-mobile-4cd703ea74c97e523804af42a5863287.webp",
-        "sha256": "a5020e13a9638617928a8d4f436e516e5dde2b16127c2a7be4edf24a31c1f195"
-    },
-    "/bestseller-banners/son-moi-desktop.jpg": {
-        "path": "banners/ui-bestseller-banners-son-moi-desktop-28fa5e5f247d62849b0014dfdcdc2185.webp",
-        "sha256": "41dfb07608ccffa3602e8205a5e01945cd6de1bef536e17f9e263d8ac3051179"
-    },
-    "/bestseller-banners/son-moi-mobile.jpg": {
-        "path": "banners/ui-bestseller-banners-son-moi-mobile-da91d6bafbf4966ec84c482c6a79232c.webp",
-        "sha256": "0d2681ad6ff0453f4cbab4bfae19e299802f4254062ae152bbf2661117e7fe27"
-    },
-    "/bestseller-banners/tay-trang-desktop.jpg": {
-        "path": "banners/ui-bestseller-banners-tay-trang-desktop-5eaa3b54155d56bc01a91f2f5c110dc8.webp",
-        "sha256": "cfba0b35229765c23af9bb57ac148536a79997db444fd751d54a30bfdb73dcca"
-    },
-    "/bestseller-banners/tay-trang-mobile.jpg": {
-        "path": "banners/ui-bestseller-banners-tay-trang-mobile-a0674a7863f7ea610ddb71d53a7fd4ca.webp",
-        "sha256": "967935d1496a5d9f3ec06a2043b2bd1bac149e9344ae413c8a0fdddafc27115e"
-    },
-    "/bestseller-banners/toan-bo-desktop.jpg": {
-        "path": "banners/ui-bestseller-banners-toan-bo-desktop-af0546c00e77c52ff1c9247d0b6f4bcd.webp",
-        "sha256": "b2b3a29d4908043854f98e7c0e4c183cccb362e1092da0d5ff9d6699591363a7"
-    },
-    "/bestseller-banners/toan-bo-mobile.jpg": {
-        "path": "banners/ui-bestseller-banners-toan-bo-mobile-57eadfec3ea2214d970a95adf26b0ebd.webp",
-        "sha256": "ce3b7d58ae8034c48e640a080fe7e0af88fe6e325a87cca62ecc4b6eac2a35da"
-    },
-    "/bestseller-banners/trang-diem-desktop.jpg": {
-        "path": "banners/ui-bestseller-banners-trang-diem-desktop-b558f2b02542b5060a1d1f7119534935.webp",
-        "sha256": "f66cb66642d59510cb143290cd7c322be7b28c7b4d47233fa68ef7a0a5bd3c7c"
-    },
-    "/bestseller-banners/trang-diem-mobile.jpg": {
-        "path": "banners/ui-bestseller-banners-trang-diem-mobile-e66bffde1073d272f432325e7e43c9e5.webp",
-        "sha256": "740fb6517fe2bcf82ffde26c2a3b70417182695c236b266333b56f6fb2a0bb35"
-    },
     "/category-mascots/beauty-tools.png": {
         "path": "content/ui-category-mascots-beauty-tools-babee578d60abaf2dcd19abac9c00620.webp",
         "sha256": "4545ab4a7f0b694ff051f8e96ddd8ca3c2fb2d5978c22b50d670cbe1fd836d6f"
@@ -102,34 +26,6 @@
     "/category-mascots/makeup.png": {
         "path": "content/ui-category-mascots-makeup-c7291c0b9ca814e9c927a4fdc6f6eafd.webp",
         "sha256": "86a23f40ff82932f6b7ec853eeea0765d6c3410f8f6bfecdf7059b3d7901ecde"
-    },
-    "/hot-banners/01-glorie.png": {
-        "path": "banners/ui-hot-banners-01-glorie-23e6bff150cd60e2aecd8fefef5783ea.webp",
-        "sha256": "02ac7a4e6a3fa9a72106eafcf941aa1f1b110e78ca5f0663c0df46df071de63f"
-    },
-    "/hot-banners/02-md-care.png": {
-        "path": "banners/ui-hot-banners-02-md-care-e11114a0b7d75d0bbebf260067d2f5dc.webp",
-        "sha256": "6c5a220e851fa5a34abe1edc04d7d2aca2fc3c2fcec9f48314f3a74fc163985b"
-    },
-    "/hot-banners/03-flower-knows.png": {
-        "path": "banners/ui-hot-banners-03-flower-knows-3d0f2c2370215851f4299af29a62ab5e.webp",
-        "sha256": "427b6845b5790a35ed98d6161086867c973a8fb693e06f849df71fccfe448723"
-    },
-    "/hot-banners/04-dasique.png": {
-        "path": "banners/ui-hot-banners-04-dasique-e0cd938b216bc87e9118091400605c8f.webp",
-        "sha256": "d3c52b235193845e881f348de1af09de0f278c49dec958c3f1459da3a19e3baf"
-    },
-    "/hot-banners/05-colorkey.jpg": {
-        "path": "banners/ui-hot-banners-05-colorkey-8a720c04d660b55fa5f12beb61642abb.webp",
-        "sha256": "01d9b29744f5bdc3c7f55411c7bcd86046594e405cfc8da740c411bdab1e26b1"
-    },
-    "/hot-banners/06-dcash.png": {
-        "path": "banners/ui-hot-banners-06-dcash-abaffcfeda5f7db484684416948211b6.webp",
-        "sha256": "23e9d657a5241c58020ea5c1e6f6c9086ea740375848784885579373ec948b8b"
-    },
-    "/hot-banners/07-glamrr-q.png": {
-        "path": "banners/ui-hot-banners-07-glamrr-q-b61d9756a45ab9b703f1ef28a766e106.webp",
-        "sha256": "b28e29810205de367ccf9edeeb0dd67b5bea69fb4eb5ac5599c2d6b87b0026d0"
     },
     "/mascots/flash-sale-cat.png": {
         "path": "content/ui-mascots-flash-sale-cat-e62f3fb4a4626ae76ea0b59d3ea9fbd8.webp",

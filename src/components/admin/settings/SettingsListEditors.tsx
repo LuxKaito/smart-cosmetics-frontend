@@ -5,6 +5,7 @@ import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowDownWideNarrow, Plus, Trash2 } from "lucide-react";
 import ImageUploadField from "../ImageUploadField";
+import SearchableSelect from "../ui/SearchableSelect";
 import { homeQueryKeys } from "../../home/homeQueries";
 import { HIGHLIGHT_ICONS } from "../../layout/shopIcons";
 import type { CollectionSummary } from "../../../lib/catalogLinks";
@@ -245,6 +246,10 @@ export function FeaturedCategoriesEditor() {
         [categoriesQuery.data],
     );
     const optionBySlug = useMemo(() => new Map(options.map((option) => [option.slug, option])), [options]);
+    const categoryChoices = useMemo(
+        () => options.map((option) => ({ value: option.slug, label: option.label })),
+        [options],
+    );
     const optionsMissing = !categoriesQuery.isPending && !options.length;
 
     return (
@@ -286,7 +291,7 @@ export function FeaturedCategoriesEditor() {
                                 </div>
                                 <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                                     <div className="grid min-w-0 content-start gap-3">
-                                        {/* Controller thay cho register: danh sách danh mục tải sau, select phải hiện đúng giá trị đã lưu khi option tới. */}
+                                        {/* Controller thay cho register: danh sách danh mục tải sau, ô chọn phải hiện đúng giá trị đã lưu khi danh sách tới. */}
                                         <Controller
                                             control={control}
                                             name={`shop.featuredCategories.${index}.collection`}
@@ -300,15 +305,23 @@ export function FeaturedCategoriesEditor() {
                                                         <label htmlFor={selectId} className="mb-1 block text-sm font-semibold text-[#2B1B24]">
                                                             Danh mục
                                                         </label>
-                                                        <select
+                                                        {/* Cả cây danh mục (có thể hàng trăm mục): ô chọn có tìm kiếm thay cho <select> gốc. */}
+                                                        <SearchableSelect
                                                             id={selectId}
-                                                            ref={selectField.ref}
+                                                            inputRef={selectField.ref}
                                                             name={selectField.name}
                                                             value={current}
                                                             onBlur={selectField.onBlur}
                                                             disabled={categoriesQuery.isPending && !current}
-                                                            onChange={(event) => {
-                                                                const slug = event.target.value;
+                                                            emptyLabel={categoriesQuery.isPending ? "Đang tải danh mục…" : "Chọn danh mục"}
+                                                            listLabel="Danh mục"
+                                                            // Slug đã lưu nhưng không còn trong cây danh mục: giữ nguyên để không âm thầm đổi sang danh mục khác.
+                                                            options={
+                                                                known
+                                                                    ? categoryChoices
+                                                                    : [{ value: current, label: `${current}${missingNote}` }, ...categoryChoices]
+                                                            }
+                                                            onChange={(slug) => {
                                                                 selectField.onChange(slug);
                                                                 // Tên trống thì điền sẵn tên danh mục; admin đã gõ tên riêng thì giữ nguyên.
                                                                 const labelPath = `shop.featuredCategories.${index}.label` as const;
@@ -320,23 +333,8 @@ export function FeaturedCategoriesEditor() {
                                                                     });
                                                                 }
                                                             }}
-                                                            className={inputClass}>
-                                                            <option value="">
-                                                                {categoriesQuery.isPending ? "Đang tải danh mục…" : "Chọn danh mục"}
-                                                            </option>
-                                                            {/* Slug đã lưu nhưng không còn trong cây danh mục: giữ nguyên để không âm thầm đổi sang danh mục khác. */}
-                                                            {known ? null : (
-                                                                <option value={current}>
-                                                                    {current}
-                                                                    {missingNote}
-                                                                </option>
-                                                            )}
-                                                            {options.map((option) => (
-                                                                <option key={option.slug} value={option.slug}>
-                                                                    {option.label}
-                                                                </option>
-                                                            ))}
-                                                        </select>
+                                                            inputClassName={inputClass}
+                                                        />
                                                         <FieldMessage
                                                             error={itemErrors?.collection?.message}
                                                             hint={current ? `Link: /collections/${current}` : undefined}

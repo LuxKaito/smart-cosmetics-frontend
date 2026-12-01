@@ -8,7 +8,6 @@ export type SlotKey = BannerSlot["position"] | "POSTS";
 
 /** Ô trống thì trang chủ làm gì (nhãn khi `liveCount = 0`). */
 export const FALLBACK_LABELS: Record<BannerSlotFallback, string> = {
-    DEFAULT_IMAGE: "Đang dùng ảnh mặc định",
     AUTO: "Đang lấy tự động",
     HIDDEN: "Đang ẩn trên trang chủ",
     KEEP: "Chưa có ảnh nào hiện",

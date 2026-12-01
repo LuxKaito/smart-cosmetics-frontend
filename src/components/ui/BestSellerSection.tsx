@@ -2,33 +2,22 @@
 
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
-import { collectionHref, type CollectionSummary } from "../../lib/catalogLinks";
+import type { CollectionSummary } from "../../lib/catalogLinks";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import ProductCard from "./ProductCard";
+import { ALL_TAB_SLUG, BEST_SELLER_TABS, bestSellerBannersByTab } from "../../lib/content/homeBannerLinks";
 import { canOptimizeImage } from "../../lib/images";
-import { uiImage } from "../../lib/media/uiImage";
+import type { ContentBanner } from "../../services/contentService";
 import { fetchProducts } from "../../services/productService";
 import type { Product } from "../../types/product";
 
-const ALL_TAB = "all";
 const PAGE_SIZE = 6;
 /** Mỗi tab danh mục lấy 3 trang sản phẩm bán chạy. */
 const TAB_LIMIT = PAGE_SIZE * 3;
 
-const ALL_COLLECTION = { label: "Toàn bộ", slug: ALL_TAB, artwork: "toan-bo" };
-const FEATURED_COLLECTIONS = [
-    { label: "Mặt nạ", slug: "mat-na", artwork: "mat-na" },
-    { label: "Son môi", slug: "trang-diem-moi", artwork: "son-moi" },
-    { label: "Trang điểm", slug: "trang-diem", artwork: "trang-diem" },
-    { label: "Tẩy trang", slug: "tay-trang-mat", artwork: "tay-trang" },
-    { label: "Chống nắng", slug: "chong-nang-da-mat", artwork: "chong-nang" },
-    { label: "Chăm sóc da mặt", slug: "cham-soc-da-mat", artwork: "cham-soc-da-mat" },
-    { label: "Chăm sóc cơ thể", slug: "cham-soc-co-the", artwork: "cham-soc-co-the" },
-    { label: "Chăm sóc tóc", slug: "cham-soc-toc-va-da-dau", artwork: "cham-soc-toc" },
-];
-
-export type BestSellerBanner = { image: string; href: string; label: string };
+const ALL_COLLECTION = BEST_SELLER_TABS.find((tab) => tab.slug === ALL_TAB_SLUG)!;
+const FEATURED_COLLECTIONS = BEST_SELLER_TABS.filter((tab) => tab.slug !== ALL_TAB_SLUG);
 
 function sortBySold(products: Product[]) {
     return products
@@ -43,15 +32,18 @@ function sortBySold(products: Product[]) {
 /**
  * "Top sản phẩm bán chạy": tải sản phẩm theo slug danh mục và lượt bán.
  * Tab "Toàn bộ" dùng danh sách bán chạy trang chủ đã có; tab danh mục tải khi được chọn.
+ * Ảnh bên trái của tab = banner ô BESTSELLER có liên kết `/collections/{slug của tab}?sort=-soldCount` (quản trị đặt ở
+ * "Giao diện trang chủ"); màn ≤ 720px dùng ảnh điện thoại nếu có. Tab không có ảnh thì sản phẩm chiếm cả hàng.
  */
 export default function BestSellerSection({
     products,
     collections,
-    banner,
+    banners = [],
 }: {
     products: Product[];
     collections?: CollectionSummary[];
-    banner?: BestSellerBanner | null;
+    /** Banner BESTSELLER đang hiện, theo thứ tự ô. */
+    banners?: ContentBanner[];
 }) {
     const [selectedSlug, setSelectedSlug] = useState(FEATURED_COLLECTIONS[0].slug);
     const [activePage, setActivePage] = useState(0);
@@ -60,7 +52,7 @@ export default function BestSellerSection({
         ALL_COLLECTION,
     ];
     const active = tabs.find((tab) => tab.slug === selectedSlug) ?? ALL_COLLECTION;
-    const isAllTab = active.slug === ALL_TAB;
+    const isAllTab = active.slug === ALL_TAB_SLUG;
     const sortedProducts = useMemo(() => sortBySold(products), [products]);
     const { data: categoryProducts, isPending, isError } = useQuery({
         queryKey: ["home-best-sellers", "collection", active.slug, TAB_LIMIT],
@@ -77,21 +69,19 @@ export default function BestSellerSection({
     });
     const filteredProducts = isAllTab ? sortedProducts : (categoryProducts?.items ?? []);
     const isLoadingTab = !isAllTab && isPending;
-    const customBanner = isAllTab ? banner : null;
-    const bannerData = customBanner ?? {
-        image: uiImage(`/bestseller-banners/${active.artwork}-desktop.jpg`),
-        href: collectionHref(active.slug, { sort: "-soldCount" }),
-        label: isAllTab ? "Top sản phẩm bán chạy" : `${active.label} bán chạy`,
-    };
-    const mobileImage = uiImage(`/bestseller-banners/${active.artwork}-mobile.jpg`);
-    const mobileBanner = customBanner ? null : getImageProps({
-        src: mobileImage,
-        alt: "",
-        width: 768,
-        height: 500,
-        sizes: "calc(100vw - 44px)",
-        unoptimized: !canOptimizeImage(mobileImage),
-    }).props.srcSet ?? mobileImage;
+    const bannersByTab = useMemo(() => bestSellerBannersByTab(banners), [banners]);
+    const banner = bannersByTab.get(active.slug);
+    const mobileImage = banner?.mobileImageUrl;
+    const mobileSrcSet = mobileImage
+        ? (getImageProps({
+              src: mobileImage,
+              alt: "",
+              width: 1200,
+              height: 780,
+              sizes: "calc(100vw - 44px)",
+              unoptimized: !canOptimizeImage(mobileImage),
+          }).props.srcSet ?? mobileImage)
+        : null;
     const pageCount = Math.ceil(filteredProducts.length / PAGE_SIZE);
     const pageIndex = pageCount > 0 ? Math.min(activePage, pageCount - 1) : 0;
     const displayedProducts = filteredProducts.slice(pageIndex * PAGE_SIZE, pageIndex * PAGE_SIZE + PAGE_SIZE);
@@ -125,20 +115,22 @@ export default function BestSellerSection({
                 ))}
             </nav>
 
-            <div className="top-selling-content">
-                <Link className="top-selling-banner" href={bannerData.href} aria-label={`Xem ${bannerData.label}`}>
-                    <picture>
-                        {mobileBanner && <source media="(max-width: 720px)" srcSet={mobileBanner} sizes="calc(100vw - 44px)" />}
-                        <Image
-                            src={bannerData.image}
-                            alt={bannerData.label}
-                            fill
-                            sizes="(max-width: 720px) 90vw, (max-width: 1280px) 28vw, 360px"
-                            className="top-selling-banner-image"
-                            unoptimized={!canOptimizeImage(bannerData.image)}
-                        />
-                    </picture>
-                </Link>
+            <div className={`top-selling-content${banner ? "" : " top-selling-content--no-banner"}`}>
+                {banner ? (
+                    <Link className="top-selling-banner" href={banner.linkUrl} aria-label={`Xem ${banner.title || active.label}`}>
+                        <picture>
+                            {mobileSrcSet && <source media="(max-width: 720px)" srcSet={mobileSrcSet} sizes="calc(100vw - 44px)" />}
+                            <Image
+                                src={banner.imageUrl}
+                                alt={banner.title}
+                                fill
+                                sizes="(max-width: 720px) 90vw, (max-width: 1280px) 28vw, 360px"
+                                className="top-selling-banner-image"
+                                unoptimized={!canOptimizeImage(banner.imageUrl)}
+                            />
+                        </picture>
+                    </Link>
+                ) : null}
 
                 {displayedProducts.length > 0 ? (
                     <div className="top-selling-carousel">

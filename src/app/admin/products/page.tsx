@@ -14,6 +14,7 @@ import IconActionButton, { RowActions } from "../../../components/admin/ui/IconA
 import ListTable, { CELL_MAIN, CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
 import ListToolbar, { ToolbarButton, ToolbarSelect } from "../../../components/admin/ui/ListToolbar";
 import ProductThumb from "../../../components/admin/ui/ProductThumb";
+import SearchableSelect from "../../../components/admin/ui/SearchableSelect";
 import StatusTabs from "../../../components/admin/ui/StatusTabs";
 import { pickAllowed, readLimit, useListParams, useSearchParamText } from "../../../hooks/useListParams";
 import { getErrorMessage } from "../../../lib/errors";
@@ -221,31 +222,24 @@ function ProductsList() {
                     setSearchText("");
                     params.write({ q: null, category: null, brand: null, stock: null, sort: null });
                 }}>
-                <ToolbarSelect
+                {/* Danh mục / thương hiệu có thể hàng trăm mục: ô chọn có tìm kiếm thay cho <select> gốc. Giá trị trên URL chưa
+                    có trong danh sách (đang tải) vẫn hiện đúng; chỉ ghi URL khi chọn giá trị khác. */}
+                <SearchableSelect
                     aria-label="Lọc theo danh mục"
                     value={category}
-                    onChange={(event) => params.write({ category: event.target.value || null })}>
-                    <option value="">Mọi danh mục</option>
-                    {/* Giá trị trên URL chưa có trong danh sách (đang tải) vẫn phải hiện đúng. */}
-                    {category && !categoryOptions.includes(category) ? <option value={category}>{category}</option> : null}
-                    {categoryOptions.map((option) => (
-                        <option key={option} value={option}>
-                            {option}
-                        </option>
-                    ))}
-                </ToolbarSelect>
-                <ToolbarSelect
+                    options={categoryOptions}
+                    emptyLabel="Mọi danh mục"
+                    onChange={(value) => params.write({ category: value || null })}
+                    className="w-48 min-w-0 max-w-full shrink"
+                />
+                <SearchableSelect
                     aria-label="Lọc theo thương hiệu"
                     value={brand}
-                    onChange={(event) => params.write({ brand: event.target.value || null })}>
-                    <option value="">Mọi thương hiệu</option>
-                    {brand && !brandOptions.includes(brand) ? <option value={brand}>{brand}</option> : null}
-                    {brandOptions.map((option) => (
-                        <option key={option} value={option}>
-                            {option}
-                        </option>
-                    ))}
-                </ToolbarSelect>
+                    options={brandOptions}
+                    emptyLabel="Mọi thương hiệu"
+                    onChange={(value) => params.write({ brand: value || null })}
+                    className="w-48 min-w-0 max-w-full shrink"
+                />
                 <ToolbarSelect
                     aria-label="Lọc theo tồn kho phân loại"
                     value={stockFilter}

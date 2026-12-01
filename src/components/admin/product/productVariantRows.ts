@@ -9,7 +9,13 @@ export const MAX_VARIANTS = 100;
 const MAX_TITLE_LENGTH = 255;
 const MAX_SKU_LENGTH = 80;
 const MAX_IMAGE_URL_LENGTH = 1000;
+/**
+ * Tên lưu cho phân loại duy nhất khi admin để trống ô tên (sản phẩm chỉ có một loại). Trang khách ẩn tên này
+ * (`isShownVariantTitle`), nên form cũng hiện ô trống thay cho chữ "Mặc định".
+ */
 export const DEFAULT_VARIANT_TITLE = "Mặc định";
+
+const isDefaultTitle = (title: string) => title.trim().toLocaleLowerCase("vi") === DEFAULT_VARIANT_TITLE.toLocaleLowerCase("vi");
 
 /** Một dòng của bảng; số giữ dạng chuỗi để ô nhập để trống được. */
 export interface VariantRow {
@@ -72,17 +78,21 @@ const moneyText = (value: unknown, allowZero: boolean) => {
         : String(numeric);
 };
 
-/** Dòng của bảng từ chi tiết sản phẩm, theo thứ tự backend trả (id tăng dần; dòng đầu là biến thể mặc định). */
+/**
+ * Dòng của bảng từ chi tiết sản phẩm, theo thứ tự backend trả (id tăng dần; dòng đầu là biến thể mặc định). Sản phẩm chỉ
+ * có một phân loại tên "Mặc định" thì ô tên để trống (lưu lại vẫn gửi "Mặc định", xem `toVariantPayload`).
+ */
 export function toVariantRows(product: Pick<Product, "variants">): VariantRow[] {
-    return (product.variants ?? [])
-        .filter((variant) => Boolean(variant.variant_id))
+    const variants = (product.variants ?? []).filter((variant) => Boolean(variant.variant_id));
+    const single = variants.length === 1;
+    return variants
         .map((variant) => {
             const isSellable = variant.is_sellable !== false;
             const stock = stockOf(variant);
             return {
                 key: String(variant.variant_id),
                 variantId: String(variant.variant_id),
-                title: variant.variant_title || "",
+                title: single && isDefaultTitle(variant.variant_title || "") ? "" : variant.variant_title || "",
                 sku: variant.sku || "",
                 salePrice: moneyText(variant.sale_price, !isSellable),
                 originalPrice: moneyText(variant.original_price, false),
@@ -126,7 +136,8 @@ export function validateVariantRows(rows: VariantRow[]): { form?: string; rows: 
         const rowErrors: Partial<Record<VariantField, string>> = {};
         const title = row.title.trim();
         const titleKey = variantTitleKey(row.title);
-        if (!title) rowErrors.title = "Nhập tên phân loại (VD: 50ml).";
+        // Một phân loại duy nhất được để trống tên: lưu thành "Mặc định" (sản phẩm chỉ có một loại).
+        if (!title && rows.length > 1) rowErrors.title = "Nhập tên phân loại (VD: 50ml).";
         else if (title.length > MAX_TITLE_LENGTH) rowErrors.title = `Tối đa ${MAX_TITLE_LENGTH} ký tự.`;
         else if (seen.has(titleKey)) rowErrors.title = "Trùng tên với phân loại khác.";
         if (title) seen.add(titleKey);
@@ -167,7 +178,7 @@ export const hasVariantErrors = (result: ReturnType<typeof validateVariantRows>)
 export function toVariantPayload(rows: VariantRow[]): AdminProductVariantInput[] {
     return rows.map((row) => ({
         ...(row.variantId ? { variantId: row.variantId } : {}),
-        title: row.title.trim(),
+        title: row.title.trim() || (rows.length === 1 ? DEFAULT_VARIANT_TITLE : ""),
         sku: row.sku.trim() || null,
         salePrice: Number(row.salePrice),
         originalPrice: row.originalPrice.trim() ? Number(row.originalPrice) : null,

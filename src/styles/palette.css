@@ -564,7 +564,8 @@ main,
 .hot-products-banner {
     position: relative;
     display: block;
-    aspect-ratio: 3 / 1;
+    /* Cùng tỉ lệ ô HOT của catalog (banner-slots.ts): 4:1, ảnh gợi ý 1500×375. */
+    aspect-ratio: 4 / 1;
     overflow: hidden;
     border-radius: 11px;
     background: #FFF3F7;
@@ -572,10 +573,6 @@ main,
 
 .hot-products-banner-image {
     object-fit: cover;
-}
-
-.hot-products-banner--brand {
-    aspect-ratio: 4 / 1;
 }
 
 .hot-products-banner--placeholder {
@@ -1866,6 +1863,18 @@ main,
     background: #FFF6F9;
 }
 
+/* Tab chưa có ảnh (ô BESTSELLER): sản phẩm chiếm cả hàng. */
+.top-selling-content--no-banner {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Một trang 6 sản phẩm: một hàng 6 trên màn rộng (721–1100px giữ lưới 3 cột như có ảnh). */
+@media (min-width: 1101px) {
+    .top-selling-content--no-banner .top-selling-products {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
 .top-selling-banner {
     position: relative;
     display: block;
@@ -2044,13 +2053,6 @@ main,
     font-weight: 700;
     line-height: 1.25;
     text-align: center;
-}
-
-.product-card-flash-variant {
-    margin: 4px 0 0;
-    color: #6B5360;
-    font-size: 12px;
-    line-height: 1.35;
 }
 
 .product-card-actions > button {
@@ -3374,11 +3376,25 @@ main,
     gap: 6px 14px;
 }
 
+/* Tên đợt sale: nhãn bo tròn cùng tông đỏ hồng và kiểu chữ nghiêng in hoa của tiêu đề FLASH SALE; tên dài cắt "…". */
 .flash-sale-name {
+    display: inline-block;
+    max-width: min(320px, 60vw);
     margin: 0;
-    color: #7A2E46;
-    font-size: 14px;
-    font-weight: 700;
+    padding: 6px 16px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #B3124F, #D9361F);
+    box-shadow: 0 6px 16px rgba(179, 18, 79, 0.22);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-style: italic;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
 }
 
 .flash-countdown {

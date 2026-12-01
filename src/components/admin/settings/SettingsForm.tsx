@@ -305,45 +305,50 @@ export default function SettingsForm() {
             }>
             <FormProvider {...methods}>
                 <form className="space-y-6 pb-24" onSubmit={onSubmit} noValidate>
-                    <div
-                        role="tablist"
-                        aria-label="Nhóm cài đặt"
-                        className="sticky top-0 z-20 flex gap-1 overflow-x-auto rounded-2xl border border-[#FFE3EC] bg-white/95 p-1.5 shadow-[0_8px_24px_rgba(43,27,36,0.05)] backdrop-blur">
-                        {SETTINGS_TABS.map((item, index) => {
-                            const active = item.key === tab;
-                            const count = errorCounts[item.key];
-                            return (
-                                <button
-                                    key={item.key}
-                                    ref={(element) => {
-                                        tabRefs.current[index] = element;
-                                    }}
-                                    type="button"
-                                    role="tab"
-                                    id={`settings-tab-${item.key}`}
-                                    aria-selected={active}
-                                    aria-controls={`settings-panel-${item.key}`}
-                                    tabIndex={active ? 0 : -1}
-                                    onClick={() => setTab(item.key)}
-                                    onKeyDown={(event) => onTabKey(event, index)}
-                                    className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#F999B7] ${
-                                        active
-                                            ? "bg-[#F999B7] text-white"
-                                            : "text-[#7A6A70] hover:bg-[#FFF7FA] hover:text-[#2B1B24]"
-                                    }`}>
-                                    {item.label}
-                                    {count ? (
-                                        <span
-                                            className={`grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold ${
-                                                active ? "bg-white text-[#E11D48]" : "bg-[#E11D48] text-white"
-                                            }`}>
-                                            {count}
-                                            <span className="sr-only"> lỗi</span>
-                                        </span>
-                                    ) : null}
-                                </button>
-                            );
-                        })}
+                    {/* Hàng tab dính ngay dưới dải tiêu đề của khung quản trị (`--admin-topbar-height` do `AdminTopBar` đo,
+                        dải đó đổi cao theo bề rộng màn hình) và nằm dưới nó (z-10 < z-20). Lớp bọc nền đặc cùng màu trang,
+                        tràn hết lề của <main>: nội dung cuộn qua không lộ ra quanh góc bo hay khe giữa hai dải. */}
+                    <div className="sticky top-[var(--admin-topbar-height,0px)] z-10 -mx-4 -my-2 bg-[#FFF7FA] px-4 py-2 md:-mx-6 md:px-6">
+                        <div
+                            role="tablist"
+                            aria-label="Nhóm cài đặt"
+                            className="flex gap-1 overflow-x-auto rounded-2xl border border-[#FFE3EC] bg-white p-1.5 shadow-[0_8px_24px_rgba(43,27,36,0.05)]">
+                            {SETTINGS_TABS.map((item, index) => {
+                                const active = item.key === tab;
+                                const count = errorCounts[item.key];
+                                return (
+                                    <button
+                                        key={item.key}
+                                        ref={(element) => {
+                                            tabRefs.current[index] = element;
+                                        }}
+                                        type="button"
+                                        role="tab"
+                                        id={`settings-tab-${item.key}`}
+                                        aria-selected={active}
+                                        aria-controls={`settings-panel-${item.key}`}
+                                        tabIndex={active ? 0 : -1}
+                                        onClick={() => setTab(item.key)}
+                                        onKeyDown={(event) => onTabKey(event, index)}
+                                        className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#F999B7] ${
+                                            active
+                                                ? "bg-[#F999B7] text-white"
+                                                : "text-[#7A6A70] hover:bg-[#FFF7FA] hover:text-[#2B1B24]"
+                                        }`}>
+                                        {item.label}
+                                        {count ? (
+                                            <span
+                                                className={`grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-bold ${
+                                                    active ? "bg-white text-[#E11D48]" : "bg-[#E11D48] text-white"
+                                                }`}>
+                                                {count}
+                                                <span className="sr-only"> lỗi</span>
+                                            </span>
+                                        ) : null}
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </div>
 
                     {formError.length ? (
@@ -672,7 +677,7 @@ export default function SettingsForm() {
                         </Section>
                     </TabPanel>
 
-                    <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-end gap-3 rounded-[20px] border border-[#FFE3EC] bg-white/95 p-4 shadow-[0_16px_38px_rgba(43,27,36,0.08)] backdrop-blur">
+                    <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-end gap-3 rounded-[20px] border border-[#FFE3EC] bg-white p-4 shadow-[0_16px_38px_rgba(43,27,36,0.08)]">
                         <p className="mr-auto text-sm text-[#7A6A70]">{isDirty ? "Có thay đổi chưa lưu." : "Chưa có thay đổi."}</p>
                         <button
                             type="button"

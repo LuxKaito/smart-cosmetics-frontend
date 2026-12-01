@@ -12,8 +12,8 @@ export type AdminPostStatusFilter = PostDisplayStatus;
 export type AdminBannerPosition = "HERO" | "PROMO" | "HOT" | "BESTSELLER" | "BRAND";
 // Trạng thái tính ra của banner (không lưu): tắt · chưa tới giờ · đã hết giờ · đang hiện.
 export type BannerDisplayStatus = "LIVE" | "SCHEDULED" | "EXPIRED" | "DISABLED";
-// Ô trống thì trang chủ: ảnh mặc định · lấy tự động · ẩn · giữ cách hiện nay.
-export type BannerSlotFallback = "DEFAULT_IMAGE" | "AUTO" | "HIDDEN" | "KEEP";
+// Ô trống thì trang chủ: lấy tự động · ẩn · giữ cách hiện nay.
+export type BannerSlotFallback = "AUTO" | "HIDDEN" | "KEEP";
 
 /** Một ô banner của trang chủ (GET /admin/content/slots), theo thứ tự trên trang. */
 export interface BannerSlot {
@@ -25,7 +25,12 @@ export interface BannerSlot {
     aspectRatio: number;
     recommendedSize: { width: number; height: number };
     fallback: BannerSlotFallback;
+    /** Ô HOT: liên kết là danh mục `/collections/{slug}` hoặc thương hiệu `/collections/all?brands=…` có thật. */
     requiresCollectionLink: boolean;
+    /** Ô BESTSELLER: liên kết là tab `/collections/{slug}?sort=-soldCount`, mỗi tab một ảnh hiện cùng lúc. */
+    requiresTabLink: boolean;
+    /** Ảnh cho điện thoại (không bắt buộc) của ô; null = ô không dùng. */
+    mobileImage: { aspectRatio: number; recommendedSize: { width: number; height: number } } | null;
     /** Đang hiện lúc này. */
     liveCount: number;
     /** Đang bật nhưng chưa tới giờ. */
@@ -89,6 +94,8 @@ export interface AdminBanner {
     title: string;
     imageUrl: string;
     publicId?: string | null;
+    /** Ảnh cho điện thoại (ô BESTSELLER); null = dùng `imageUrl`. */
+    mobileImageUrl: string | null;
     linkUrl: string;
     position: AdminBannerPosition;
     sortOrder: number;
@@ -109,6 +116,7 @@ export interface AdminBannerPayload {
     title: string;
     imageUrl: string;
     publicId?: string | null;
+    mobileImageUrl?: string | null;
     linkUrl?: string;
     position: AdminBannerPosition;
     sortOrder?: number;

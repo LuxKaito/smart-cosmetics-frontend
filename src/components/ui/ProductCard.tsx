@@ -15,7 +15,7 @@ import {
     resolveDisplayPricing,
     resolveFlashCardPricing,
 } from "../../lib/flashSale";
-import { getPriceRange, getVariantErrorMessage, isVariantRequiredError, variantLine } from "../../lib/variants";
+import { getPriceRange, getVariantErrorMessage, isVariantRequiredError } from "../../lib/variants";
 import type { Product } from "../../types/product";
 import { useShopInfo } from "../../hooks/useShopInfo";
 import { useCurrentFlashSale, useFlashWindowOpen } from "../../hooks/useFlashSale";
@@ -184,9 +184,9 @@ export default function ProductCard({
             : flashProgress?.soldOut ? "Hết suất" : null;
     const isSoldOut = outOfStock || (!flashSale?.upcoming && Boolean(flashProgress?.soldOut));
     const perOrderLimit = flashSale ? item.flash_sale?.per_order_limit : undefined;
-    const flashVariantLabel = flashSale
-        ? variantLine(item.flash_sale?.variant_title, item.variant_label)
-        : null;
+    // Flash sale gắn với MỘT phân loại: mọi link của thẻ mở trang sản phẩm chọn sẵn đúng phân loại đang sale.
+    const flashVariantId = flashSale ? item.flash_sale?.variant_id : undefined;
+    const href = flashVariantId ? `${productHref(item)}?variant=${encodeURIComponent(flashVariantId)}` : productHref(item);
     // Biểu tượng miễn phí giao chỉ hiện khi riêng sản phẩm này đã đạt ngưỡng trong Cài đặt (GET /shop);
     // chưa tải được ngưỡng thì không hiện.
     const { data: shopInfo } = useShopInfo();
@@ -221,7 +221,7 @@ export default function ProductCard({
 
     const chooseVariantOnProductPage = () => {
         toast.info("Sản phẩm có nhiều phân loại, bạn chọn phân loại (dung tích, màu…) ở trang sản phẩm nhé.");
-        router.push(productHref(item));
+        router.push(href);
     };
 
     const handlePurchase = async (checkout: boolean) => {
@@ -327,7 +327,7 @@ export default function ProductCard({
             </div>
 
             <Link
-                href={productHref(item)}
+                href={href}
                 className="product-link"
                 aria-label={item.name}>
                 <div className={`product-hero${realDataOnly ? " product-hero--real-data" : ""}`}>
@@ -382,7 +382,7 @@ export default function ProductCard({
             ) : null}
             <ProductCardActions
                 name={item.name}
-                href={productHref(item)}
+                href={href}
                 image={imageUrl}
                 price={formatPrice(salePrice)}
                 flashRemaining={flashRemaining}
@@ -417,9 +417,8 @@ export default function ProductCard({
 
             {item.brand ? <p className="brand">{item.brand}</p> : null}
             <h3>
-                <Link href={productHref(item)}>{item.name}</Link>
+                <Link href={href}>{item.name}</Link>
             </h3>
-            {flashVariantLabel ? <p className="product-card-flash-variant">{flashVariantLabel}</p> : null}
 
             <div className="product-card-bottom-info">
                 {hasRating || hasReviewCount || hasSoldCount ? (

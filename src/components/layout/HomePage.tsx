@@ -18,7 +18,6 @@ import {
     fetchHomeBestSellers,
     HOME_STALE_TIME_MS,
     homeQueryKeys,
-    productsHref,
     rankSubcategories,
     selectFeaturedCategories,
 } from "../home/homeQueries";
@@ -73,17 +72,8 @@ export default function HomePage() {
         () => selectFeaturedCategories(curatedCategories, subcategoryGroups, categoryTree),
         [curatedCategories, subcategoryGroups, categoryTree],
     );
-    // Ảnh bên trái "Top bán chạy": banner vị trí BESTSELLER (admin đổi được); chưa có thì dùng ảnh trang trí mặc định.
-    const bestSellerBanner = useMemo(() => {
-        const banner = banners.find((item) => item.position === "BESTSELLER");
-        return banner
-            ? {
-                  image: banner.imageUrl,
-                  href: banner.linkUrl || productsHref({ sort: "-soldCount" }),
-                  label: banner.title || "Top sản phẩm bán chạy",
-              }
-            : null;
-    }, [banners]);
+    // Ảnh bên trái từng tab "Top bán chạy": banner vị trí BESTSELLER, tab theo slug trong liên kết (admin đặt).
+    const bestSellerBanners = useMemo(() => banners.filter((item) => item.position === "BESTSELLER"), [banners]);
     // Thẻ "LuxBerry có gì HOT?" do admin đặt (banner HOT đang hiện); nhóm tự động lấp phần còn lại.
     const hotBanners = useMemo(() => banners.filter((item) => item.position === "HOT"), [banners]);
 
@@ -135,7 +125,7 @@ export default function HomePage() {
                     <BestSellerSection
                         products={bestSellers}
                         collections={categoryTree?.collections}
-                        banner={bestSellerBanner}
+                        banners={bestSellerBanners}
                     />
                 </LazySection>
 

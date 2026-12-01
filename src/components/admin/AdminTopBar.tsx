@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BellRing, Menu } from "lucide-react";
@@ -11,14 +12,31 @@ import { adminPageHeading } from "./adminNav";
 /**
  * Dải đầu cột nội dung (theo `header.tsx` của CN1N, đổi sang tông hồng của LuxBerry): tiêu đề trang (h1 duy nhất của
  * trang) + mô tả ngắn bên trái, chuông "Cần xử lý" bên phải; dưới `lg` thêm hàng ☰ + logo. Tiêu đề lấy từ `adminNav`
- * theo đường dẫn nên server dựng sẵn được, không nhảy chữ khi tải trang.
+ * theo đường dẫn nên server dựng sẵn được, không nhảy chữ khi tải trang. Dải này dính đầu trang và đổi cao theo bề rộng
+ * (hàng ☰, mô tả 1–2 dòng): chiều cao đo được ghi vào biến CSS `--admin-topbar-height` trên `<html>` để phần dính khác
+ * của trang (hàng tab Cài đặt) dính ngay bên dưới thay vì đè lên.
  */
 export default function AdminTopBar({ user, onOpenMenu }: { user: User; onOpenMenu: () => void }) {
     const pathname = usePathname() ?? "";
     const heading = adminPageHeading(pathname, user.permissions ?? []);
+    const headerRef = useRef<HTMLElement>(null);
+
+    useEffect(() => {
+        const header = headerRef.current;
+        if (!header) return;
+        const root = document.documentElement;
+        const write = () => root.style.setProperty("--admin-topbar-height", `${header.offsetHeight}px`);
+        write();
+        const observer = new ResizeObserver(write);
+        observer.observe(header);
+        return () => {
+            observer.disconnect();
+            root.style.removeProperty("--admin-topbar-height");
+        };
+    }, []);
 
     return (
-        <header className="sticky top-0 z-20 border-b border-[#F6DCE6] bg-[linear-gradient(90deg,#FFE6EF,#FFF7FA_72%)]">
+        <header ref={headerRef} className="sticky top-0 z-20 border-b border-[#F6DCE6] bg-[linear-gradient(90deg,#FFE6EF,#FFF7FA_72%)]">
             <div className="flex h-14 items-center gap-2 border-b border-[#F6DCE6]/70 px-3 lg:hidden">
                 <button
                     id={ADMIN_MENU_BUTTON_ID}
