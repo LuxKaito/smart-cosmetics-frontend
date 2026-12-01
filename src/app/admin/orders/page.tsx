@@ -16,6 +16,7 @@ import { KpiCard, KpiRow, count, money, pct } from "../../../components/admin/da
 import IconActionButton, { RowActions } from "../../../components/admin/ui/IconActionButton";
 import ListTable, { CELL_MAIN, CELL_SUB, ListError, ROW, TD, TH, TableMessageRow } from "../../../components/admin/ui/ListTable";
 import ListToolbar, { ToolbarSelect } from "../../../components/admin/ui/ListToolbar";
+import ProductThumb from "../../../components/admin/ui/ProductThumb";
 import StatusTabs, { type StatusTabItem } from "../../../components/admin/ui/StatusTabs";
 import OrderStatusBadge from "../../../components/orders/OrderStatusBadge";
 import {
@@ -226,7 +227,7 @@ function OrdersList() {
             <ListTable
                 id={TABLE_ID}
                 label="Danh sách đơn hàng"
-                columns={["17%", "23%", "21%", "14%", "16%", 64]}
+                columns={["22%", "20%", "19%", "14%", "16%", 64]}
                 busy={list.isFetching}
                 head={
                     <tr>
@@ -255,16 +256,29 @@ function OrdersList() {
                         const customer = order.user?.name || order.shippingAddress?.fullName || "--";
                         const href = `/admin/orders/${encodeURIComponent(order._id)}`;
                         const paymentLabel = formatPaymentStatus(order.paymentStatus, order.paymentFailureReason);
+                        const firstItem = order.items?.[0];
+                        const moreItems = Math.max(0, (order.items?.length ?? 0) - 1);
                         return (
                             <tr key={order._id} className={ROW}>
                                 <td className={TD}>
-                                    <Link
-                                        href={href}
-                                        className="block truncate rounded font-bold text-[#B14063] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#F06C98]"
-                                        title={code}>
-                                        {code}
-                                    </Link>
-                                    <span className={CELL_SUB}>{orderTime(order.createdAt)}</span>
+                                    {/* Ảnh sản phẩm đầu tiên của đơn (ảnh chụp lúc đặt) + số sản phẩm còn lại. */}
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <ProductThumb src={firstItem?.imageSnapshot} size={44} alt={firstItem?.productNameSnapshot} />
+                                        <div className="min-w-0">
+                                            <Link
+                                                href={href}
+                                                className="block truncate rounded font-bold text-[#B14063] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[#F06C98]"
+                                                title={code}>
+                                                {code}
+                                            </Link>
+                                            <span className={CELL_SUB}>{orderTime(order.createdAt)}</span>
+                                            {moreItems > 0 ? (
+                                                <span className="block text-[11px] font-semibold text-[#7A6A70]">
+                                                    +{moreItems} sản phẩm
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                    </div>
                                 </td>
                                 <td className={TD}>
                                     <span className={CELL_MAIN} title={customer}>

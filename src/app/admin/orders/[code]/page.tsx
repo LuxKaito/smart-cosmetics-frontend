@@ -5,6 +5,7 @@ import { ArrowLeft, Ban, CheckCircle2, HandCoins, PackageCheck, Truck, XCircle }
 import type { LucideIcon } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import ProductThumb from "../../../../components/admin/ui/ProductThumb";
 import OrderCancelNotice from "../../../../components/orders/OrderCancelNotice";
 import OrderStatusBadge from "../../../../components/orders/OrderStatusBadge";
 import OrderStatusTimeline from "../../../../components/orders/OrderStatusTimeline";
@@ -209,8 +210,10 @@ export default function StaffOrderDetailPage() {
                                 return (
                                     <div
                                         key={`${item.productNameSnapshot}-${index}`}
-                                        className="flex justify-between gap-4 py-4 text-sm">
-                                        <span>
+                                        className="flex items-start gap-4 py-4 text-sm">
+                                        {/* Ảnh chụp lúc đặt (chứng từ), không tra ảnh hiện tại của sản phẩm. */}
+                                        <ProductThumb src={item.imageSnapshot} size={56} alt={item.productNameSnapshot} />
+                                        <span className="min-w-0 flex-1">
                                             <strong className="block">{item.productNameSnapshot}</strong>
                                             {/* Nhân viên giao đúng biến thể này ("Dung tích: 50ml"); đơn cũ không có biến thể thì không hiện. */}
                                             {variantText ? (
@@ -218,7 +221,7 @@ export default function StaffOrderDetailPage() {
                                             ) : null}
                                             <span className="text-[#7A6A70]">Số lượng: {item.quantity}</span>
                                         </span>
-                                        <strong>{money(item.lineTotal)}</strong>
+                                        <strong className="shrink-0">{money(item.lineTotal)}</strong>
                                     </div>
                                 );
                             })}

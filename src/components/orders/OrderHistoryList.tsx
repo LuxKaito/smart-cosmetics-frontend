@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ALL_PRODUCTS_HREF } from "../../lib/catalogLinks";
 import type { OrderItem } from "../../services/orderService";
+import ProductThumb from "../admin/ui/ProductThumb";
 import OrderStatusBadge from "./OrderStatusBadge";
 import {
     canCancelOrder,
@@ -65,6 +66,8 @@ export default function OrderHistoryList({
         <div className="mt-6 space-y-4">
             {orders.map((order) => {
                 const orderId = order._id || order.id || "";
+                const firstItem = order.items?.[0];
+                const moreItems = Math.max(0, (order.items?.length ?? 0) - 1);
                 return (
                     <article
                         key={orderId}
@@ -85,6 +88,26 @@ export default function OrderHistoryList({
                                 {formatCurrency(order.totalAmount)}
                             </strong>
                         </div>
+
+                        {firstItem ? (
+                            // Sản phẩm đầu tiên của đơn (ảnh chụp lúc đặt) + số sản phẩm còn lại.
+                            <div className="mt-4 flex items-center gap-3">
+                                <ProductThumb
+                                    src={firstItem.imageSnapshot}
+                                    size={56}
+                                    alt={firstItem.productNameSnapshot}
+                                />
+                                <div className="min-w-0 text-sm">
+                                    <p className="line-clamp-2 font-semibold text-[#2B1B24]">
+                                        {firstItem.productNameSnapshot}
+                                    </p>
+                                    <p className="mt-0.5 text-[#7A6A70]">
+                                        Số lượng: {firstItem.quantity}
+                                        {moreItems > 0 ? ` · +${moreItems} sản phẩm` : ""}
+                                    </p>
+                                </div>
+                            </div>
+                        ) : null}
 
                         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
                             <div>
