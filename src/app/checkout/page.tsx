@@ -29,6 +29,7 @@ import { getApiErrorInfo, getErrorMessage } from "../../lib/errors";
 import { getFlashSaleErrorMessage } from "../../lib/flashSale";
 import { cartLineKey, getVariantErrorMessage, isVariantOrStockError, variantLine } from "../../lib/variants";
 import FlashSaleTag from "../../components/flash-sale/FlashSaleTag";
+import ProductThumb from "../../components/admin/ui/ProductThumb";
 import { useShopInfo } from "../../hooks/useShopInfo";
 
 const CHECKOUT_METHODS: CheckoutPaymentMethod[] = ["COD", "SEPAY"];
@@ -990,20 +991,24 @@ export default function CheckoutPage() {
                                     {summary.items.map((item) => (
                                         <div
                                             key={cartLineKey(item.productId, item.variantId)}
-                                            className="rounded-2xl border border-[#FFD4E1] p-3">
-                                            <p className="text-sm font-semibold">{item.name}</p>
-                                            {variantLine(item.variantTitle, item.variantLabel) ? (
-                                                <p className="mt-0.5 text-xs text-[#7A6A70]">
-                                                    {variantLine(item.variantTitle, item.variantLabel)}
+                                            className="flex gap-3 rounded-2xl border border-[#FFD4E1] p-3">
+                                            {/* Ảnh này được chụp vào đơn khi đặt (order_items.image_snapshot). */}
+                                            <ProductThumb src={item.image} size={56} alt={item.name} />
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-sm font-semibold">{item.name}</p>
+                                                {variantLine(item.variantTitle, item.variantLabel) ? (
+                                                    <p className="mt-0.5 text-xs text-[#7A6A70]">
+                                                        {variantLine(item.variantTitle, item.variantLabel)}
+                                                    </p>
+                                                ) : null}
+                                                {item.isFlashSale ? <FlashSaleTag className="mt-1" /> : null}
+                                                <p className="mt-1 text-xs text-[#7A6A70]">
+                                                    {item.quantity} x {formatCurrency(item.unitPrice)}
                                                 </p>
-                                            ) : null}
-                                            {item.isFlashSale ? <FlashSaleTag className="mt-1" /> : null}
-                                            <p className="mt-1 text-xs text-[#7A6A70]">
-                                                {item.quantity} x {formatCurrency(item.unitPrice)}
-                                            </p>
-                                            <p className="mt-2 text-sm font-semibold text-[#F999B7]">
-                                                {formatCurrency(item.lineTotal)}
-                                            </p>
+                                                <p className="mt-2 text-sm font-semibold text-[#F999B7]">
+                                                    {formatCurrency(item.lineTotal)}
+                                                </p>
+                                            </div>
                                         </div>
                                     ))}
                                 </div>

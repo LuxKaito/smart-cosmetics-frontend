@@ -6,6 +6,7 @@ import OrderCancelNotice from "./OrderCancelNotice";
 import OrderStatusBadge from "./OrderStatusBadge";
 import OrderStatusTimeline from "./OrderStatusTimeline";
 import CopyButton from "../ui/CopyButton";
+import ProductThumb from "../admin/ui/ProductThumb";
 import FlashSaleTag from "../flash-sale/FlashSaleTag";
 import {
     canCancelOrder,
@@ -105,13 +106,11 @@ export default function OrderDetail({
                                 <div
                                     key={`${item.productNameSnapshot}-${index}`}
                                     className="flex gap-4 py-4 first:pt-0 last:pb-0">
-                                    <div
-                                        className="h-16 w-16 shrink-0 rounded-xl bg-[#FFF7FA] bg-contain bg-center bg-no-repeat"
-                                        style={{
-                                            backgroundImage: item.imageSnapshot
-                                                ? `url(${item.imageSnapshot})`
-                                                : undefined,
-                                        }}
+                                    {/* Ảnh chụp lúc đặt (chứng từ); không có ảnh thì ô giữ chỗ có biểu tượng. */}
+                                    <ProductThumb
+                                        src={item.imageSnapshot}
+                                        size={64}
+                                        alt={item.productNameSnapshot}
                                     />
                                     <div className="min-w-0 flex-1">
                                         <h3 className="font-semibold">
