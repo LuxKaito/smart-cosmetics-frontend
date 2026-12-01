@@ -4,7 +4,6 @@
 import { cache } from "react";
 import { API_PREFIX, SERVER_API_PREFIX, serverApiHeaders } from "../lib/config";
 import {
-    SETTINGS_THRESHOLD_TOKEN,
     SHOP_HIGHLIGHT_ICONS,
     SHOP_SOCIAL_KEYS,
     type BookingServiceSetting,
@@ -221,12 +220,3 @@ export const toTelHref = (hotline: string) => {
 export const formatShopMoney = (value: number) =>
     `${value.toLocaleString("vi-VN")} đ`;
 
-/** Ngưỡng miễn phí giao trong câu chữ cài đặt, dạng "500.000đ" (như ví dụ trong DTO của backend). */
-export const formatThresholdMoney = (value: number) => `${value.toLocaleString("vi-VN")}đ`;
-
-/**
- * Thay mọi chuỗi `{ngưỡng}` trong câu của Cài đặt (dải cam kết, dòng chữ chạy) bằng ngưỡng miễn phí giao đã định dạng.
- * Chuẩn hoá NFC trước khi tìm vì "ư", "ỡ" có thể được gõ ở dạng tổ hợp.
- */
-export const fillThreshold = (value: string, threshold: number) =>
-    value.normalize("NFC").split(SETTINGS_THRESHOLD_TOKEN.normalize("NFC")).join(formatThresholdMoney(threshold));

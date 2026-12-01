@@ -9,7 +9,7 @@ import { homeQueryKeys } from "../../home/homeQueries";
 import { HIGHLIGHT_ICONS } from "../../layout/shopIcons";
 import type { CollectionSummary } from "../../../lib/catalogLinks";
 import { fetchProductCategories } from "../../../services/productService";
-import { fillThreshold, formatShopMoney, formatThresholdMoney } from "../../../services/shopService";
+import { formatShopMoney } from "../../../services/shopService";
 import {
     BOOKING_ROOM_NAME_MAX,
     BOOKING_ROOMS_MAX,
@@ -19,7 +19,6 @@ import {
     BOOKING_SERVICE_PREPARE_MAX,
     BOOKING_SERVICES_MAX,
     LOYALTY_TIERS_MAX,
-    SETTINGS_THRESHOLD_TOKEN,
     SHOP_ANNOUNCEMENT_MAX_LENGTH,
     SHOP_ANNOUNCEMENTS_MAX,
     SHOP_FEATURED_CATEGORIES_MAX,
@@ -57,52 +56,14 @@ const arrayMessage = (error: unknown) => {
 const inputClass = "admin-input";
 const textareaClass = "admin-input h-auto py-2 leading-6";
 
-function useThreshold() {
-    const { control } = useFormContext<SettingsFormValues>();
-    const threshold = useWatch({ control, name: "shipping.freeShippingThreshold" });
-    return typeof threshold === "number" && Number.isFinite(threshold) ? threshold : 0;
-}
-
-/** Hướng dẫn chèn `{ngưỡng}`: hiện cả giá trị đang có để admin thấy câu sẽ ra sao. */
-export function ThresholdGuide() {
-    const threshold = useThreshold();
-    return (
-        <p className="rounded-xl bg-[#FFF7FA] px-3 py-2 text-xs leading-5 text-[#574650] ring-1 ring-[#FFE3EC]">
-            Gõ <code className="rounded bg-white px-1 font-semibold text-[#D84478]">{SETTINGS_THRESHOLD_TOKEN}</code> ở bất kỳ
-            đâu trong câu để website tự thay bằng ngưỡng miễn phí giao hàng (tab Giao hàng, hiện là{" "}
-            <strong>{formatThresholdMoney(threshold)}</strong>). Đổi ngưỡng thì câu tự đổi theo.
-        </p>
-    );
-}
-
-function TokenButton({ onClick }: { onClick: () => void }) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            className="shrink-0 rounded-lg border border-[#FFD4E1] px-2 py-1 text-xs font-semibold text-[#D84478] outline-none hover:bg-[#FFF0F5] focus-visible:ring-2 focus-visible:ring-[#F999B7]">
-            + {SETTINGS_THRESHOLD_TOKEN}
-        </button>
-    );
-}
-
 export function HighlightsEditor() {
-    const { control, register, setValue, getValues, formState } = useFormContext<SettingsFormValues>();
+    const { control, register, formState } = useFormContext<SettingsFormValues>();
     const { fields, append, remove, move } = useFieldArray({ control, name: "shop.highlights" });
     const items = useWatch({ control, name: "shop.highlights" }) ?? [];
-    const threshold = useThreshold();
     const errors = formState.errors.shop?.highlights;
-
-    const appendToken = (path: `shop.highlights.${number}.title` | `shop.highlights.${number}.subtitle`) => {
-        const current = getValues(path) || "";
-        setValue(path, `${current}${current && !current.endsWith(" ") ? " " : ""}${SETTINGS_THRESHOLD_TOKEN}`, {
-            shouldDirty: true,
-        });
-    };
 
     return (
         <div className="space-y-3">
-            <ThresholdGuide />
             {fields.length ? (
                 <ol className="space-y-3">
                     {fields.map((field, index) => {
@@ -168,7 +129,6 @@ export function HighlightsEditor() {
                                         <label className="block min-w-0">
                                             <span className="mb-1 flex items-center justify-between gap-2 text-sm font-semibold text-[#2B1B24]">
                                                 Tiêu đề
-                                                <TokenButton onClick={() => appendToken(`shop.highlights.${index}.title`)} />
                                             </span>
                                             <input
                                                 {...register(`shop.highlights.${index}.title`)}
@@ -181,13 +141,12 @@ export function HighlightsEditor() {
                                         <label className="block min-w-0">
                                             <span className="mb-1 flex items-center justify-between gap-2 text-sm font-semibold text-[#2B1B24]">
                                                 Dòng phụ <span className="mr-auto font-normal text-[#7A6A70]">(không bắt buộc)</span>
-                                                <TokenButton onClick={() => appendToken(`shop.highlights.${index}.subtitle`)} />
                                             </span>
                                             <input
                                                 {...register(`shop.highlights.${index}.subtitle`)}
                                                 maxLength={SHOP_HIGHLIGHT_SUBTITLE_MAX}
                                                 className={inputClass}
-                                                placeholder={`Ví dụ: Đơn từ ${SETTINGS_THRESHOLD_TOKEN}`}
+                                                placeholder="Ví dụ: Đơn từ 500.000đ"
                                             />
                                             <FieldMessage error={itemErrors?.subtitle?.message} />
                                         </label>
@@ -221,9 +180,9 @@ export function HighlightsEditor() {
                                 <li key={index} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2">
                                     <Icon size={22} strokeWidth={1.8} className="shrink-0 text-[#F06C98]" aria-hidden="true" />
                                     <span className="min-w-0">
-                                        <strong className="block truncate text-sm text-[#2B1B24]">{fillThreshold(item.title, threshold)}</strong>
+                                        <strong className="block truncate text-sm text-[#2B1B24]">{item.title}</strong>
                                         {item.subtitle?.trim() ? (
-                                            <span className="block truncate text-xs text-[#7A6A70]">{fillThreshold(item.subtitle, threshold)}</span>
+                                            <span className="block truncate text-xs text-[#7A6A70]">{item.subtitle}</span>
                                         ) : null}
                                     </span>
                                 </li>
@@ -444,15 +403,13 @@ export function FeaturedCategoriesEditor() {
 }
 
 export function AnnouncementsEditor() {
-    const { control, register, setValue, getValues, formState } = useFormContext<SettingsFormValues>();
+    const { control, register, formState } = useFormContext<SettingsFormValues>();
     const { fields, append, remove, move } = useFieldArray({ control, name: "shop.announcements" });
     const items = useWatch({ control, name: "shop.announcements" }) ?? [];
-    const threshold = useThreshold();
     const errors = formState.errors.shop?.announcements;
 
     return (
         <div className="space-y-3">
-            <ThresholdGuide />
             {fields.length ? (
                 <ol className="space-y-2">
                     {fields.map((field, index) => {
@@ -467,28 +424,14 @@ export function AnnouncementsEditor() {
                                             maxLength={SHOP_ANNOUNCEMENT_MAX_LENGTH}
                                             aria-label={`Dòng chữ chạy ${index + 1}`}
                                             className={inputClass}
-                                            placeholder="Ví dụ: Miễn phí giao hàng cho đơn từ {ngưỡng}"
+                                            placeholder="Ví dụ: Miễn phí giao hàng cho đơn từ 500.000đ"
                                         />
                                         <FieldMessage
                                             error={errors?.[index]?.value?.message}
-                                            hint={
-                                                text.includes(SETTINGS_THRESHOLD_TOKEN)
-                                                    ? `Hiển thị: ${fillThreshold(text, threshold)}`
-                                                    : `${text.length}/${SHOP_ANNOUNCEMENT_MAX_LENGTH} ký tự`
-                                            }
+                                            hint={`${text.length}/${SHOP_ANNOUNCEMENT_MAX_LENGTH} ký tự`}
                                         />
                                     </div>
                                     <div className="mt-1.5 flex gap-1.5">
-                                        <TokenButton
-                                            onClick={() => {
-                                                const current = getValues(`shop.announcements.${index}.value`) || "";
-                                                setValue(
-                                                    `shop.announcements.${index}.value`,
-                                                    `${current}${current && !current.endsWith(" ") ? " " : ""}${SETTINGS_THRESHOLD_TOKEN}`,
-                                                    { shouldDirty: true },
-                                                );
-                                            }}
-                                        />
                                         <RowButton label="Đưa lên" onClick={() => move(index, index - 1)} disabled={index === 0}>
                                             <ArrowUp size={16} />
                                         </RowButton>
