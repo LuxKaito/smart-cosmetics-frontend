@@ -25,7 +25,7 @@ export interface ContentBanner {
     linkUrl: string;
     position: string;
     sortOrder: number;
-    /** Dòng chữ nhỏ trên thẻ HOT; rỗng thì trang chủ dùng tên danh mục cha. */
+    /** Ghi chú của banner HOT trong trang quản trị. */
     caption: string;
 }
 

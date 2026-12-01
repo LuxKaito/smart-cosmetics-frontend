@@ -2,7 +2,7 @@
 // (server) dùng cùng khoá để tải trước rồi chuyển sang trình duyệt bằng HydrationBoundary.
 import { collectionHref, collectionSlugOf, type CollectionSummary } from "../../lib/catalogLinks";
 import { getDiscountPercent } from "../../lib/pricing";
-import { fetchHomeProducts } from "../../services/productService";
+import { fetchHomeProducts, fetchProducts } from "../../services/productService";
 import type { Product } from "../../types/product";
 import type { ShopFeaturedCategory } from "../../types/settings";
 
@@ -15,6 +15,7 @@ export const CATEGORIES_REVALIDATE_SECONDS = 300;
 
 /** Số sản phẩm bán chạy lấy một lần, dùng cho "Danh mục nổi bật", "LuxBerry có gì HOT?" và tab "Toàn bộ". */
 export const BEST_SELLER_POOL = 100;
+const HOT_FALLBACK_PAGE_SIZE = 50;
 /** Số sản phẩm lấy để chọn "Deal hot". */
 export const DEAL_POOL = 60;
 export const DEAL_LIMIT = 20;
@@ -34,10 +35,13 @@ export const homeQueryKeys = {
     editorial: ["content-posts", "home-editorial"] as const,
     /** 2 sản phẩm bán chạy nhất của danh mục `slug` cho thẻ HOT do admin đặt. */
     hotCollectionProducts: (slug: string) => ["home-hot-collection", slug, PRODUCTS_PER_HOT_GROUP] as const,
+    hotBrandProducts: (brand: string) => ["home-hot-brand", brand, PRODUCTS_PER_HOT_GROUP] as const,
+    hotFallbackProducts: ["home-hot-fallback", BEST_SELLER_POOL, HOT_FALLBACK_PAGE_SIZE] as const,
 };
 
-/** Số nhóm tối đa của "LuxBerry có gì HOT?" (2 nhóm mỗi trang; = giới hạn ô HOT ở backend) và số sản phẩm mỗi nhóm. */
-export const HOT_MAX_GROUPS = 12;
+/** Tối đa bảy trang, mỗi trang có hai nhóm. */
+export const HOT_GROUPS_PER_PAGE = 2;
+export const HOT_MAX_GROUPS = 7 * HOT_GROUPS_PER_PAGE;
 export const PRODUCTS_PER_HOT_GROUP = 2;
 
 /** Slug trong liên kết `/collections/{slug}` của thẻ HOT (bỏ query / hash); không đúng dạng thì null. */
@@ -54,26 +58,22 @@ export function collectionSlugFromHref(href: string | undefined | null): string 
 /** Một nhóm của "LuxBerry có gì HOT?": nhóm tự động (danh mục con bán chạy) hoặc thẻ admin đặt (banner HOT). */
 export type HotGroup = {
     key: string;
-    /** Dòng nhỏ trên ảnh (danh mục cha, hoặc `caption` của banner). */
-    caption: string;
-    /** Tên danh mục: chữ to trên ảnh và tiêu đề nhóm. */
+    /** Tiêu đề banner hoặc tên danh mục nếu nhóm được chọn tự động. */
     title: string;
     href: string;
+    /** Ảnh banner do admin tải lên. */
     image?: string;
-    /** Ảnh do admin tải lên (phủ kín thẻ), khác ảnh sản phẩm của nhóm tự động. */
-    isBanner: boolean;
+    brand?: string;
     /** Slug danh mục của nhóm (để bỏ nhóm tự động trùng danh mục với thẻ admin). */
     slug: string | null;
     /** Thẻ admin: slug để tải sản phẩm; nhóm tự động: sản phẩm có sẵn. */
     products: Product[];
 };
 
-type HotBannerSource = { id: string; imageUrl: string; linkUrl: string; title: string; caption: string };
+type HotBannerSource = { id: string; imageUrl: string; linkUrl: string; title: string };
 
 /**
- * Thẻ admin (banner HOT đang hiện, theo thứ tự) dựng thành nhóm: tiêu đề là tên danh mục trong cây (theo slug của
- * liên kết), dòng nhỏ là `caption` hoặc tên danh mục cha. Banner trỏ tới danh mục không còn trong cây thì bỏ qua
- * (link sẽ dẫn tới trang 404). Cây chưa tải được thì chưa dựng thẻ nào.
+ * Dùng tiêu đề banner do quản trị nhập. Chỉ dựng nhóm có liên kết đến danh mục còn trong cây.
  */
 export function bannerHotGroups(banners: HotBannerSource[], collections: CollectionSummary[] | undefined): HotGroup[] {
     if (!collections?.length) return [];
@@ -85,14 +85,11 @@ export function bannerHotGroups(banners: HotBannerSource[], collections: Collect
         const collection = slug ? bySlug.get(slug) : undefined;
         if (!slug || !collection || seen.has(slug)) continue;
         seen.add(slug);
-        const parent = collection.parent_slug ? bySlug.get(collection.parent_slug) : undefined;
         groups.push({
             key: `banner-${banner.id}`,
-            caption: banner.caption || parent?.name || "",
-            title: collection.name,
+            title: banner.title.trim() || collection.name,
             href: collectionHref(slug),
             image: banner.imageUrl,
-            isBanner: true,
             slug,
             products: [],
         });
@@ -106,11 +103,8 @@ export function autoHotGroups(groups: SubcategoryGroup[]): HotGroup[] {
         .filter((group) => group.products.length >= PRODUCTS_PER_HOT_GROUP)
         .map((group) => ({
             key: group.key,
-            caption: group.category,
             title: group.subcategory,
             href: group.href,
-            image: group.image,
-            isBanner: false,
             slug: collectionSlugFromHref(group.href),
             products: group.products.slice(0, PRODUCTS_PER_HOT_GROUP),
         }));
@@ -290,6 +284,17 @@ export function pickHotDeals(products: Product[], limit = DEAL_LIMIT): Product[]
 
 export async function fetchHomeBestSellers(): Promise<Product[]> {
     return (await fetchHomeProducts(BEST_SELLER_POOL, "-soldCount")).map(toHomeProduct);
+}
+
+/** Tải thêm sản phẩm khi các nhóm từ danh sách bán chạy ban đầu chưa đủ cho mục HOT. */
+export async function fetchHotFallbackProducts(): Promise<Product[]> {
+    const { items } = await fetchProducts({
+        page: Math.floor(BEST_SELLER_POOL / HOT_FALLBACK_PAGE_SIZE) + 1,
+        limit: HOT_FALLBACK_PAGE_SIZE,
+        sort: "-soldCount",
+        inStock: true,
+    });
+    return items.map(toHomeProduct);
 }
 
 export async function fetchHotDeals(): Promise<Product[]> {
