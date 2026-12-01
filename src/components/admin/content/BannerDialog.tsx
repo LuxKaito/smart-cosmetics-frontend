@@ -89,7 +89,7 @@ interface BannerDialogProps {
 
 /**
  * Thêm / sửa banner của một ô: tiêu đề (bắt buộc, làm `alt`), ảnh cắt đúng tỉ lệ ô (WebP, tải lên kho ảnh), liên kết
- * chọn từ danh sách (ô HOT: chỉ danh mục, kèm dòng chữ nhỏ), giờ bắt đầu / kết thúc theo giờ Việt Nam, bật / tắt.
+ * chọn từ danh sách (ô HOT chỉ chọn danh mục), giờ bắt đầu / kết thúc theo giờ Việt Nam, bật / tắt.
  * Giữ tiêu điểm trong hộp, Esc để đóng; còn thay đổi chưa lưu thì hỏi lại ngay trong hộp (không mở hộp lồng nhau).
  */
 export default function BannerDialog({
@@ -229,7 +229,12 @@ export default function BannerDialog({
                     </header>
 
                     <div className="space-y-4 px-5 py-4">
-                        <Field id={`${fieldId}-title`} label="Tiêu đề" required error={errors.title?.message} hint="Dùng làm mô tả ảnh cho trình đọc màn hình.">
+                        <Field
+                            id={`${fieldId}-title`}
+                            label="Tiêu đề"
+                            required
+                            error={errors.title?.message}
+                            hint={isHot ? "Hiện ngay bên dưới banner trên trang chủ." : "Dùng làm mô tả ảnh cho trình đọc màn hình."}>
                             <input
                                 id={`${fieldId}-title`}
                                 {...register("title")}
@@ -295,9 +300,9 @@ export default function BannerDialog({
                         {isHot ? (
                             <Field
                                 id={`${fieldId}-caption`}
-                                label="Dòng chữ nhỏ trên thẻ (không bắt buộc)"
+                                label="Ghi chú (không bắt buộc)"
                                 error={errors.caption?.message}
-                                hint="Để trống thì hiện tên danh mục cha.">
+                                hint="Hiện trong danh sách ảnh của trang quản trị.">
                                 <input
                                     id={`${fieldId}-caption`}
                                     {...register("caption")}

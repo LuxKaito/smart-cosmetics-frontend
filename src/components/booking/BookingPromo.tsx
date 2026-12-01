@@ -1,9 +1,13 @@
+import Image from "next/image";
 import Link from "next/link";
 import { CalendarHeart, ChevronRight } from "lucide-react";
+import { uiImage } from "../../lib/media/uiImage";
+
+const HOME_BANNER = uiImage("/banner/booking-consultation-photoreal.webp");
 
 interface BookingPromoProps {
-    /** "banner": khối rộng (trang chủ, Phân tích da); "inline": một dòng gọn (trang chi tiết sản phẩm). */
-    variant?: "banner" | "inline";
+    /** Ảnh trang chủ, khối tư vấn ở trang phân tích da hoặc một dòng ở trang chi tiết sản phẩm. */
+    variant?: "home-banner" | "banner" | "inline";
     title?: string;
     description?: string;
 }
@@ -35,6 +39,36 @@ export default function BookingPromo({
         );
     }
 
+    const bookingLink = (
+        <Link
+            href="/appointments/new"
+            className={`h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F06C98] px-5 text-sm font-bold text-white shadow-[0_8px_18px_rgba(240,108,152,0.28)] outline-none transition-colors hover:bg-[#D84478] focus-visible:ring-2 focus-visible:ring-[#F06C98] focus-visible:ring-offset-2 ${
+                variant === "home-banner"
+                    ? "mx-auto my-3 flex w-fit lg:absolute lg:left-[20%] lg:top-[78%] lg:m-0 lg:-translate-x-1/2"
+                    : "inline-flex"
+            }`}>
+            Đặt lịch ngay <ChevronRight size={16} aria-hidden="true" />
+        </Link>
+    );
+
+    if (variant === "home-banner") {
+        return (
+            <section
+                aria-label="Tư vấn da & đặt lịch dễ dàng"
+                className="relative overflow-hidden rounded-[20px] bg-[#FFF0F5] sm:rounded-[24px]">
+                <Image
+                    src={HOME_BANNER}
+                    alt=""
+                    width={1920}
+                    height={640}
+                    className="block h-auto w-full"
+                    unoptimized
+                />
+                {bookingLink}
+            </section>
+        );
+    }
+
     return (
         <section
             aria-label={title}
@@ -51,11 +85,7 @@ export default function BookingPromo({
                     <h2 className="m-0 text-lg font-bold text-[#2B1B24] sm:text-xl">{title}</h2>
                     <p className="mt-1 text-sm leading-6 text-[#5F5056]">{description}</p>
                 </div>
-                <Link
-                    href="/appointments/new"
-                    className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#F06C98] px-5 text-sm font-bold text-white shadow-[0_8px_18px_rgba(240,108,152,0.28)] outline-none transition-colors hover:bg-[#D84478] focus-visible:ring-2 focus-visible:ring-[#F06C98] focus-visible:ring-offset-2">
-                    Đặt lịch ngay <ChevronRight size={16} aria-hidden="true" />
-                </Link>
+                {bookingLink}
             </div>
         </section>
     );
