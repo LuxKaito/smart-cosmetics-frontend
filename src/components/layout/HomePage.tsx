@@ -110,7 +110,7 @@ export default function HomePage() {
                 </section>
 
                 <div className="container home-booking-promo">
-                    <BookingPromo />
+                    <BookingPromo variant="home-banner" />
                 </div>
 
                 <LazySection className="home-lazy-block" minHeight={560} label="Flash Sale">
@@ -122,7 +122,7 @@ export default function HomePage() {
                         <HotProductsSection
                             groups={subcategoryGroups}
                             banners={hotBanners}
-                            collections={categoryTree?.collections}
+                            categoryTree={categoryTree}
                         />
                     </LazySection>
                 ) : null}
@@ -134,7 +134,7 @@ export default function HomePage() {
                 <LazySection minHeight={720} label="Top sản phẩm bán chạy">
                     <BestSellerSection
                         products={bestSellers}
-                        categories={categoryTree?.categories ?? []}
+                        collections={categoryTree?.collections}
                         banner={bestSellerBanner}
                     />
                 </LazySection>
