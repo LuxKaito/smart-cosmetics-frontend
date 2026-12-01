@@ -18,7 +18,7 @@ import {
 } from "./productVariantsForm";
 
 interface ProductVariantsTableProps {
-    /** Nhãn phân loại đang chọn ở form ("Dung tích"…); null = tự động, cột tên hiện "Phân loại". */
+    /** Nhãn phân loại đang chọn ở form ("Dung tích"…); null thì cột tên hiện "Phân loại". */
     variantLabel?: string | null;
     rows: VariantRow[];
     onChange: (rows: VariantRow[]) => void;

@@ -19,8 +19,8 @@ const COMBINED_VARIANT_LABEL_OPTIONS = [
 ] as const;
 
 /**
- * Lựa chọn của ô "Tên phân loại" ở form sản phẩm (chưa gồm "Tự động"): các nhãn đơn, các nhãn ghép hay gặp, và nhãn
- * đang lưu nếu nó không nằm trong hai nhóm trên (để ô chọn hiện đúng giá trị, không tụt về "Tự động").
+ * Lựa chọn của ô "Tên phân loại" ở form sản phẩm (mặc định "Phân loại"): các nhãn đơn, các nhãn ghép hay gặp, và nhãn
+ * đang lưu nếu nó không nằm trong hai nhóm trên (để ô chọn hiện đúng giá trị, không tụt về "Phân loại").
  */
 export function variantLabelSelectOptions(current?: string | null): string[] {
     const options: string[] = [...VARIANT_LABEL_OPTIONS, ...COMBINED_VARIANT_LABEL_OPTIONS];

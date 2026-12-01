@@ -19,7 +19,6 @@ import ProductGallery from "./product/ProductGallery";
 import ProductVariantsTable from "./product/ProductVariantsTable";
 import { galleryChanged, initialGallery, toGalleryPayload } from "./product/galleryList";
 import {
-    DEFAULT_VARIANT_TITLE,
     emptyVariantRow,
     hasEditableVariants,
     hasVariantErrors,
@@ -64,7 +63,7 @@ const productSchema = z
         detailDescription: z.string().trim().optional(),
         ingredients: z.string().trim().optional(),
         usage_instructions: z.string().trim().optional(),
-        // Nhãn phân loại; "" = tự động (khách thấy "Phân loại"), gửi lên là null.
+        // Nhãn phân loại ("Phân loại", "Dung tích"…); mặc định "Phân loại".
         variantLabel: z.string().trim().optional(),
         isActive: z.boolean().default(true),
     })
@@ -171,8 +170,8 @@ export default function ProductForm({
             setInitialImages(images);
             setGallery(images);
         } else {
-            // Sản phẩm mới: một phân loại "Mặc định"; thêm dòng để bán nhiều dung tích / màu ngay từ đầu.
-            const rows = [emptyVariantRow(DEFAULT_VARIANT_TITLE)];
+            // Sản phẩm mới: một dòng trống (để trống tên = sản phẩm một loại); thêm dòng để bán nhiều dung tích / màu.
+            const rows = [emptyVariantRow()];
             setVariantRows(rows);
             setInitialVariantRows(rows);
             setInitialImages([]);
@@ -227,7 +226,7 @@ export default function ProductForm({
             detailDescription: "",
             ingredients: "",
             usage_instructions: "",
-            variantLabel: "",
+            variantLabel: DEFAULT_VARIANT_LABEL,
             isActive: true,
         },
     });
@@ -260,7 +259,7 @@ export default function ProductForm({
             detailDescription: initialValue?.detailDescription || "",
             ingredients: initialValue?.ingredients || "",
             usage_instructions: initialValue?.usage_instructions || initialValue?.usageInstructions || "",
-            variantLabel: initialValue?.variant_label?.trim() || "",
+            variantLabel: initialValue?.variant_label?.trim() || DEFAULT_VARIANT_LABEL,
             isActive: initialValue?.isActive ?? true,
         });
     }, [initialValue, open, reset]);
@@ -354,7 +353,7 @@ export default function ProductForm({
                                 detailDescription: values.detailDescription || "",
                                 ingredients: values.ingredients || "",
                                 usage_instructions: values.usage_instructions || "",
-                                // Luôn gửi: null = tự động ("Phân loại").
+                                // Luôn gửi nhãn đang chọn (mặc định "Phân loại").
                                 variantLabel: values.variantLabel || null,
                                 isActive: values.isActive,
                             };
@@ -487,10 +486,9 @@ export default function ProductForm({
                         <Field
                             label="Tên phân loại"
                             hint={`Chữ đứng trước tên phân loại ở trang sản phẩm, giỏ, đơn: "${currentVariantLabel || DEFAULT_VARIANT_LABEL}: ${
-                                variantRows?.[0]?.title || "50ml"
+                                variantRows?.[0]?.title.trim() || "50ml"
                             }".`}>
                             <select {...register("variantLabel")} className={inputClass}>
-                                <option value="">Tự động ({DEFAULT_VARIANT_LABEL})</option>
                                 {variantLabelChoices.map((label) => (
                                     <option key={label} value={label}>
                                         {label}

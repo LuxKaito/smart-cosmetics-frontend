@@ -69,3 +69,17 @@ test("409 VARIANT_STOCK_CHANGED: nạp lại số hiện tại vào ô và số 
     assert.equal(stockChangedMessage("15ml", 3), "Tồn kho phân loại 15ml vừa thay đổi (hiện còn 3) — tải lại để sửa");
     assert.equal(applyStockChanged(rows, "999", 3).title, undefined);
 });
+
+test("một phân loại duy nhất được để trống tên: không lỗi, gửi lên là \"Mặc định\"; từ hai dòng thì bắt buộc", () => {
+    const row = { key: "a", title: "  ", sku: "", salePrice: "100000", originalPrice: "", stockQuantity: "5", isSellable: true, imageUrl: "" };
+    assert.equal(Object.keys(validateVariantRows([row]).rows).length, 0);
+    assert.equal(toVariantPayload([row])[0].title, "Mặc định");
+    const second = { ...row, key: "b", title: "50ml" };
+    assert.equal(validateVariantRows([row, second]).rows.a.title, "Nhập tên phân loại (VD: 50ml).");
+});
+
+test("sản phẩm chỉ có phân loại \"Mặc định\" thì ô tên hiện trống; có nhiều phân loại thì giữ nguyên tên", () => {
+    const variant = (id, title) => ({ variant_id: id, variant_title: title, sale_price: 1000, stock_quantity: 1 });
+    assert.equal(toVariantRows({ variants: [variant(1, "Mặc định")] })[0].title, "");
+    assert.equal(toVariantRows({ variants: [variant(1, "Mặc định"), variant(2, "50ml")] })[0].title, "Mặc định");
+});
