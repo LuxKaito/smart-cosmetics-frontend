@@ -2,7 +2,7 @@
 // [startsAt, endsAt), null = không giới hạn ở đầu đó. Dùng khi API cũ chưa trả `displayStatus`, cho ô "Xem như ngày" của
 // trang quản trị và để lọc phòng hờ ở trang chủ. Giờ hiển thị / nhập luôn theo giờ Việt Nam (UTC+7, không đổi giờ mùa hè).
 import { getApiErrorInfo, getErrorMessage } from "../errors";
-import type { AdminBannerPosition, BannerDisplayStatus, PostDisplayStatus } from "../../types/content";
+import type { BannerDisplayStatus, PostDisplayStatus } from "../../types/content";
 
 export type ScheduleWindow = { startsAt: string | null; endsAt: string | null };
 
@@ -24,15 +24,6 @@ export function bannerDisplayStatus(
     if (start !== null && start > at) return "SCHEDULED";
     if (end !== null && end <= at) return "EXPIRED";
     return "LIVE";
-}
-
-/** Hai khoảng [start, end) có giao nhau không; null là vô hạn. Nối tiếp nhau (end của A = start của B) thì không giao. */
-export function windowsOverlap(a: ScheduleWindow, b: ScheduleWindow): boolean {
-    const aStart = time(a.startsAt) ?? -Infinity;
-    const aEnd = time(a.endsAt) ?? Infinity;
-    const bStart = time(b.startsAt) ?? -Infinity;
-    const bEnd = time(b.endsAt) ?? Infinity;
-    return aStart < bEnd && bStart < aEnd;
 }
 
 /**
@@ -76,15 +67,6 @@ export const BANNER_STATUS_TONES: Record<BannerDisplayStatus, "green" | "blue" |
     SCHEDULED: "blue",
     EXPIRED: "orange",
     DISABLED: "gray",
-};
-
-/** Tên ngắn của vị trí khi API ô chưa có (bảng cũ, thông báo lỗi). */
-export const BANNER_POSITION_LABELS: Record<AdminBannerPosition, string> = {
-    HERO: "Băng chuyền chính",
-    PROMO: "Ô ưu đãi cạnh băng chuyền",
-    HOT: "LuxBerry có gì HOT?",
-    BESTSELLER: "Top bán chạy",
-    BRAND: "Thương hiệu nổi bật",
 };
 
 /** Gợi ý khi ô đang đủ ảnh: vẫn thêm được ảnh hẹn giờ thay thế (backend kiểm giao nhau, trả 409 nếu vẫn đầy). */

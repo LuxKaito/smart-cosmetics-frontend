@@ -18,6 +18,6 @@
 ## Tổ chức và tái sử dụng
 
 - Tên hook theo `useX` trong `src/hooks/`; service theo domain trong `src/services/`; helper thuần đặt ở `src/lib/` hoặc `src/utils/` theo vai trò.
-- Tái sử dụng component có cùng hành vi/contract; không thay `AdminStatCard`, `StatCard`, `StatisticCard` hoặc các component trùng tên gần nhau nếu chưa kiểm tra API và nơi sử dụng.
+- Tái sử dụng component có cùng hành vi/contract; không thay `KpiCard` hoặc các component trùng tên gần nhau nếu chưa kiểm tra API và nơi sử dụng.
 - Giữ logic nghiệp vụ trong service/store hoặc module miền đang sở hữu; không refactor chéo miền trong yêu cầu giao diện nhỏ.
 - Không thêm thư viện, đổi cấu trúc thư mục, hay đổi convention chỉ để hoàn thành một chỉnh sửa cục bộ.

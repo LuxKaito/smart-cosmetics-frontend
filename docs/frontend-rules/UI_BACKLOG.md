@@ -53,7 +53,7 @@ Cách đọc:
 | L1 | 1551 mã màu viết cứng `[#hex]`, token `lux-*` của Tailwind không dùng | Thay dần khi sửa từng trang | |
 | L2 | Giá trị token xung đột (`--lux-cream` #FFFFFF vs `lux.cream` #FFF7FA; `--bg` khai báo 2 lần) | Chốt bảng màu chuẩn, xoá bản trùng | |
 | L3 | Các sắc hồng ngoài bảng màu (#F27098, #E85B89, #F784A8…) | Gom về #F999B7 và #B14063 | |
-| L4 | Component chết hoặc trùng: `StatisticCard`, `AdminStatCard`, `DataTable`/`AdminDataTable`, `StaffPagination`, `QuickSection`, `NewsSection` | Xoá | |
+| L4 | Component chết hoặc trùng: `StatisticCard`, `AdminStatCard`, `DataTable`/`AdminDataTable`, `StaffPagination`, `QuickSection`, `NewsSection` | Xoá | Đã xoá |
 | L5 | Bảng admin chép lại ở 9 trang | Một component bảng chung | |
 | L6 | 13 hàm định dạng giá/ngày tự viết | Gộp vào `lib/` (đi cùng M10, M11) | |
 | L7 | Lấy dữ liệu nửa React Query, nửa `useEffect` | Dùng React Query cho trang mới; đổi dần trang cũ | |

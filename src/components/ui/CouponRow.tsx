@@ -29,7 +29,7 @@ export default function CouponRow({ coupons }: { coupons: Voucher[] }) {
 
     const loopingCoupons = [...coupons, ...coupons];
     const handleSave = async (code: string) => {
-        // Khách chưa đăng nhập: mời đăng nhập, xong quay lại trang đang xem (trước đây luôn về trang chủ).
+        // Khách chưa đăng nhập: mời đăng nhập, xong quay lại trang đang xem.
         if (!requireLogin("voucher")) return;
 
         try {

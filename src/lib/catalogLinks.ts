@@ -94,15 +94,6 @@ export function collectionSlugOf(
     return collections.find((item) => sameName(item.name, name) && isUnder(item))?.slug;
 }
 
-/** Link trang danh mục theo tên; không có trong cây thì về trang tất cả sản phẩm (kèm cùng query). */
-export function collectionHrefByName(
-    collections: CollectionSummary[] | undefined,
-    name: string | undefined,
-    query?: Record<string, string | undefined>,
-): string {
-    return collectionHref(collectionSlugOf(collections, name), query);
-}
-
 /**
  * Link cũ `/products?category=…&subcategory=…` -> slug trang danh mục: ưu tiên `subcategory` (cấp 3 hoặc 4) nằm dưới
  * `category`, rồi `category`. `null` khi không có tham số danh mục nào; `undefined` khi có mà không khớp danh mục nào.

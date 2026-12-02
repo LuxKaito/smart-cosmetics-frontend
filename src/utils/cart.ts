@@ -32,20 +32,6 @@ export function addToCart(item: CartItem): CartItem[] {
     return cartCache;
 }
 
-export function updateCartItem(productId: string, quantity: number, variantId?: string | null): CartItem[] {
-    cartCache = cartCache.map((item) =>
-        sameLine(item, productId, variantId) ? { ...item, quantity: Math.max(1, quantity) } : item,
-    );
-    emitChange();
-    return cartCache;
-}
-
-export function removeCartItem(productId: string, variantId?: string | null): CartItem[] {
-    cartCache = cartCache.filter((item) => !sameLine(item, productId, variantId));
-    emitChange();
-    return cartCache;
-}
-
 export function clearCart(): void {
     cartCache = [];
     emitChange();

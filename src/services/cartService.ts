@@ -160,12 +160,3 @@ export async function clearCartApi(): Promise<CartItem[]> {
     });
     return normalizeCart(data);
 }
-
-export async function mergeGuestCartApi(): Promise<CartItem[]> {
-    const data = await apiRequest<CartResponse>({
-        url: "/cart/merge",
-        method: "POST",
-        data: {},
-    });
-    return normalizeCart(data);
-}

@@ -77,6 +77,24 @@ export const evaluatorLabel = (kind: string, verdict: string) =>
         VERDICTS[String(verdict).toLowerCase()] ?? verdict
     }`;
 
+/** Bước kiểm tra / viết lại trong cột "Luồng xử lý": tiêu đề và ghi chú. */
+export function checkLabel(
+    kind: string,
+    running: boolean,
+    verdict?: string,
+): { title: string; note: string } {
+    if (kind === "regenerate" || kind === "guard_rewrite") {
+        return {
+            title: running ? "Đang viết lại câu trả lời" : "Viết lại câu trả lời",
+            note: kind === "regenerate" ? "Bản nháp có ý chưa khớp dữ liệu" : "Kiểm tra tự động yêu cầu sửa",
+        };
+    }
+    const note = "Một mô hình khác kiểm tra lại";
+    if (verdict) return { title: evaluatorLabel(kind, verdict), note };
+    const what = kind === "grade" ? "Chấm độ phù hợp của dữ liệu" : "Đối chiếu câu trả lời";
+    return { title: running ? `Đang ${what.charAt(0).toLowerCase()}${what.slice(1)}` : `${what}: bỏ qua`, note };
+}
+
 /** Lý do trợ lý dừng ở tầng chặn / trả lời soạn sẵn, không gọi AI. */
 export function guardNote(tier: number, group: string): string {
     if (tier === 1) return "Câu hỏi chạm tới dữ liệu riêng tư hoặc nội bộ nên không xử lý.";

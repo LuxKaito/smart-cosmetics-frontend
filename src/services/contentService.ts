@@ -238,23 +238,6 @@ export async function fetchPostPage(
     };
 }
 
-/**
- * Danh sách bài viết theo loại cho trang chủ. Rỗng thì trả mảng rỗng. Tham số `fallback` chỉ còn để
- * `HomePage.tsx` gọi theo cách cũ: chỉ dùng khi API lỗi; nơi gọi mới không truyền và tự hiện trạng thái lỗi.
- */
-export async function fetchPostArticles(
-    type: PostType,
-    fallback?: EditorialArticle[],
-    limit = 40,
-): Promise<EditorialArticle[]> {
-    try {
-        return (await fetchPostPage(type, 1, limit)).items;
-    } catch (error) {
-        if (fallback) return fallback;
-        throw error;
-    }
-}
-
 /** Số bài ở "Góc làm đẹp" trang chủ (cũng là số bài ghim tối đa). */
 export const HOME_EDITORIAL_LIMIT = 8;
 
