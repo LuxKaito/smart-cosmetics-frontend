@@ -287,9 +287,8 @@ export function selectFeaturedCategories(
 /**
  * Chọn "Deal hot": sản phẩm có giảm giá thật (giá gốc > giá bán), giảm nhiều nhất trước.
  *
- * PHƯƠNG ÁN TẠM: API được gọi với `sort=-discountPercent` theo hợp đồng, nhưng BFF/catalog bản cũ bỏ qua cách sắp
- * xếp này và trả theo thứ tự mặc định. Vì vậy trình duyệt luôn lọc lại sản phẩm `originalPrice > price` rồi sắp theo %
- * giảm. Khi BFF/catalog đã build lại, API trả đúng thứ tự nên bước sắp xếp này không đổi kết quả; khi đó có thể bỏ.
+ * API được gọi với `sort=-discountPercent`; trình duyệt vẫn lọc `originalPrice > price` và sắp lại theo % giảm để danh
+ * sách đúng cả khi API trả theo thứ tự mặc định.
  */
 export function pickHotDeals(products: Product[], limit = DEAL_LIMIT): Product[] {
     return products

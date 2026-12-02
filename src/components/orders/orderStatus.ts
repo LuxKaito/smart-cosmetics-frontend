@@ -70,12 +70,6 @@ export const getOrderStatusTone = (status?: string): StatusTone =>
 export const getOrderStatusChartColor = (status?: string) =>
     isOrderStatus(status) ? ORDER_STATUS_META[status].chartColor : "#CBD5E1";
 
-/** Thứ tự vòng đời của trạng thái (để sắp xếp số liệu thống kê); trạng thái lạ xếp cuối. */
-export const orderStatusRank = (status?: string) => {
-    const index = ORDER_STATUSES.indexOf(status as OrderStatus);
-    return index === -1 ? ORDER_STATUSES.length : index;
-};
-
 // ---------- Phương thức thanh toán ----------
 
 /** Phương thức theo thứ tự hiển thị (bộ lọc, thống kê). */
