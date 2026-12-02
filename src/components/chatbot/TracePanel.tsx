@@ -9,6 +9,7 @@ import {
     Copy,
     Hand,
     MessageSquareText,
+    PenLine,
     Scale,
     Send,
     ShieldCheck,
@@ -19,12 +20,14 @@ import {
 } from "lucide-react";
 import type { ChatTurn } from "../../hooks/useChatbot";
 import {
+    checkLabel,
     evaluatorLabel,
     formatMs,
     guardNote,
     toolDetail,
     toolLabel,
 } from "../../lib/chatbot/traceLabels";
+import { checkSteps, isRunning, modelMs } from "../../lib/chatbot/traceStages";
 
 type NodeState = "done" | "active" | "pending" | "skipped" | "stopped" | "failed";
 
@@ -51,6 +54,14 @@ function buildFlow(turn: ChatTurn | null, busy: boolean): FlowNode[] {
     const writing = Boolean(turn?.writing);
     const step = (active: boolean, finished: boolean): NodeState =>
         finished ? "done" : active ? "active" : "pending";
+    // Máy chủ có gửi `stage`: sáng đúng bước đang chạy; không có thì đoán theo tool / chữ trả lời như trước.
+    const stages = turn?.stages ?? [];
+    const staged = stages.length > 0;
+    const rewriting = isRunning(stages, "regenerate") || isRunning(stages, "guard_rewrite");
+    const thinking = isRunning(stages, "model") && !rewriting;
+    const checks = checkSteps(stages, turn?.evaluators ?? []);
+    const checking = checks.some((check) => check.running);
+    const advisorMs = modelMs(stages);
 
     const nodes: FlowNode[] = [
         {
@@ -110,12 +121,23 @@ function buildFlow(turn: ChatTurn | null, busy: boolean): FlowNode[] {
             ? "Đọc câu hỏi, chọn cách tra cứu, viết câu trả lời"
             : done
               ? "Đã xong"
-              : tools.length === 0 && !writing
-                ? "Đang đọc câu hỏi"
-                : toolRunning
-                  ? "Đang chờ kết quả tra cứu"
-                  : "Đang viết câu trả lời",
-        state: idle ? "pending" : step(busy, done),
+              : toolRunning
+                ? "Đang chờ kết quả tra cứu"
+                : staged && !thinking
+                  ? checking || rewriting
+                      ? "Đã viết bản nháp, đang kiểm tra"
+                      : "Đang xử lý"
+                  : tools.length === 0 && !writing
+                    ? "Đang đọc câu hỏi"
+                    : "Đang viết câu trả lời",
+        figure: advisorMs === undefined ? undefined : formatMs(advisorMs),
+        state: idle
+            ? "pending"
+            : staged && !done
+              ? thinking || toolRunning
+                  ? "active"
+                  : "done"
+              : step(busy, done),
     });
 
     for (const tool of tools) {
@@ -147,7 +169,19 @@ function buildFlow(turn: ChatTurn | null, busy: boolean): FlowNode[] {
     }
 
     const evaluators = turn?.evaluators ?? [];
-    if (evaluators.length) {
+    if (checks.length) {
+        for (const check of checks) {
+            const label = checkLabel(check.kind, check.running, check.verdict);
+            nodes.push({
+                key: check.key,
+                icon: check.kind === "regenerate" || check.kind === "guard_rewrite" ? PenLine : Scale,
+                title: label.title,
+                note: label.note,
+                figure: check.ms === undefined ? undefined : formatMs(check.ms),
+                state: check.running ? "active" : "done",
+            });
+        }
+    } else if (evaluators.length) {
         evaluators.forEach((evaluator, index) =>
             nodes.push({
                 key: `eval-${index}`,

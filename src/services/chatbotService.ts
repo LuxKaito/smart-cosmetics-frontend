@@ -4,20 +4,11 @@
 import { fetchWithSessionRefresh } from "../lib/apiClient";
 import { AI_API_PREFIX } from "../lib/config";
 import { shopProductHref } from "../lib/catalogLinks";
+import type { ChatbotProduct, ChatbotVariant } from "../lib/chatbot/chatProduct";
+
+export type { ChatbotProduct } from "../lib/chatbot/chatProduct";
 
 const CHAT_API = `${AI_API_PREFIX}/chat`;
-
-export interface ChatbotProduct {
-    product_id?: string | null;
-    name: string;
-    summary?: string | null;
-    price?: number | null;
-    original_price?: number | null;
-    rating?: number | null;
-    image_url?: string | null;
-    product_url?: string | null;
-    badge?: string | null;
-}
 
 /** Thẻ xác nhận cho thao tác ghi (đặt, đổi, huỷ lịch tư vấn); description là Markdown. */
 export interface ChatPendingAction {
@@ -77,6 +68,7 @@ export type ChatEvent =
           data: { id?: string; name?: string; ok?: boolean; ms?: number };
       }
     | { event: "evaluator"; data: { kind?: string; verdict?: string } }
+    | { event: "stage"; data: { name?: string; status?: string; ms?: number } }
     | { event: "interrupt"; data: { actions: ChatPendingAction[] } }
     | { event: "token"; data: { text: string } }
     | { event: "products"; data: { items: ChatbotProduct[] } }
@@ -112,25 +104,35 @@ export const readNumber = (value: unknown): number | null =>
 // Thẻ sản phẩm của chatbot: {product_id, name, brand, volume, price, original_price, rating,
 // sold_count, in_stock, image_url, product_url, variants}. ai-bridge ghi product_url = `${FRONTEND_URL}/products/{slug}`:
 // dùng phần đường dẫn của nó khi đúng là trang của cửa hàng, không thì dựng từ mã SP (trang tự chuyển hướng sang slug).
+const normalizeVariants = (items: unknown): ChatbotVariant[] =>
+    Array.isArray(items)
+        ? items.filter(isRecord).map((item) => ({
+              title: readText(item.title),
+              price: readNumber(item.price),
+              original_price: readNumber(item.original_price),
+              available: item.available !== false,
+          }))
+        : [];
+
 function normalizeProduct(raw: unknown): ChatbotProduct | null {
     if (!isRecord(raw)) return null;
     const name = readText(raw.name);
     if (!name) return null;
     const productId = readText(raw.product_id);
-    const summary = [readText(raw.brand), readText(raw.volume)]
-        .filter(Boolean)
-        .join(" · ");
 
     return {
         product_id: productId,
         name: name.trim(),
-        summary: summary || null,
+        brand: readText(raw.brand),
+        volume: readText(raw.volume),
         price: readNumber(raw.price),
         original_price: readNumber(raw.original_price),
         rating: readNumber(raw.rating),
+        sold_count: readNumber(raw.sold_count),
+        in_stock: raw.in_stock !== false,
         image_url: readText(raw.image_url),
         product_url: productId ? shopProductHref(readText(raw.product_url), productId) : null,
-        badge: raw.in_stock === false ? "HẾT HÀNG" : null,
+        variants: normalizeVariants(raw.variants),
     };
 }
 
@@ -185,6 +187,7 @@ function toChatEvent(name: string, data: unknown): ChatEvent | null {
         case "tool_start":
         case "tool_end":
         case "evaluator":
+        case "stage":
             return { event: name, data } as ChatEvent;
         case "interrupt":
             return {

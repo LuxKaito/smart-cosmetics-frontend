@@ -27,11 +27,7 @@ import {
 } from "lucide-react";
 import type { ChatMessage } from "../../hooks/useChatbot";
 import { useAuthStore } from "../../stores/authStore";
-import { useCartStore } from "../../stores/cartStore";
-import type {
-    ChatThreadSummary,
-    ChatbotProduct,
-} from "../../services/chatbotService";
+import type { ChatThreadSummary } from "../../services/chatbotService";
 import {
     detectPhotoKind,
     photoToDataUrl,
@@ -50,7 +46,6 @@ import {
 import { useSharedChat } from "./ChatProvider";
 import IdentityBar, { useChatIdentity } from "./IdentityBar";
 import { OPEN_CHAT_EVENT, type OpenChatDetail } from "../../lib/chatEvents";
-import { getVariantErrorMessage } from "../../lib/variants";
 import MemoryDialog from "./MemoryDialog";
 import { useRequireLogin } from "../auth/LoginPromptProvider";
 import ToolSteps from "./ToolSteps";
@@ -195,11 +190,9 @@ function ThreadList({
 function MessageBubble({
     message,
     wide,
-    onProductAction,
 }: {
     message: ChatMessage;
     wide: boolean;
-    onProductAction: (product: ChatbotProduct) => void;
 }) {
     if (message.role === "user") {
         return (
@@ -256,11 +249,7 @@ function MessageBubble({
                 </div>
             </div>
             {message.products?.length ? (
-                <ProductRail
-                    products={message.products}
-                    onProductAction={onProductAction}
-                    layout={wide ? "grid" : "rail"}
-                />
+                <ProductRail products={message.products} layout={wide ? "grid" : "rail"} />
             ) : null}
         </div>
     );
@@ -289,7 +278,6 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
     const [showMemory, setShowMemory] = useState(false);
     const [photoBusy, setPhotoBusy] = useState(false);
     const fileRef = useRef<HTMLInputElement | null>(null);
-    const addCartItem = useCartStore((state) => state.addItem);
     const role = useAuthStore((state) => state.user?.role);
     const requireLogin = useRequireLogin();
     const technical = role === "admin" || role === "staff";
@@ -448,34 +436,6 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
         setView("chat");
         void send(skinQuestion(skinResult));
     }, [skinResult, send]);
-
-    const handleProductAction = useCallback(
-        async (product: ChatbotProduct) => {
-            setNotice("");
-            if (product.product_id) {
-                try {
-                    await addCartItem({
-                        productId: product.product_id,
-                        name: product.name,
-                        price: product.price || 0,
-                        originalPrice: product.original_price,
-                        image: product.image_url || "",
-                        quantity: 1,
-                    });
-                    setNotice(`Đã thêm ${product.name} vào giỏ hàng.`);
-                    return;
-                } catch (error) {
-                    // Sản phẩm nhiều phân loại (VARIANT_REQUIRED), hết hàng…: nói rõ lý do, vẫn tư vấn tiếp trong chat.
-                    setNotice(
-                        getVariantErrorMessage(error, () => ({ name: product.name })) ??
-                            "Chưa thêm được vào giỏ, mình sẽ tư vấn thêm trong chat.",
-                    );
-                }
-            }
-            await sendMessage(`Tư vấn thêm cho tôi về ${product.name}`);
-        },
-        [addCartItem, sendMessage],
-    );
 
     // Ảnh sản phẩm: tìm sản phẩm giống trong cửa hàng. Ảnh da / khuôn mặt: mời phân tích da ngay trong trang trợ lý.
     const handlePhoto = useCallback(
@@ -648,7 +608,6 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                         key={message.id}
                         message={message}
                         wide={wide}
-                        onProductAction={(product) => void handleProductAction(product)}
                     />
                 ))}
 

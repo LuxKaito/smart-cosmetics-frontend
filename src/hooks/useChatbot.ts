@@ -12,6 +12,7 @@ import {
     type ChatThreadSummary,
     type ChatbotProduct,
 } from "../services/chatbotService";
+import { applyStage, type ChatStage } from "../lib/chatbot/traceStages";
 import { useAuthStore } from "../stores/authStore";
 
 // thread_id được giữ theo từng danh tính: máy chủ gắn cuộc trò chuyện với người gửi,
@@ -41,6 +42,8 @@ export interface ChatTurn {
     guard: { tier: number; group: string } | null;
     tools: ChatToolRun[];
     evaluators: { kind: string; verdict: string }[];
+    /** Giai đoạn máy chủ đang / đã chạy (gọi mô hình, chấm, viết lại); máy chủ cũ không gửi thì rỗng. */
+    stages: ChatStage[];
     /** Chữ trả lời đã bắt đầu về. */
     writing: boolean;
     /** Lượt dừng chờ khách xác nhận. */
@@ -69,6 +72,7 @@ const newTurn = (): ChatTurn => ({
     guard: null,
     tools: [],
     evaluators: [],
+    stages: [],
     writing: false,
     interrupted: false,
     failed: false,
@@ -195,7 +199,7 @@ export function useChatbot(active = true) {
     }, []);
 
     useEffect(() => {
-        // Khoá cũ của chatbot trước đây không còn dùng.
+        // Xoá khoá phiên chatbot không còn dùng khỏi trình duyệt.
         safeStorage(
             (storage) => storage.removeItem(LEGACY_SESSION_KEY),
             undefined,
@@ -351,6 +355,14 @@ export function useChatbot(active = true) {
                             patchTurn((current) => ({
                                 ...current,
                                 evaluators: [...current.evaluators, evaluator],
+                            }));
+                            break;
+                        }
+                        case "stage": {
+                            const stageEvent = event.data;
+                            patchTurn((current) => ({
+                                ...current,
+                                stages: applyStage(current.stages, stageEvent),
                             }));
                             break;
                         }

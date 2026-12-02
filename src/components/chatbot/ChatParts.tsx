@@ -1,19 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { ReactNode } from "react";
-import Link from "next/link";
-import { Bot, CalendarCheck2, Droplet, Plus, Sparkles } from "lucide-react";
+import { Bot, CalendarCheck2 } from "lucide-react";
 import type {
     ChatPendingAction,
     ChatbotProduct,
 } from "../../services/chatbotService";
 import ChatMarkdown from "../../app/chatbot/ChatMarkdown";
-
-export const formatPrice = (value?: number | null) => {
-    if (!value) return "Liên hệ";
-    return `${value.toLocaleString("vi-VN")}đ`;
-};
+import ProductCard from "../ui/ProductCard";
+import { toShopProduct } from "../../lib/chatbot/chatProduct";
 
 export const formatThreadDate = (value?: string | null) => {
     if (!value) return "";
@@ -53,71 +48,15 @@ export function AssistantAvatar({ small = false }: { small?: boolean }) {
     );
 }
 
-function ProductImage({
-    product,
-    index,
-}: {
-    product: ChatbotProduct;
-    index: number;
-}) {
-    if (product.image_url) {
-        return (
-            <div
-                className="h-[128px] w-full rounded-[18px] bg-[#FFF7FA] bg-contain bg-center bg-no-repeat transition duration-200 group-hover:scale-[1.02]"
-                style={{ backgroundImage: `url(${product.image_url})` }}
-                role="img"
-                aria-label={product.name}
-            />
-        );
-    }
-
-    return (
-        <div className="grid h-[128px] w-full place-items-center rounded-[18px] bg-gradient-to-br from-[#FFF7FA] via-white to-[#FFD4E1] transition duration-200 group-hover:scale-[1.02]">
-            {index % 2 === 0 ? (
-                <Sparkles className="h-9 w-9 text-[#F999B7]" />
-            ) : (
-                <Droplet className="h-9 w-9 text-[#F999B7]" />
-            )}
-        </div>
-    );
-}
-
-// Liên kết luôn là trang sản phẩm của cửa hàng (/products/{slug}, hoặc /products/SP… rồi tự chuyển hướng), dựng trong
-// chatbotService từ product_url của chatbot hoặc mã sản phẩm.
-function ProductLink({
-    product,
-    children,
-    className,
-}: {
-    product: ChatbotProduct;
-    children: ReactNode;
-    className?: string;
-}) {
-    if (!product.product_url) {
-        return <div className={className}>{children}</div>;
-    }
-
-    return (
-        <Link
-            href={product.product_url}
-            className={className}
-            aria-label={`Xem chi tiết ${product.name}`}>
-            {children}
-        </Link>
-    );
-}
-
 /**
- * Thẻ sản phẩm trợ lý gợi ý. `rail`: hàng ngang cuộn được (khung chat nhỏ);
- * `grid`: lưới nhiều cột (chế độ toàn màn hình).
+ * Thẻ sản phẩm trợ lý gợi ý, dùng chung thẻ ProductCard của trang chủ (thương hiệu, giá gạch, % giảm, đánh giá, đã bán,
+ * yêu thích, thêm giỏ). `rail`: hàng ngang cuộn được (khung chat nhỏ); `grid`: lưới nhiều cột (chế độ toàn màn hình).
  */
 export function ProductRail({
     products,
-    onProductAction,
     layout = "rail",
 }: {
     products: ChatbotProduct[];
-    onProductAction: (product: ChatbotProduct) => void;
     layout?: "rail" | "grid";
 }) {
     const visibleProducts = products.slice(0, layout === "grid" ? 8 : 4);
@@ -127,54 +66,15 @@ export function ProductRail({
         layout === "grid"
             ? "grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
             : "-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-3 [scrollbar-width:thin]";
-    const cardClass =
-        layout === "grid"
-            ? "flex h-full min-h-[340px] flex-col"
-            : "flex h-[376px] min-w-[174px] max-w-[174px] snap-start flex-col sm:min-w-[188px] sm:max-w-[188px]";
+    const itemClass = layout === "grid" ? "min-w-0" : "w-[188px] shrink-0 snap-start";
 
     return (
         <div className="mt-3 w-full">
             <div className={listClass}>
                 {visibleProducts.map((product, index) => (
-                    <article
-                        key={`${product.product_id ?? product.name}-${index}`}
-                        className={`${cardClass} rounded-[20px] border border-[#FFD4E1] bg-white p-2.5 shadow-[0_12px_28px_rgba(249,153,183,0.12)]`}>
-                        <div className="relative overflow-hidden rounded-[18px]">
-                            <ProductLink
-                                product={product}
-                                className="group block outline-none focus-visible:ring-2 focus-visible:ring-[#F999B7]">
-                                <ProductImage product={product} index={index} />
-                            </ProductLink>
-                            {product.badge ? (
-                                <span className="absolute left-2 top-2 rounded-full bg-[#F999B7] px-2.5 py-1 text-[9px] font-bold text-white shadow-sm">
-                                    {product.badge}
-                                </span>
-                            ) : null}
-                        </div>
-                        <div className="mt-3 flex min-h-0 flex-1 flex-col">
-                            <ProductLink
-                                product={product}
-                                className="line-clamp-3 min-h-[54px] text-[13px] font-semibold leading-[18px] text-[#2B1B24] transition hover:text-[#F999B7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD4E1]">
-                                {product.name}
-                            </ProductLink>
-                            <p className="mt-2 line-clamp-4 min-h-[64px] text-[11px] leading-4 text-[#7A6A70]">
-                                {product.summary ||
-                                    "LuxBerry sẽ tư vấn thêm nếu bạn cần lọc theo loại da."}
-                            </p>
-                            <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-                                <strong className="text-[13px] text-[#2B1B24]">
-                                    {formatPrice(product.price)}
-                                </strong>
-                                <button
-                                    type="button"
-                                    onClick={() => onProductAction(product)}
-                                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F999B7] text-white shadow-[0_10px_18px_rgba(249,153,183,0.35)] transition hover:scale-105 hover:bg-[#f27fa4] focus:outline-none focus:ring-2 focus:ring-[#FFD4E1]"
-                                    aria-label={`Thêm ${product.name} vào giỏ`}>
-                                    <Plus className="h-4 w-4" />
-                                </button>
-                            </div>
-                        </div>
-                    </article>
+                    <div key={`${product.product_id ?? product.name}-${index}`} className={itemClass}>
+                        <ProductCard item={toShopProduct(product)} realDataOnly showOfficialBadge sizes="188px" />
+                    </div>
                 ))}
             </div>
         </div>
