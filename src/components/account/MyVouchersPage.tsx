@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { TicketPercent } from "lucide-react";
 import AccountLayout from "./AccountLayout";
 import { formatVoucherDate } from "../../lib/voucherDates";
+import { voucherDisabledMessage } from "../../lib/voucherDisplay";
 import { fetchMyVouchers } from "../../services/voucherService";
 import type { Voucher } from "../../types/voucher";
 
@@ -106,8 +107,8 @@ export default function MyVouchersPage() {
                                     </span>
                                 </div>
                                 {voucher.disabledReason ? (
-                                    <p className="mt-3 rounded-xl bg-[#FFF0F5] px-3 py-2 text-xs text-[#B14063]">
-                                        {voucher.disabledReason}
+                                    <p className="mt-3 rounded-xl bg-[#FFF0F5] px-3 py-2 text-xs font-semibold text-[#B14063]">
+                                        {voucherDisabledMessage(voucher)}
                                     </p>
                                 ) : null}
                             </div>
