@@ -30,6 +30,7 @@ import { getFlashSaleErrorMessage } from "../../lib/flashSale";
 import { cartLineKey, getVariantErrorMessage, isVariantOrStockError, variantLine } from "../../lib/variants";
 import FlashSaleTag from "../../components/flash-sale/FlashSaleTag";
 import ProductThumb from "../../components/admin/ui/ProductThumb";
+import { bestVoucherCode, sortVouchersForCheckout, voucherConditions, voucherDisabledMessage } from "../../lib/voucherDisplay";
 import { useShopInfo } from "../../hooks/useShopInfo";
 
 const CHECKOUT_METHODS: CheckoutPaymentMethod[] = ["COD", "SEPAY"];
@@ -73,6 +74,13 @@ const SHIPPING_RECALCULATE_DEBOUNCE_MS = 400;
 const MIN_ADDRESS_QUERY_LENGTH = 3;
 
 const formatCurrency = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
+/** Mức giảm gọn cho cuống vé voucher: 30.000 -> "30K", 1.500.000 -> "1,5TR". */
+const shortMoney = (value: number) =>
+    value >= 1_000_000
+        ? `${(value / 1_000_000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}TR`
+        : value >= 1000
+          ? `${(value / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}K`
+          : `${value}đ`;
 
 const normalizeLooseText = (value: string) =>
     String(value || "")
@@ -166,6 +174,8 @@ export default function CheckoutPage() {
     const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>("COD");
     const [appliedVoucherCode, setAppliedVoucherCode] = useState("");
     const [voucherDropdownOpen, setVoucherDropdownOpen] = useState(false);
+    // Mã dùng được giảm nhiều nhất trong ví: gắn nhãn "Tiết kiệm nhất" ở danh sách chọn mã.
+    const bestCode = bestVoucherCode(summary?.availableVouchers ?? []);
     const [voucherStatus, setVoucherStatus] = useState<{
         type: "error" | "success" | "";
         message: string;
@@ -514,9 +524,7 @@ export default function CheckoutPage() {
         if (!selectedVoucher.eligible) {
             setVoucherStatus({
                 type: "error",
-                message:
-                    selectedVoucher.disabledReason ||
-                    "Voucher chưa đủ điều kiện áp dụng.",
+                message: voucherDisabledMessage(selectedVoucher) ?? "Mã chưa đủ điều kiện áp dụng cho đơn này",
             });
             return;
         }
@@ -1032,46 +1040,99 @@ export default function CheckoutPage() {
                                                 <span className="text-[#F999B7]">⌄</span>
                                             </button>
                                             {voucherDropdownOpen ? (
-                                                <div className="absolute right-0 z-30 mt-2 max-h-80 w-full overflow-auto rounded-2xl border border-[#FFD4E1] bg-white p-2 shadow-[0_18px_42px_rgba(43,27,36,0.16)]">
+                                                <div
+                                                    role="listbox"
+                                                    aria-label="Voucher đã lưu"
+                                                    className="absolute inset-x-0 z-30 mt-2 max-h-[min(26rem,60vh)] overflow-y-auto overscroll-contain rounded-2xl border border-[#FFD4E1] bg-white p-2 shadow-[0_18px_42px_rgba(43,27,36,0.16)]">
                                                     {summary.availableVouchers?.length ? (
-                                                        summary.availableVouchers.map((voucher) => (
-                                                            <button
-                                                                key={voucher.code}
-                                                                type="button"
-                                                                disabled={!voucher.eligible || isApplyingVoucher}
-                                                                onClick={() => void selectVoucher(voucher.code)}
-                                                                className="mb-2 w-full rounded-xl border border-[#F4DEE6] p-3 text-left last:mb-0 enabled:hover:border-[#F999B7] enabled:hover:bg-[#FFF7FA] disabled:cursor-not-allowed disabled:bg-[#FAF6F8] disabled:opacity-70">
-                                                                <span className="flex items-center justify-between gap-3">
-                                                                    <strong className="text-[#2B1B24]">
-                                                                        {voucher.code}
-                                                                    </strong>
-                                                                    <span className="text-xs font-bold text-[#F999B7]">
-                                                                        {voucher.discountAmount
-                                                                            ? `-${formatCurrency(voucher.discountAmount)}`
-                                                                            : voucher.discountType === "percent"
-                                                                              ? `${voucher.discountValue}%`
-                                                                              : formatCurrency(voucher.discountValue)}
-                                                                    </span>
-                                                                </span>
-                                                                <span className="mt-1 block text-xs text-[#7A6A70]">
-                                                                    {voucher.name}
-                                                                </span>
-                                                                <span
-                                                                    className={`mt-2 block rounded-lg px-2 py-1 text-xs ${
-                                                                        voucher.eligible
-                                                                            ? "bg-[#EEFBEF] text-[#2b9f6a]"
-                                                                            : "bg-[#FFF0F5] text-[#B14063]"
+                                                        sortVouchersForCheckout(summary.availableVouchers).map((voucher) => {
+                                                            const usable = Boolean(voucher.eligible);
+                                                            const applied = summary.voucher?.code === voucher.code;
+                                                            const reason = voucherDisabledMessage(voucher);
+                                                            const isBest = usable && bestCode === voucher.code;
+                                                            return (
+                                                                <button
+                                                                    key={voucher.code}
+                                                                    type="button"
+                                                                    role="option"
+                                                                    aria-selected={applied}
+                                                                    aria-disabled={!usable}
+                                                                    disabled={!usable || isApplyingVoucher}
+                                                                    onClick={() => void selectVoucher(voucher.code)}
+                                                                    className={`mb-2 flex w-full overflow-hidden rounded-xl border text-left transition last:mb-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F06C98] disabled:cursor-not-allowed ${
+                                                                        applied
+                                                                            ? "border-[#E8517E] bg-[#FFF5F8] shadow-[0_0_0_1px_#E8517E]"
+                                                                            : usable
+                                                                              ? "border-[#F4DEE6] bg-white hover:border-[#F999B7] hover:bg-[#FFF9FB]"
+                                                                              : "border-[#EFE6EA] bg-[#FBF8F9]"
                                                                     }`}>
-                                                                    {voucher.eligible
-                                                                        ? "Đủ điều kiện áp dụng"
-                                                                        : voucher.disabledReason ||
-                                                                          "Chưa đủ điều kiện áp dụng"}
-                                                                </span>
-                                                            </button>
-                                                        ))
+                                                                    {/* Cuống vé: mức giảm */}
+                                                                    <span
+                                                                        className={`flex w-[72px] shrink-0 flex-col items-center justify-center border-r-2 border-dashed px-1.5 py-3 text-center sm:w-20 ${
+                                                                            usable
+                                                                                ? "border-white/70 bg-gradient-to-b from-[#F06C98] to-[#C8325F] text-white"
+                                                                                : "border-white bg-[#E8DEE3] text-[#8C7A82]"
+                                                                        }`}>
+                                                                        <span className="text-[10px] font-semibold uppercase tracking-wide opacity-90">Giảm</span>
+                                                                        <span className="text-base font-extrabold leading-tight sm:text-lg">
+                                                                            {voucher.discountType === "percent"
+                                                                                ? `${voucher.discountValue}%`
+                                                                                : shortMoney(voucher.discountValue)}
+                                                                        </span>
+                                                                    </span>
+                                                                    {/* Thân vé: mã, tên, điều kiện, trạng thái */}
+                                                                    <span className="min-w-0 flex-1 px-3 py-2.5">
+                                                                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                                            <strong className={`text-sm tracking-wide ${usable ? "text-[#2B1B24]" : "text-[#8C7A82]"}`}>
+                                                                                {voucher.code}
+                                                                            </strong>
+                                                                            {isBest ? (
+                                                                                <span className="rounded-full bg-[#FFE4EE] px-2 py-0.5 text-[10px] font-bold text-[#B14063]">
+                                                                                    Tiết kiệm nhất
+                                                                                </span>
+                                                                            ) : null}
+                                                                            {applied ? (
+                                                                                <span className="rounded-full bg-[#E8517E] px-2 py-0.5 text-[10px] font-bold text-white">
+                                                                                    Đang áp dụng
+                                                                                </span>
+                                                                            ) : null}
+                                                                        </span>
+                                                                        {voucher.name ? (
+                                                                            <span className={`mt-0.5 block text-xs ${usable ? "text-[#5F4B55]" : "text-[#9A8890]"}`}>
+                                                                                {voucher.name}
+                                                                            </span>
+                                                                        ) : null}
+                                                                        <span className="mt-1 block text-[11px] leading-4 text-[#8C7A82]">
+                                                                            {voucherConditions(voucher)}
+                                                                        </span>
+                                                                        <span
+                                                                            className={`mt-1.5 flex items-start gap-1.5 text-xs font-semibold ${
+                                                                                usable ? "text-[#2B8A5C]" : voucher.disabledReason === "MIN_ORDER_NOT_MET" ? "text-[#B45309]" : "text-[#9A8890]"
+                                                                            }`}>
+                                                                            <span aria-hidden="true">{usable ? "✓" : voucher.disabledReason === "MIN_ORDER_NOT_MET" ? "+" : "!"}</span>
+                                                                            <span>
+                                                                                {usable
+                                                                                    ? voucher.discountAmount
+                                                                                        ? (
+                                                                                              <>
+                                                                                                  Dùng được · giảm{" "}
+                                                                                                  <span className="whitespace-nowrap">{formatCurrency(voucher.discountAmount)}</span>
+                                                                                              </>
+                                                                                          )
+                                                                                        : "Dùng được cho đơn này"
+                                                                                    : reason}
+                                                                            </span>
+                                                                        </span>
+                                                                    </span>
+                                                                </button>
+                                                            );
+                                                        })
                                                     ) : (
                                                         <p className="rounded-xl bg-[#FFF7FA] px-3 py-4 text-sm text-[#7A6A70]">
-                                                            Bạn chưa lưu voucher nào.
+                                                            Bạn chưa lưu voucher nào.{" "}
+                                                            <Link href="/account/vouchers" className="font-semibold text-[#B14063] underline-offset-2 hover:underline">
+                                                                Xem voucher
+                                                            </Link>
                                                         </p>
                                                     )}
                                                 </div>
