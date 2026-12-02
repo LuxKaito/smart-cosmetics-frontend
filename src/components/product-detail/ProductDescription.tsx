@@ -93,8 +93,8 @@ const withLazyImages = (html: string) =>
 
 /**
  * Phần "Thông tin sản phẩm".
- * - Có `html` (mô tả đầy đủ của trang nguồn; backend đã lọc theo danh sách thẻ cho phép và đổi tên cửa hàng khi nạp,
- *   xem `tools/seed/description-html.js` của backend): hiển thị nguyên văn, chữ xen ảnh minh hoạ như trang nguồn.
+ * - Có `html` (mô tả đầy đủ của trang nguồn, đã lọc theo danh sách thẻ cho phép và đổi tên cửa hàng, có sẵn trong bộ
+ *   dữ liệu mẫu của backend): hiển thị nguyên văn, chữ xen ảnh minh hoạ như trang nguồn.
  * - Không có: tách chữ thường thành tiêu đề mục in đậm, đoạn văn, danh sách, và chèn ảnh của chính sản phẩm sau mỗi
  *   mục (ảnh lấy từ bộ ảnh sản phẩm, bỏ ảnh đại diện đã hiện ở khung ảnh phía trên khi còn ảnh khác).
  */
