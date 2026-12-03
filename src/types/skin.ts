@@ -111,6 +111,36 @@ export interface SkinRoutine {
     avoided?: string[];
 }
 
+/** Một tổn thương mô hình tìm thấy trên ảnh; `box` = [x1, y1, x2, y2] chuẩn hoá theo cả ảnh (0–1). */
+export interface SkinDetection {
+    box: [number, number, number, number];
+    score: number;
+    /** Vùng trên mặt (forehead…), "closeup" với ảnh cận da. */
+    region: string;
+    /** closed_comedo, open_comedo, papule, pustule, nodule, atrophic_scar, hypertrophic_scar */
+    kind: string;
+}
+
+/** Vết thâm đỏ / đen đo bằng màu (thử nghiệm, chỉ để khách xem); `outline` = các điểm [x, y] chuẩn hoá theo ảnh. */
+export interface SkinMark {
+    kind: "red" | "dark";
+    outline: number[][];
+    area: number;
+    strength: number;
+}
+
+/** Đường viền 5 vùng da (điểm [x, y] chuẩn hoá theo ảnh) dựng từ điểm mốc khuôn mặt. */
+export type SkinRegionPolygons = Partial<Record<RegionId, number[][]>>;
+
+/** Phần số liệu đo theo từng ảnh mà trang kết quả dùng để khoanh vùng. */
+export interface SkinMeasures {
+    marks?: Record<string, SkinMark[]>;
+    /** Nếp nhăn trên ảnh thẳng: mật độ theo vùng và từng nếp mô hình tô (đường gấp khúc, toạ độ chuẩn hoá). */
+    wrinkles?: { density?: Record<string, number>; lines?: number[][][] } | null;
+    sides?: Record<string, { detections?: SkinDetection[]; regions?: SkinRegionPolygons }>;
+    closeups?: { detections?: SkinDetection[] }[];
+}
+
 export interface SkinAnalysis {
     analysis_id: string;
     created_at: string;
@@ -123,6 +153,11 @@ export interface SkinAnalysis {
     /** false = kết quả của khách vãng lai, chưa nằm trong tài khoản nào. */
     in_account: boolean;
     acne_by_region?: Partial<Record<RegionId, number>>;
+    /** Tổn thương trên ảnh thẳng; ảnh nghiêng / cận da nằm trong `measures`. */
+    detections?: SkinDetection[] | null;
+    /** Đường viền vùng da trên ảnh thẳng. */
+    regions?: SkinRegionPolygons | null;
+    measures?: SkinMeasures | null;
     acne_overview?: {
         level: string;
         regions: Partial<Record<RegionId, string>>;

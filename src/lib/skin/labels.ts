@@ -32,7 +32,7 @@ export const REGION_LABEL: Record<RegionId, string> = {
     chin: "Cằm",
 };
 
-/** Mức độ dạng 0–3 vạch: không giả vờ chính xác tới từng nốt (AI có thể bỏ sót nốt nhỏ). */
+/** Mức độ dạng 0–3 vạch: không giả vờ chính xác tới từng nốt (mô hình có thể bỏ sót nốt nhỏ). */
 const LEVEL_STEPS: Record<string, number> = {
     "không thấy rõ": 0,
     "chưa chắc chắn": 0,
