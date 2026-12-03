@@ -25,7 +25,7 @@ import {
     SKIN_CARD,
     SKIN_COMPACT_CARD,
 } from "./SkinUi";
-import StoredPhoto from "./StoredPhoto";
+import SkinPhotoReview from "./SkinPhotoReview";
 
 /** Kết quả một lần phân tích đã hoàn tất: tóm tắt -> chỉ số -> routine (khách bấm mới dựng) -> cách tính và giới hạn.
  *  Dùng chung cho luồng chính ở /skin (có `localPhotos`: ảnh còn trong trình duyệt) và trang xem lại. */
@@ -57,9 +57,7 @@ export default function SkinReport({
     const concerns = result.concerns || [];
     const lesions = result.lesions;
     const photoNames = analysis.photos || [];
-    const shownPhotos = photoNames.filter(
-        (_, index) => Boolean(localPhotos?.[index]) || analysis.has_photo,
-    );
+    const hasPhotos = photoNames.some((_, index) => Boolean(localPhotos?.[index]) || analysis.has_photo);
     const doctorReason =
         result.acne_level && DOCTOR_ACNE_LEVELS.includes(result.acne_level)
             ? `Mụn đang ở mức ${result.acne_level}.`
@@ -144,141 +142,100 @@ export default function SkinReport({
                     ))}
                 </div>
 
-                {shownPhotos.length > 0 ? (
-                    <ul
-                        aria-label="Ảnh đã phân tích"
-                        className="mt-4 flex list-none flex-wrap gap-3 p-0">
-                        {photoNames.map((name, index) => {
-                            const local = localPhotos?.[index];
-                            if (!local && !analysis.has_photo) return null;
-                            const label = photoLabel(name);
-                            return (
-                                <li key={name} className="text-center">
-                                    {local ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={local}
-                                            alt={`Ảnh ${label.toLowerCase()}`}
-                                            className="h-36 w-28 rounded-2xl object-cover"
-                                        />
-                                    ) : (
-                                        <StoredPhoto
-                                            analysisId={analysis.analysis_id}
-                                            pose={name}
-                                            alt={`Ảnh ${label.toLowerCase()}`}
-                                            className="h-36 w-28 rounded-2xl"
-                                        />
-                                    )}
-                                    <span className="mt-1 block text-xs text-[#7A6A70]">
-                                        {label}
-                                    </span>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                ) : null}
-                {!analysis.has_photo ? (
-                    <p className="mt-3 text-xs text-[#7A6A70]">
-                        Ảnh của lần phân tích này không được lưu trên máy chủ,
-                        chỉ lưu số liệu.
-                    </p>
-                ) : null}
-
                 <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-[#2B1B24]">
                     {result.explanation || result.summary}
                 </p>
 
-                <PhotoNotes notes={capture?.notes || []} className="mt-4" />
-
                 {result.see_doctor ? (
                     <div className="mt-4 flex gap-3 rounded-2xl border border-[#f0a3b6] bg-[#fff3f7] p-4 text-sm leading-relaxed text-[#8f2f4f]">
-                        <Stethoscope
-                            className="mt-0.5 h-5 w-5 shrink-0"
-                            aria-hidden="true"
-                        />
-                        <p>
-                            <strong>Nên đi khám da liễu.</strong> {doctorReason}{" "}
-                            Bạn nên gặp bác sĩ da liễu; mỹ phẩm chỉ hỗ trợ chăm
-                            sóc, không thay điều trị.
+                        <Stethoscope className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                        <p className="m-0">
+                            <strong>Nên đi khám da liễu.</strong> {doctorReason} Bạn nên gặp bác sĩ da liễu; mỹ phẩm chỉ hỗ trợ
+                            chăm sóc, không thay điều trị.
                         </p>
                     </div>
                 ) : null}
                 {result.scar_care ? (
                     <div className="mt-4 flex gap-3 rounded-2xl border border-[#f0a3b6] bg-[#fff3f7] p-4 text-sm leading-relaxed text-[#8f2f4f]">
-                        <Stethoscope
-                            className="mt-0.5 h-5 w-5 shrink-0"
-                            aria-hidden="true"
-                        />
-                        <p>
-                            Ảnh có nhiều vết giống sẹo mụn. Mỹ phẩm chỉ hỗ trợ
-                            làm mờ thâm và sẹo nông; sẹo lõm hay sẹo lồi cần bác
-                            sĩ da liễu khám và điều trị.
+                        <Stethoscope className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                        <p className="m-0">
+                            Ảnh có nhiều vết giống sẹo mụn. Mỹ phẩm chỉ hỗ trợ làm mờ thâm và sẹo nông; sẹo lõm hay sẹo lồi
+                            cần bác sĩ da liễu khám và điều trị.
                         </p>
                     </div>
                 ) : null}
-
-                <CareNotice className="mt-4" />
             </section>
 
+            {hasPhotos ? (
+                <section className={sectionClass} aria-labelledby="skin-photos">
+                    <h2 id="skin-photos" className="m-0 text-xl font-bold text-[#2B1B24]">
+                        Ảnh của bạn
+                    </h2>
+                    <p className="m-0 mt-1 text-sm text-[#7A6A70]">
+                        Vùng da và từng nốt mụn, sẹo, nếp nhăn, vết thâm mô hình tìm thấy được đánh dấu trên ảnh.
+                    </p>
+                    <div className="mt-4">
+                        <SkinPhotoReview analysis={analysis} result={result} localPhotos={localPhotos} compact={compact} />
+                    </div>
+                </section>
+            ) : photoNames.length ? (
+                <p className="m-0 rounded-2xl border border-dashed border-[#EADEE5] px-4 py-3 text-sm text-[#7A6A70]">
+                    Ảnh của lần phân tích này không được lưu (bạn chưa chọn lưu ảnh) nên không xem lại được vùng đã khoanh;
+                    các số liệu bên dưới vẫn được giữ.
+                </p>
+            ) : null}
+
             <section className={sectionClass} aria-labelledby="skin-metrics">
-                <h2
-                    id="skin-metrics"
-                    className="m-0 text-xl font-bold text-[#2B1B24]">
+                <h2 id="skin-metrics" className="m-0 text-xl font-bold text-[#2B1B24]">
                     Da bạn hôm nay
                 </h2>
                 <div className="mt-4">
                     <ResultMetrics result={result} />
                 </div>
 
-                <dl className="mt-5 grid gap-3 text-sm md:grid-cols-2">
-                    <div className="rounded-2xl border border-[#FFD4E1] p-4">
-                        <dt className="font-semibold text-[#7A6A70]">
-                            Mức độ mụn (ước tính)
-                        </dt>
-                        <dd className="m-0 mt-1 text-base font-bold text-[#2B1B24]">
-                            {result.acne_level
-                                ? capitalize(result.acne_level)
-                                : "Không thấy rõ"}
-                        </dd>
-                        {lesions ? (
-                            <dd className="m-0 mt-1 leading-relaxed text-[#7A6A70]">
-                                {lesions.non_inflammatory} nhân mụn ·{" "}
-                                {lesions.inflammatory} mụn viêm ·{" "}
-                                {lesions.nodular} nang / cục
-                                {lesions.scars
-                                    ? ` · ${lesions.scars} vết sẹo`
-                                    : ""}
-                                . Mức ước tính theo thang của Bộ Y tế, AI có thể
-                                bỏ sót nốt nhỏ.
+                <dl className={`mt-5 grid gap-3 text-sm ${hasPhotos ? "" : "md:grid-cols-2"}`}>
+                    {!hasPhotos ? (
+                        <div className="rounded-2xl border border-[#FFD4E1] p-4">
+                            <dt className="font-semibold text-[#7A6A70]">Mức độ mụn (ước tính)</dt>
+                            <dd className="m-0 mt-1 text-base font-bold text-[#2B1B24]">
+                                {result.acne_level ? capitalize(result.acne_level) : "Không thấy rõ"}
                             </dd>
-                        ) : null}
-                    </div>
+                            {lesions ? (
+                                <dd className="m-0 mt-1 leading-relaxed text-[#7A6A70]">
+                                    {lesions.non_inflammatory} nhân mụn · {lesions.inflammatory} mụn viêm ·{" "}
+                                    {lesions.nodular} nang / cục
+                                    {lesions.scars ? ` · ${lesions.scars} vết sẹo` : ""}. Mức ước tính theo thang của Bộ Y
+                                    tế, mô hình có thể bỏ sót nốt nhỏ.
+                                </dd>
+                            ) : null}
+                        </div>
+                    ) : null}
                     <div className="rounded-2xl border border-[#FFD4E1] p-4">
-                        <dt className="font-semibold text-[#7A6A70]">
-                            Các vấn đề cần lưu ý
-                        </dt>
+                        <dt className="font-semibold text-[#7A6A70]">Các vấn đề cần lưu ý</dt>
                         {concerns.length > 0 ? (
                             <dd className="m-0 mt-2">
                                 <ul className="flex list-none flex-wrap gap-2 p-0">
                                     {concerns.map((concern) => (
-                                        <li
-                                            key={concern.id}
-                                            className="rounded-full bg-[#FFF0F5] px-3 py-1 text-[#B14063]">
+                                        <li key={concern.id} className="rounded-full bg-[#FFF0F5] px-3 py-1 text-[#B14063]">
                                             {concern.label}
-                                            {concern.level
-                                                ? ` (${concern.level})`
-                                                : ""}
+                                            {concern.level ? ` (${concern.level})` : ""}
                                         </li>
                                     ))}
                                 </ul>
                             </dd>
                         ) : (
-                            <dd className="m-0 mt-1 text-[#2B1B24]">
-                                Chưa thấy vấn đề rõ rệt.
-                            </dd>
+                            <dd className="m-0 mt-1 text-[#2B1B24]">Chưa thấy vấn đề rõ rệt.</dd>
                         )}
                     </div>
                 </dl>
+            </section>
+
+            <section className={sectionClass} aria-labelledby="skin-notes">
+                <h2 id="skin-notes" className="m-0 text-xl font-bold text-[#2B1B24]">
+                    Lưu ý khi đọc kết quả
+                </h2>
+                <PhotoNotes notes={capture?.notes || []} className="mt-4" />
+                <CareNotice className="mt-4" />
             </section>
 
             <section className={sectionClass} aria-label="Routine chăm sóc da">
@@ -334,8 +291,8 @@ export default function SkinReport({
                     </summary>
                     <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-[#7A6A70]">
                         <li>
-                            Mụn: mô hình AI tìm từng nốt trên ảnh; kể cả trên
-                            ảnh rõ nét, AI vẫn có thể bỏ sót nốt nhỏ.
+                            Mụn: mô hình tìm từng nốt trên ảnh; kể cả trên
+                            ảnh rõ nét, mô hình vẫn có thể bỏ sót nốt nhỏ.
                         </li>
                         <li>
                             Vùng da đỏ, nếp nhăn: so với các khuôn mặt mẫu; màu
@@ -346,8 +303,8 @@ export default function SkinReport({
                             của bạn, vì ảnh không cho biết chắc những điều này.
                         </li>
                         <li>
-                            Lời giải thích do AI viết lại từ các con số trên; AI
-                            không xem ảnh của bạn.
+                            Lời giải thích do Gemini viết lại từ các con số trên;
+                            Gemini không xem ảnh của bạn.
                         </li>
                         <li>
                             Kết quả chỉ để tham khảo khi chọn mỹ phẩm, không
