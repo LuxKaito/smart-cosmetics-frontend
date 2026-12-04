@@ -1,75 +1,12 @@
 import type { ReactNode } from "react";
 
+import { toBlocks } from "../../lib/chatbot/markdownBlocks";
+
 // Câu trả lời của chatbot và mô tả trong thẻ xác nhận là Markdown đơn giản (đoạn văn, danh sách,
 // chữ đậm, liên kết). Dựng thành phần tử React, không chèn HTML thô, và không cần thêm thư viện.
 
-type Block =
-    | { type: "paragraph"; lines: string[] }
-    | { type: "heading"; text: string }
-    | { type: "list"; ordered: boolean; items: string[] };
-
-const BULLET = /^\s*[-*•]\s+(.*)$/;
-const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
-const HEADING = /^\s*#{1,6}\s+(.*)$/;
 const INLINE =
     /(\*\*([^*]+)\*\*|__([^_]+)__|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\))/g;
-
-function toBlocks(source: string): Block[] {
-    const blocks: Block[] = [];
-    let paragraph: string[] = [];
-    let list: { ordered: boolean; items: string[] } | null = null;
-
-    const flushParagraph = () => {
-        if (paragraph.length) blocks.push({ type: "paragraph", lines: paragraph });
-        paragraph = [];
-    };
-    const flushList = () => {
-        if (list) blocks.push({ type: "list", ...list });
-        list = null;
-    };
-
-    for (const rawLine of source.replace(/\r\n?/g, "\n").split("\n")) {
-        const line = rawLine.trimEnd();
-        if (!line.trim()) {
-            flushParagraph();
-            flushList();
-            continue;
-        }
-
-        const heading = HEADING.exec(line);
-        if (heading) {
-            flushParagraph();
-            flushList();
-            blocks.push({ type: "heading", text: heading[1] });
-            continue;
-        }
-
-        const bullet = BULLET.exec(line);
-        const numbered = bullet ? null : NUMBERED.exec(line);
-        if (bullet || numbered) {
-            flushParagraph();
-            const ordered = Boolean(numbered);
-            if (!list || list.ordered !== ordered) {
-                flushList();
-                list = { ordered, items: [] };
-            }
-            list.items.push((bullet || numbered)?.[1] || "");
-            continue;
-        }
-
-        // Dòng thụt vào ngay sau một mục danh sách là phần nối của mục đó.
-        if (list && /^\s{2,}\S/.test(rawLine) && list.items.length) {
-            list.items[list.items.length - 1] += ` ${line.trim()}`;
-            continue;
-        }
-
-        flushList();
-        paragraph.push(line);
-    }
-    flushParagraph();
-    flushList();
-    return blocks;
-}
 
 // Chỉ nhận liên kết http(s) hoặc đường dẫn nội bộ; các dạng khác (javascript:, data:) hiện như chữ thường.
 const isSafeHref = (href: string) =>
@@ -139,6 +76,7 @@ export default function ChatMarkdown({ children }: { children: string }) {
                     return (
                         <ListTag
                             key={key}
+                            start={block.ordered && block.start !== 1 ? block.start : undefined}
                             className={`space-y-1 pl-5 marker:text-[#F999B7] ${
                                 block.ordered ? "list-decimal" : "list-disc"
                             }`}>
