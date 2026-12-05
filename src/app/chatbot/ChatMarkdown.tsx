@@ -1,16 +1,34 @@
 import type { ReactNode } from "react";
+import { ArrowRight, CalendarDays, ExternalLink, Mail, MapPin, Phone } from "lucide-react";
 
-import { toBlocks } from "../../lib/chatbot/markdownBlocks";
+import {
+    actionKind,
+    actionLinks,
+    isSafeHref,
+    shortUrlLabel,
+    toBlocks,
+    type ActionKind,
+    type ActionLink,
+} from "../../lib/chatbot/markdownBlocks";
 
 // Câu trả lời của chatbot và mô tả trong thẻ xác nhận là Markdown đơn giản (đoạn văn, danh sách,
 // chữ đậm, liên kết). Dựng thành phần tử React, không chèn HTML thô, và không cần thêm thư viện.
+// Đoạn chỉ gồm liên kết (Chỉ đường / Gọi / Đặt lịch…) vẽ thành hàng nút; URL trần chỉ hiện tên miền.
 
 const INLINE =
-    /(\*\*([^*]+)\*\*|__([^_]+)__|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\))/g;
+    /(\*\*([^*]+)\*\*|__([^_]+)__|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>()]*[^\s<>().,!?;:'"]))/g;
 
-// Chỉ nhận liên kết http(s) hoặc đường dẫn nội bộ; các dạng khác (javascript:, data:) hiện như chữ thường.
-const isSafeHref = (href: string) =>
-    /^https?:\/\//i.test(href) || (href.startsWith("/") && !href.startsWith("//"));
+const ACTION_ICON: Record<ActionKind, typeof Phone> = {
+    tel: Phone,
+    mail: Mail,
+    map: MapPin,
+    booking: CalendarDays,
+    internal: ArrowRight,
+    external: ExternalLink,
+};
+
+// tel:/mailto:/nội bộ mở ngay trong tab; trang ngoài (bản đồ…) mở tab mới.
+const opensInPlace = (href: string) => href.startsWith("/") || /^(tel|mailto):/i.test(href);
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
     const nodes: ReactNode[] = [];
@@ -23,6 +41,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
         if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
         const key = `${keyPrefix}-${index++}`;
         const bold = match[2] || match[3];
+        const href = match[6] || match[7];
         if (bold) {
             nodes.push(
                 <strong key={key} className="font-semibold">
@@ -35,15 +54,15 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
                     {match[4]}
                 </code>,
             );
-        } else if (match[5] && match[6] && isSafeHref(match[6])) {
-            const internal = match[6].startsWith("/");
+        } else if (href && isSafeHref(href)) {
             nodes.push(
                 <a
                     key={key}
-                    href={match[6]}
-                    {...(internal ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+                    href={href}
+                    title={match[7] ? href : undefined}
+                    {...(opensInPlace(href) ? {} : { target: "_blank", rel: "noopener noreferrer" })}
                     className="font-medium text-[#B14063] underline underline-offset-2">
-                    {match[5]}
+                    {match[5] || shortUrlLabel(href)}
                 </a>,
             );
         } else {
@@ -55,6 +74,26 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 
     if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
     return nodes;
+}
+
+function ActionButtons({ links }: { links: ActionLink[] }) {
+    return (
+        <div className="flex flex-wrap gap-2 pt-1">
+            {links.map(({ label, href }) => {
+                const Icon = ACTION_ICON[actionKind(href)];
+                return (
+                    <a
+                        key={href}
+                        href={href}
+                        {...(opensInPlace(href) ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#F7C6D6] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#B14063] shadow-sm transition hover:border-[#D84478] hover:bg-[#FFF0F5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D84478]">
+                        <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                        {label}
+                    </a>
+                );
+            })}
+        </div>
+    );
 }
 
 export default function ChatMarkdown({ children }: { children: string }) {
@@ -87,6 +126,10 @@ export default function ChatMarkdown({ children }: { children: string }) {
                             ))}
                         </ListTag>
                     );
+                }
+                const actions = actionLinks(block.lines);
+                if (actions && actions.every((link) => isSafeHref(link.href))) {
+                    return <ActionButtons key={key} links={actions} />;
                 }
                 return (
                     <p key={key}>

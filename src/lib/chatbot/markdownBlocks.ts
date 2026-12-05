@@ -66,3 +66,45 @@ export function toBlocks(source: string): Block[] {
     flushList();
     return blocks;
 }
+
+// Dòng nút hành động: đoạn văn chỉ gồm các liên kết "[Nhãn](href) [Nhãn](href)" (chatbot đặt cuối câu trả lời địa chỉ / liên hệ)
+// được vẽ thành hàng nút thay cho chữ gạch chân.
+export type ActionLink = { label: string; href: string };
+
+const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+
+export function actionLinks(lines: string[]): ActionLink[] | null {
+    const text = lines.join(" ").trim();
+    if (!text || text.replace(LINK, "").trim()) return null;
+    return Array.from(text.matchAll(LINK), (m) => ({ label: m[1], href: m[2] }));
+}
+
+// Liên kết chatbot được phép mở: http(s), đường dẫn nội bộ, gọi điện (tel:), gửi thư (mailto:). Dạng khác (javascript:, data:)
+// hiện như chữ thường.
+export function isSafeHref(href: string): boolean {
+    return (
+        /^https?:\/\//i.test(href) ||
+        (href.startsWith("/") && !href.startsWith("//")) ||
+        /^tel:\+?\d{3,15}$/i.test(href) ||
+        /^mailto:[^\s@/?#]+@[^\s@/?#]+\.[^\s@/?#]+$/i.test(href)
+    );
+}
+
+export type ActionKind = "tel" | "mail" | "map" | "booking" | "internal" | "external";
+
+export function actionKind(href: string): ActionKind {
+    if (/^tel:/i.test(href)) return "tel";
+    if (/^mailto:/i.test(href)) return "mail";
+    if (/^https?:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google\.|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(href)) return "map";
+    if (href.startsWith("/appointments")) return "booking";
+    return href.startsWith("/") ? "internal" : "external";
+}
+
+// URL trần trong câu trả lời: chỉ hiện tên miền ("google.com ↗") thay cho cả chuỗi dài.
+export function shortUrlLabel(url: string): string {
+    try {
+        return `${new URL(url).hostname.replace(/^www\./, "")} ↗`;
+    } catch {
+        return url;
+    }
+}
