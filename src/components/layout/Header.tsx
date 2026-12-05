@@ -3,7 +3,7 @@
 import { CalendarCheck2, CalendarHeart, Heart, LockKeyhole, LogOut, MapPin, PackageCheck, TicketPercent, UserRound } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ALL_PRODUCTS_HREF, collectionHref } from "../../lib/catalogLinks";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useShopInfo } from "../../hooks/useShopInfo";
@@ -13,18 +13,26 @@ import { useCartStore } from "../../stores/cartStore";
 import CategorySidebar from "../ui/CategorySidebar";
 import LoginPromptButton from "../auth/LoginPromptButton";
 
+// Câu nêu rõ đây là website học tập: chỉ chạy trong thanh thông báo ở trang chủ, đứng trước các câu của cửa hàng.
+const STUDY_NOTICE =
+    "Website demo phục vụ khoá luận tốt nghiệp, không kinh doanh thương mại. Sản phẩm, giá và đơn hàng chỉ để minh hoạ.";
+
 export default function Header() {
     const router = useRouter();
+    const isHome = usePathname() === "/";
     const user = useAuthStore((state) => state.user);
     const hydrateAuth = useAuthStore((state) => state.hydrate);
     const cartItems = useCartStore((state) => state.items);
     const refreshCart = useCartStore((state) => state.refresh);
     const handleLogout = useSignOut();
     const [searchText, setSearchText] = useState("");
-    // Hotline, dòng chữ chạy lấy từ GET /shop; API lỗi hoặc chưa có câu nào thì ẩn.
+    // Hotline, dòng chữ chạy lấy từ GET /shop; API lỗi hoặc chưa có câu nào thì ẩn (trang chủ luôn có câu STUDY_NOTICE).
     const { data: shopInfo, isPending: shopPending } = useShopInfo();
     const hotline = shopInfo?.shop.hotline;
-    const announcements = useMemo(() => shopInfo?.shop.announcements ?? [], [shopInfo]);
+    const announcements = useMemo(() => {
+        const shopAnnouncements = shopInfo?.shop.announcements ?? [];
+        return isHome ? [STUDY_NOTICE, ...shopAnnouncements] : shopAnnouncements;
+    }, [shopInfo, isHome]);
 
     const cartCount = useMemo(
         () => cartItems.reduce((sum, item) => sum + (item.quantity || 0), 0),
