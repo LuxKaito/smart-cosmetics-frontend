@@ -78,7 +78,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 
 function ActionButtons({ links }: { links: ActionLink[] }) {
     return (
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap gap-1.5 pt-1">
             {links.map(({ label, href }) => {
                 const Icon = ACTION_ICON[actionKind(href)];
                 return (
@@ -86,8 +86,8 @@ function ActionButtons({ links }: { links: ActionLink[] }) {
                         key={href}
                         href={href}
                         {...(opensInPlace(href) ? {} : { target: "_blank", rel: "noopener noreferrer" })}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#F7C6D6] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#B14063] shadow-sm transition hover:border-[#D84478] hover:bg-[#FFF0F5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D84478]">
-                        <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                        className="inline-flex items-center gap-1 rounded-full border border-[#F7C6D6] bg-white px-2.5 py-1 text-xs font-semibold text-[#B14063] shadow-sm transition hover:border-[#D84478] hover:bg-[#FFF0F5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D84478]">
+                        <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                         {label}
                     </a>
                 );
