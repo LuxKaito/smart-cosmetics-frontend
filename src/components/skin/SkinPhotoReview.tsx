@@ -9,6 +9,7 @@ import {
     CONCERN_TABS,
     countByGroup,
     groupOf,
+    lesionEllipse,
     outlinePoints,
     photoAnnotations,
     photoRegions,
@@ -47,13 +48,6 @@ interface Layers {
 }
 
 const ALL_ON = Object.fromEntries(ANNOTATION_GROUPS.map((group) => [group.id, true])) as Visible;
-
-/** Vòng tròn quanh một nốt (khung chuẩn hoá theo ảnh): tròn thật theo pixel nhờ tỉ lệ ảnh `aspect` = rộng / cao, rộng hơn nốt
- *  một chút và có cỡ tối thiểu để nốt nhỏ vẫn thấy rõ. */
-function lesionCircle([x1, y1, x2, y2]: [number, number, number, number], aspect: number) {
-    const radius = Math.max(0.012, (Math.max(x2 - x1, (y2 - y1) / aspect) / 2) * 1.35);
-    return { cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, rx: radius, ry: radius * aspect };
-}
 
 const tabCount = (tab: ConcernTab, photo: ShownPhoto) => tab.groups.reduce((sum, id) => sum + photo.counts[id], 0);
 
@@ -121,7 +115,7 @@ function Overlay({ photo, layers, aspect }: { photo: ShownPhoto; layers: Layers;
                 {photo.annotations.lesions.map((lesion, index) => {
                     const group = groupOf(lesion.kind);
                     if (!group || !groups.has(group.id)) return null;
-                    const circle = lesionCircle(lesion.box, aspect);
+                    const circle = lesionEllipse(lesion.box, aspect);
                     return (
                         <g key={`l-${index}`} opacity={dim(lesion.region)}>
                             <ellipse {...circle} fill="none" stroke="#000" strokeOpacity={0.45} strokeWidth={3.5} vectorEffect="non-scaling-stroke" />
