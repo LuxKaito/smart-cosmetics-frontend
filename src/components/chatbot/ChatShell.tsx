@@ -50,6 +50,11 @@ import MemoryDialog from "./MemoryDialog";
 import { useRequireLogin } from "../auth/LoginPromptProvider";
 import ToolSteps from "./ToolSteps";
 import TracePanel from "./TracePanel";
+import { uiImage } from "../../lib/media/uiImage";
+import { canOptimizeImage } from "../../lib/images";
+
+// Linh vật nằm trên kho ảnh (R2), không còn trong public/.
+const WELCOME_CAT = uiImage("/mascots/flash-sale-cat.png");
 
 /** Khung nổi: closed = chỉ còn nút tròn · compact = khung nhỏ góc phải. Bản đầy đủ là trang /chatbot. */
 export type ChatMode = "closed" | "compact";
@@ -624,7 +629,8 @@ export default function ChatShell({ variant = "floating" }: { variant?: "floatin
                     <div className="py-2 text-center">
                         <div className="mx-auto grid h-[4.5rem] w-[4.5rem] place-items-center rounded-[1.75rem] bg-white shadow-[0_4px_18px_rgba(128,47,79,0.08)] ring-1 ring-[#F3E1EB] sm:h-[5.25rem] sm:w-[5.25rem]">
                             <Image
-                                src="/mascots/flash-sale-cat.png"
+                                src={WELCOME_CAT}
+                                unoptimized={!canOptimizeImage(WELCOME_CAT)}
                                 alt=""
                                 width={1312}
                                 height={1199}
