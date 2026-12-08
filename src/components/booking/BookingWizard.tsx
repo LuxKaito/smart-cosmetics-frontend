@@ -11,6 +11,7 @@ import {
     ChevronLeft,
     ChevronRight,
     Clock3,
+    Info,
     ListChecks,
     LogIn,
     MapPin,
@@ -42,10 +43,11 @@ import { useLoginPromptOnGuest, useRequireLogin } from "../auth/LoginPromptProvi
 import { APPOINTMENT_NOTE_MAX, type Appointment, type BookingService, type BookingSlot } from "../../types/booking";
 import BookingDatePicker from "./BookingDatePicker";
 import BookingProgress from "./BookingProgress";
-import BookingSlotGrid from "./BookingSlotGrid";
+import BookingSlotGrid, { ownAppointmentAt } from "./BookingSlotGrid";
 
 // Trang đặt lịch tư vấn /appointments/new: 4 bước (dịch vụ → ngày → giờ → xác nhận), mọi lựa chọn nằm trên URL
-// (?service=&date=&time=) để Back và chia sẻ link được; đặt xong chuyển sang ?booked=<mã lịch>.
+// (?service=&date=&time=) để Back và chia sẻ link được; đặt xong chuyển sang ?booked=<mã lịch>
+// (thêm &existing=1 khi khách gửi lại đúng lịch đã có: backend trả lịch cũ, không tạo lịch mới).
 
 type Selection = { service?: string; date?: string; time?: string };
 
@@ -97,6 +99,7 @@ function BookingWizardContent() {
     const rawTime = searchParams.get("time") || "";
     const timeParam = TIME_PATTERN.test(rawTime) ? rawTime : "";
     const bookedParam = searchParams.get("booked") || "";
+    const existingParam = searchParams.get("existing") === "1";
 
     const user = useAuthStore((state) => state.user);
     const sessionChecked = useAuthStore((state) => state.sessionChecked);
@@ -104,6 +107,16 @@ function BookingWizardContent() {
     const { data: shopInfo, isError: shopError, refetch: refetchShop } = useShopInfo();
     const servicesQuery = useBookingServices();
     const services = useMemo(() => servicesQuery.data ?? [], [servicesQuery.data]);
+    const isCustomer = !user || user.role === "customer" || !user.role;
+    // Lịch của chính khách để đánh dấu "Lịch của bạn" trên lưới giờ. Chưa tải xong hoặc lỗi thì lưới chạy như cũ,
+    // backend vẫn chặn đặt trùng.
+    const myQuery = useQuery({
+        queryKey: bookingQueryKeys.my,
+        queryFn: bookingService.my,
+        enabled: Boolean(user) && isCustomer && !bookedParam,
+        staleTime: 30_000,
+    });
+    const myAppointments = user && isCustomer ? myQuery.data : undefined;
 
     const today = vietnamToday();
     const maxDaysAhead = shopInfo?.booking.maxDaysAhead ?? 0;
@@ -115,10 +128,19 @@ function BookingWizardContent() {
     const slotsQuery = useBookingSlots(serviceParam, dateParam, Boolean(selectedService) && dateValid);
     const slotsFresh =
         Boolean(slotsQuery.data) && slotsQuery.data?.date === dateParam && !slotsQuery.isPlaceholderData;
-    const selectedSlot = useMemo<BookingSlot | null>(() => {
+    const timeSlot = useMemo<BookingSlot | null>(() => {
         if (!timeParam || !slotsFresh) return null;
         return slotsQuery.data?.slots.find((slot) => slot.available && vnTimeOf(slot.startsAt) === timeParam) ?? null;
     }, [slotsFresh, slotsQuery.data, timeParam]);
+    // Giờ trên URL trùng lịch của chính khách thì không cho xác nhận (giống ô "Lịch của bạn" trên lưới).
+    const ownAtTime = timeSlot ? ownAppointmentAt(timeSlot, myAppointments) : undefined;
+    const selectedSlot = ownAtTime ? null : timeSlot;
+    // Đặt xong, danh sách "my" tải lại có lịch vừa đặt: không coi đó là giờ trùng trong lúc chuyển sang ?booked.
+    const justBookedRef = useRef(false);
+    useEffect(() => {
+        // Đã sang trang kết quả: "Đặt thêm một lịch khác" quay lại wizard thì kiểm URL như bình thường.
+        if (bookedParam) justBookedRef.current = false;
+    }, [bookedParam]);
 
     const [notice, setNotice] = useState("");
     const [note, setNote] = useState("");
@@ -137,7 +159,7 @@ function BookingWizardContent() {
 
     // Bỏ tham số không còn hợp lệ (link cũ, dịch vụ vừa tạm ngừng, ngày quá hạn, giờ vừa hết chỗ).
     useEffect(() => {
-        if (bookedParam) return;
+        if (bookedParam || justBookedRef.current) return;
         if (servicesQuery.isSuccess && serviceParam && !selectedService) {
             setNotice("Dịch vụ trong đường dẫn hiện không còn nhận lịch. Bạn chọn dịch vụ khác nhé.");
             navigate({ date: dateParam }, "replace");
@@ -149,7 +171,11 @@ function BookingWizardContent() {
             return;
         }
         if (timeParam && slotsFresh && !selectedSlot) {
-            setNotice("Giờ bạn chọn vừa hết chỗ hoặc không còn nhận đặt. Bạn chọn giờ khác nhé.");
+            setNotice(
+                ownAtTime
+                    ? `Bạn đã có lịch ${ownAtTime.code} vào giờ này. Bạn chọn giờ khác nhé.`
+                    : "Giờ bạn chọn vừa hết chỗ hoặc không còn nhận đặt. Bạn chọn giờ khác nhé.",
+            );
             navigate({ service: serviceParam, date: dateParam }, "replace");
         }
     }, [
@@ -163,6 +189,7 @@ function BookingWizardContent() {
         timeParam,
         slotsFresh,
         selectedSlot,
+        ownAtTime,
         navigate,
     ]);
 
@@ -215,12 +242,15 @@ function BookingWizardContent() {
     const createMutation = useMutation({
         mutationFn: bookingService.create,
         onSuccess: (appointment) => {
-            queryClient.setQueryData(bookingQueryKeys.appointment(appointment.code), appointment);
+            justBookedRef.current = true;
+            const { alreadyBooked, ...stored } = appointment;
+            queryClient.setQueryData(bookingQueryKeys.appointment(appointment.code), stored);
             void queryClient.invalidateQueries({ queryKey: bookingQueryKeys.my });
             void queryClient.invalidateQueries({ queryKey: bookingQueryKeys.slotsAll });
             setNote("");
             // Thay mục lịch sử: Back hoặc tải lại không gửi lại yêu cầu đặt.
-            router.replace(`${pathname}?booked=${encodeURIComponent(appointment.code)}`, { scroll: false });
+            const existing = alreadyBooked ? "&existing=1" : "";
+            router.replace(`${pathname}?booked=${encodeURIComponent(appointment.code)}${existing}`, { scroll: false });
         },
         onError: (error) => {
             const message = bookingErrorMessage(error, "Chưa đặt được lịch. Bạn thử lại nhé.");
@@ -261,10 +291,9 @@ function BookingWizardContent() {
                 </LoginPromptButton>
             );
         }
-        return <BookingSuccess code={bookedParam} services={services} />;
+        return <BookingSuccess code={bookedParam} services={services} existing={existingParam} />;
     }
 
-    const isCustomer = !user || user.role === "customer" || !user.role;
     const leadMinutes = shopInfo?.booking.leadMinutes ?? 0;
     const shopLine = shopInfo ? [shopInfo.shop.name, shopInfo.shop.address].filter(Boolean).join(" · ") : "";
 
@@ -355,6 +384,7 @@ function BookingWizardContent() {
                                 onSelect={selectTime}
                                 onPickDate={selectDate}
                                 notice={notice}
+                                myAppointments={myAppointments}
                             />
                         </>
                     ) : (
@@ -701,7 +731,8 @@ function SummaryList({
     );
 }
 
-function BookingSuccess({ code, services }: { code: string; services: BookingService[] }) {
+/** `existing`: khách gửi lại đúng lịch đã có, backend không tạo lịch mới và không gửi email lần nữa. */
+function BookingSuccess({ code, services, existing }: { code: string; services: BookingService[]; existing: boolean }) {
     const { data: shopInfo } = useShopInfo();
     const appointmentQuery = useQuery({
         queryKey: bookingQueryKeys.appointment(code),
@@ -730,13 +761,23 @@ function BookingSuccess({ code, services }: { code: string; services: BookingSer
     return (
         <div className="mx-auto max-w-2xl px-4 py-10 md:py-14">
             <section className="rounded-[28px] bg-white p-6 text-center shadow-[0_10px_30px_rgba(249,153,183,0.15)] ring-1 ring-[#FFE3EC] sm:p-8">
-                <CheckCircle2
-                    className="mx-auto h-14 w-14 text-[#F06C98] motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-500"
-                    aria-hidden="true"
-                />
+                {existing ? (
+                    <Info className="mx-auto h-14 w-14 text-[#F06C98]" aria-hidden="true" />
+                ) : (
+                    <CheckCircle2
+                        className="mx-auto h-14 w-14 text-[#F06C98] motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-500"
+                        aria-hidden="true"
+                    />
+                )}
                 <h1 ref={headingRef} tabIndex={-1} className="mt-3 text-2xl font-bold text-[#2B1B24] outline-none">
-                    Đặt lịch thành công
+                    {existing ? "Bạn đã có lịch hẹn này" : "Đặt lịch thành công"}
                 </h1>
+                {existing ? (
+                    <p className="mt-2 text-sm text-[#574650]">
+                        Bạn đã đặt đúng dịch vụ và giờ này trước đó, nên LuxBerry giữ nguyên lịch cũ, không tạo thêm lịch và
+                        không gửi thêm email.
+                    </p>
+                ) : null}
                 <p className="mt-2 text-sm text-[#7A6A70]">Mã lịch hẹn của bạn</p>
                 <p className="mt-1 inline-block rounded-2xl bg-[#FFF0F5] px-5 py-2 font-mono text-xl font-bold tracking-wider text-[#B8325F] ring-1 ring-[#FFD4E1]">
                     {code}
@@ -752,7 +793,7 @@ function BookingSuccess({ code, services }: { code: string; services: BookingSer
                     <div className="mt-6 h-28 rounded-2xl bg-[#FBF1F5] motion-safe:animate-pulse" aria-busy="true" />
                 ) : null}
 
-                {appointment?.customerEmail ? (
+                {appointment?.customerEmail && !existing ? (
                     <p className="mt-4 text-sm text-[#574650]">
                         Thư xác nhận sẽ được gửi tới <strong>{appointment.customerEmail}</strong>.
                     </p>

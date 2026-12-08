@@ -1,7 +1,7 @@
 // Chạy: node --test src/lib/skin/annotations.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countByGroup, groupOf, outlinePoints, photoAnnotations } from "./annotations.ts";
+import { countByGroup, groupOf, lesionEllipse, outlinePoints, photoAnnotations } from "./annotations.ts";
 
 const det = (kind, box = [0.1, 0.1, 0.2, 0.2]) => ({ kind, box, score: 0.5, region: "forehead" });
 const mark = (kind) => ({ kind, outline: [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2]], area: 0.001, strength: 3 });
@@ -65,4 +65,16 @@ test("thẻ Đỏ da tô hai má / mũi theo kết luận; thẻ Dầu / khô t�
     assert.equal(oil.left_cheek.label, "Khô");
     assert.deepEqual(zoneTints(result, "acne"), {});
     assert.deepEqual(zoneTints({ concerns: [] }, "redness"), {});
+});
+
+test("nhóm sẹo ghi rõ là ước tính", () => {
+    assert.equal(groupOf("atrophic_scar").label, "Sẹo (lõm, lồi) — ước tính");
+});
+
+test("vòng khoanh ôm theo từng chiều của khung, không phóng theo cạnh dài", () => {
+    const wide = lesionEllipse([0.1, 0.4, 0.3, 0.42], 1);           // khung dẹt (rãnh, nếp)
+    assert.ok(Math.abs(wide.rx - 0.12) < 1e-9);
+    assert.ok(wide.ry < 0.03);
+    const tiny = lesionEllipse([0.5, 0.5, 0.501, 0.501], 0.75);   // nốt rất nhỏ vẫn có cỡ tối thiểu
+    assert.ok(Math.abs(tiny.rx - 0.012) < 1e-9 && Math.abs(tiny.ry - 0.012 * 0.75) < 1e-9);
 });

@@ -19,13 +19,21 @@ export const ANNOTATION_GROUPS: AnnotationGroup[] = [
     { id: "comedo", label: "Nhân mụn (đầu trắng, đầu đen)", color: "#F5C400", kinds: ["closed_comedo", "open_comedo"] },
     { id: "inflamed", label: "Mụn viêm (sẩn, mủ)", color: "#FF2D6F", kinds: ["papule", "pustule"] },
     { id: "nodule", label: "Nang / cục", color: "#9B5CFF", kinds: ["nodule"] },
-    { id: "scar", label: "Sẹo (lõm, lồi)", color: "#00C2FF", kinds: ["atrophic_scar", "hypertrophic_scar"] },
+    { id: "scar", label: "Sẹo (lõm, lồi) — ước tính", color: "#00C2FF", kinds: ["atrophic_scar", "hypertrophic_scar"] },
     // lần phân tích làm bằng mô hình cũ (một lớp "acne", chưa tách loại)
     { id: "acne", label: "Nốt mụn", color: "#FF2D6F", kinds: ["acne"] },
     { id: "wrinkle", label: "Nếp nhăn", color: "#22E3A0", kinds: ["wrinkle"] },
     { id: "red", label: "Thâm đỏ", color: "#FF8A00", kinds: ["red"], reference: true },
     { id: "dark", label: "Thâm đen", color: "#8D5A2B", kinds: ["dark"], reference: true },
 ];
+
+/** Vòng khoanh quanh một nốt (khung chuẩn hoá theo ảnh, `aspect` = rộng / cao của ảnh): ôm theo từng chiều của khung, rộng
+ *  hơn một chút và có cỡ tối thiểu để nốt nhỏ vẫn thấy rõ. Khung dẹt (rãnh, nếp) ra elip dẹt chứ không thành vòng tròn to. */
+export function lesionEllipse([x1, y1, x2, y2]: [number, number, number, number], aspect: number) {
+    const rx = Math.max(0.012, ((x2 - x1) / 2) * 1.2);
+    const ry = Math.max(0.012 * aspect, ((y2 - y1) / 2) * 1.2);
+    return { cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, rx, ry };
+}
 
 const GROUP_OF_KIND = new Map(ANNOTATION_GROUPS.flatMap((group) => group.kinds.map((kind) => [kind, group] as const)));
 

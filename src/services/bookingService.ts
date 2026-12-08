@@ -8,6 +8,7 @@ import {
     type BookingSlot,
     type BookingSlotsResult,
     type CreateAppointmentPayload,
+    type CreatedAppointment,
     type StaffAppointment,
     type StaffAppointmentUpdatePayload,
     type StaffCreateAppointmentPayload,
@@ -111,8 +112,9 @@ export const bookingService = {
                 .filter((item): item is BookingSlot => Boolean(item)),
         };
     },
-    async create(payload: CreateAppointmentPayload): Promise<Appointment> {
-        return requireAppointment(await apiRequest<unknown>({ url: "/appointments", method: "POST", data: payload }));
+    async create(payload: CreateAppointmentPayload): Promise<CreatedAppointment> {
+        const data = await apiRequest<unknown>({ url: "/appointments", method: "POST", data: payload });
+        return { ...requireAppointment(data), alreadyBooked: isRecord(data) && data.alreadyBooked === true };
     },
     /** `GET /appointments/my` → `{ items }`, giờ hẹn mới nhất trước. */
     async my(): Promise<Appointment[]> {

@@ -66,6 +66,14 @@ export interface Appointment {
     canCancel: boolean;
 }
 
+/**
+ * `POST /appointments`. Khách gửi lại đúng dịch vụ + giờ của một lịch đang có: BFF không tạo lịch mới,
+ * không gửi email nữa mà trả lại lịch cũ với `alreadyBooked: true`.
+ */
+export interface CreatedAppointment extends Appointment {
+    alreadyBooked: boolean;
+}
+
 /** Lịch hẹn ở route nhân viên: thêm ghế (= phòng tư vấn thứ mấy, từ 1; lịch huỷ vẫn giữ ghế) và mã khách. */
 export interface StaffAppointment extends Appointment {
     seat: number;
