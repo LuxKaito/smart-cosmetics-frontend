@@ -15,7 +15,7 @@ import {
     type DayPart,
 } from "../../lib/bookingTime";
 import { bookingErrorMessage, bookingService } from "../../services/bookingService";
-import type { BookingSlot } from "../../types/booking";
+import type { Appointment, BookingSlot } from "../../types/booking";
 
 interface BookingSlotGridProps {
     service: string;
@@ -29,6 +29,11 @@ interface BookingSlotGridProps {
     onPickDate: (date: string) => void;
     /** Thông báo phía trên lưới, ví dụ "khung vừa hết chỗ". */
     notice?: string;
+    /**
+     * Lịch của chính khách (trang đặt lịch mới): khung chồng giờ một lịch `confirmed` hiện "Lịch của bạn" và không
+     * bấm được. Màn đổi giờ không truyền: backend đã bỏ qua chính lịch đang đổi.
+     */
+    myAppointments?: Appointment[];
 }
 
 const PART_ICON: Record<DayPart, LucideIcon> = { morning: Sunrise, afternoon: Sun, evening: Moon };
@@ -36,10 +41,23 @@ const PARTS: DayPart[] = ["morning", "afternoon", "evening"];
 /** Tìm tối đa 7 ngày tiếp theo khi ngày đang xem không còn giờ trống. */
 const SUGGEST_LOOKAHEAD_DAYS = 7;
 
-const hasFreeSlot = (slots: BookingSlot[]) => slots.some((slot) => slot.available);
+/** Lịch `confirmed` của khách chồng giờ với khung (dùng chung cho lưới giờ và bước xác nhận của trang đặt lịch). */
+export const ownAppointmentAt = (slot: BookingSlot, appointments?: Appointment[]) => {
+    if (!appointments?.length) return undefined;
+    const start = Date.parse(slot.startsAt);
+    const end = Date.parse(slot.endsAt);
+    return appointments.find((appointment) => {
+        if (appointment.status !== "confirmed") return false;
+        const ownStart = Date.parse(appointment.startsAt);
+        const ownEnd = Date.parse(appointment.endsAt);
+        if (Number.isNaN(end) || Number.isNaN(ownEnd)) return ownStart === start;
+        return start < ownEnd && ownStart < end;
+    });
+};
 
 /**
- * Lưới giờ chia Sáng / Chiều / Tối. Ô hết chỗ (hoặc đã quá hạn đặt trước) mờ, gạch ngang và không bấm được.
+ * Lưới giờ chia Sáng / Chiều / Tối. Ô hết chỗ (hoặc đã quá hạn đặt trước) mờ, gạch ngang và không bấm được;
+ * ô trùng lịch của chính khách ghi "Lịch của bạn" và cũng không bấm được.
  * Đang tải: khung xương; không còn giờ trống: gợi ý ngày gần nhất còn chỗ.
  */
 export default function BookingSlotGrid({
@@ -51,6 +69,7 @@ export default function BookingSlotGrid({
     onSelect,
     onPickDate,
     notice,
+    myAppointments,
 }: BookingSlotGridProps) {
     const slotsQuery = useBookingSlots(service, date);
     // keepPreviousData giữ lưới ngày cũ khi đổi ngày: chỉ dùng khi đúng ngày đang xem.
@@ -61,12 +80,15 @@ export default function BookingSlotGrid({
         slots.forEach((slot) => map[dayPartOf(vnTimeOf(slot.startsAt))].push(slot));
         return PARTS.filter((part) => map[part].length).map((part) => ({ part, slots: map[part] }));
     }, [slots]);
-    const freeCount = slots.filter((slot) => slot.available).length;
+    // Khung còn chỗ nhưng trùng lịch của chính khách thì không tính là giờ trống.
+    const isOpen = (slot: BookingSlot) => slot.available && !ownAppointmentAt(slot, myAppointments);
+    const freeCount = slots.filter(isOpen).length;
     const noFree = Boolean(fresh) && freeCount === 0;
+    const ownKey = (myAppointments ?? []).map((appointment) => `${appointment.code}:${appointment.status}`).join(",");
 
     // Gợi ý ngày kế tiếp còn chỗ: hỏi lần lượt các ngày sau (tối đa 7 ngày, không vượt maxDate).
     const suggestion = useQuery({
-        queryKey: ["booking", "next-free-day", service, date, maxDate],
+        queryKey: ["booking", "next-free-day", service, date, maxDate, ownKey],
         enabled: noFree && date < maxDate,
         staleTime: 30_000,
         queryFn: async () => {
@@ -74,7 +96,7 @@ export default function BookingSlotGrid({
             for (let offset = 1; offset <= limit; offset += 1) {
                 const day = shiftDate(date, offset);
                 const result = await bookingService.slots(service, day);
-                if (hasFreeSlot(result.slots)) return day;
+                if (result.slots.some(isOpen)) return day;
             }
             return null;
         },
@@ -154,7 +176,7 @@ export default function BookingSlotGrid({
             {groups.map(({ part, slots: partSlots }) => {
                 const Icon = PART_ICON[part];
                 const headingId = `slot-part-${part}`;
-                const free = partSlots.filter((slot) => slot.available).length;
+                const free = partSlots.filter(isOpen).length;
                 return (
                     <section key={part} aria-labelledby={headingId}>
                         <h3 id={headingId} className="flex items-center gap-2 text-sm font-bold text-[#2B1B24]">
@@ -171,22 +193,31 @@ export default function BookingSlotGrid({
                             {partSlots.map((slot) => {
                                 const time = vnTimeOf(slot.startsAt);
                                 const isSelected = slot.startsAt === selected;
+                                const own = slot.available ? ownAppointmentAt(slot, myAppointments) : undefined;
                                 return (
                                     <button
                                         key={slot.startsAt}
                                         type="button"
-                                        disabled={!slot.available}
+                                        disabled={!slot.available || Boolean(own)}
                                         aria-pressed={isSelected}
-                                        aria-label={`${time}${slot.available ? "" : ", hết chỗ"}`}
+                                        aria-label={`${time}${own ? ", bạn đã có lịch giờ này" : slot.available ? "" : ", hết chỗ"}`}
+                                        title={own ? `Bạn đã có lịch ${own.code} giờ này` : undefined}
                                         onClick={() => onSelect(slot)}
-                                        className={`h-11 rounded-xl border text-sm font-semibold tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#F06C98] focus-visible:ring-offset-2 ${
+                                        className={`flex h-11 flex-col items-center justify-center rounded-xl border text-sm font-semibold tabular-nums leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#F06C98] focus-visible:ring-offset-2 ${
                                             isSelected
                                                 ? "border-[#F06C98] bg-[#F06C98] text-white shadow-[0_8px_18px_rgba(240,108,152,0.28)]"
-                                                : slot.available
-                                                  ? "border-[#EADDE2] bg-white text-[#2B1B24] hover:border-[#F06C98] hover:bg-[#FFF5F8]"
-                                                  : "cursor-not-allowed border-dashed border-[#EFE6EA] bg-[#FAF8F9] text-[#C4B8BD] line-through"
+                                                : own
+                                                  ? "cursor-not-allowed border-[#F9C6D7] bg-[#FFF0F5] text-[#B8325F]"
+                                                  : slot.available
+                                                    ? "border-[#EADDE2] bg-white text-[#2B1B24] hover:border-[#F06C98] hover:bg-[#FFF5F8]"
+                                                    : "cursor-not-allowed border-dashed border-[#EFE6EA] bg-[#FAF8F9] text-[#C4B8BD] line-through"
                                         }`}>
                                         {time}
+                                        {own ? (
+                                            <span aria-hidden="true" className="text-[10px] font-medium">
+                                                Lịch của bạn
+                                            </span>
+                                        ) : null}
                                     </button>
                                 );
                             })}
